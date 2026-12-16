@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Разбор назначений боя в игровом движке / Encounter decoding in the game engine
+
+- RU: Скрипт читает назначение любой роли и сохраняет большие идентификаторы без округления. Оба клиента отвергли повреждённые и противоречивые записи и снова завершили проверку раздельных боёв. Вход из обычной кампании не изменён.
+- EN: The script reads either role’s assignment and preserves full-width identifiers. Both clients rejected malformed or contradictory records and reran the separate-battle scenario successfully. Regular campaign entry is unchanged.
+
 ## Пять бойцов на арене / Five-fighter arena lineup
 
 - RU: В режиме проверки оба игровых клиента завершили один матч на штатной арене составом из пяти бойцов двух отрядов. Шестого и такой состав для обычной арены отклонили. Обычный матч из трёх человек повторно прошёл. Серия турнирных раундов и выплата наград не подключены.

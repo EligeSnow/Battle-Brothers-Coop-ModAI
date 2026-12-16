@@ -9,6 +9,7 @@ function Replace-One([string]$Text,[string]$Anchor,[string]$Replacement) {
 }
 $scriptRoot=Join-Path $Mod 'scripts'
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'coop_scoped_battle_fixture.nut') -Destination (Join-Path $scriptRoot 'scenarios\tactical\coop_scoped_battle_fixture.nut')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'coop_encounter_snapshot.nut') -Destination (Join-Path $scriptRoot 'coop_encounter_snapshot.nut')
 $world=Join-Path $scriptRoot 'states\world_state.nut'
 $tactical=Join-Path $scriptRoot 'states\tactical_state.nut'
 $w=[IO.File]::ReadAllText($world).Replace("`r`n","`n")
@@ -34,6 +35,17 @@ $replacement=@'
 					wire = root.coopNativeEncounterSnapshot();
 				}
 				if (wire.find(";A=4101,5101,0,0,A;B=4102,5102,0,0,B") == null) return;
+				local codec=this.new("scripts/coop_encounter_snapshot");
+				local view=codec.decode(wire), entry=codec.forRole(view,s.Role);
+				if (entry == null || entry.Id == "0" || entry.Opponent == "0" ||
+					codec.decode("E1;s;A=4101,5101,0,0,A;B=0,0,0,0,A") != null ||
+					codec.decode("E1;seq=18446744073709551616;A=4101,5101,0,0,A;B=0,0,0,0,A") != null ||
+					codec.decode("E1;seq=9;A=4101,5101,0,0,A;B=4102,5101,0,0,B") != null ||
+					codec.decode("E1;seq=9;A=4101,5101,0,0,A;B=4101,5101,2,0,A") != null ||
+					codec.decode("E1;seq=9;A=4101,5101,0,0,A;B=4101,5101,1,0,B") != null ||
+					codec.decode("E1;seq=9;A=4101,5101,0,0,A;B=0,0,0,0,A;extra=1") != null)
+					throw "SCOPED_QA_DECODE";
+				this.logInfo("COOP_E1_QA_DECODED role="+s.Role+" encounter="+entry.Id);
 				root.CoopScopedScene <- { Role=s.Role, Proved=false, Sent=false, Swings=0, Left=false, Money=this.World.Assets.getMoney() };
 				local scene = this.new("scripts/scenarios/tactical/coop_scoped_battle_fixture");
 				scene.configure(s.Role);

@@ -55,6 +55,7 @@ try {
     }
     $scenario='src\scripts\scenarios\tactical\coop_scoped_battle_fixture.nut'
     Stage (Join-Path $source 'coop_scoped_battle_fixture.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $scenario)))
+    Stage (Join-Path $source 'coop_encounter_snapshot.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_encounter_snapshot.nut')))
     if($Reinforcement) {
         StageCopy 'update_campaign_scoped_reinforcement_overlay_qa.ps1'
         $planner='src\scripts\coop_reinforcement_deployment.nut'
@@ -87,6 +88,7 @@ try {
             if($h -match '\bSCOPED_QA_[A-Z_]+|the index [^<]* does not exist'){
                 throw $Matches[0]
             }
+            if($h -notmatch "COOP_E1_QA_DECODED role=party_$s encounter=\d+(?=<)"){continue}
             $both="COOP_SCOPED_QA_LIVE role=party_$s "
             if($s -ceq "A" -and $h -match ($both+"encounter=4101 opponent=5101") -and
                $h -match "COOP_SCOPED_QA_NATIVE_VICTORY encounter=4101 opponent=5101" -and

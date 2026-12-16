@@ -97,11 +97,14 @@ public:
     bool admitVerifiedEncounter(std::uint64_t id, std::uint32_t opponent,
                                 protocol::PartyId starter, bool consentingAllyNearby);
     bool settleVerifiedEncounter(std::uint64_t id, protocol::PartyId reporter);
+    bool reinforceAtVerifiedBoundary(std::uint64_t id, protocol::PartyId joining, CombatEdge edge);
+    bool withdrawVerifiedCompany(std::uint64_t id, protocol::PartyId withdrawing);
     std::uint64_t snapshotSequence() const noexcept { return snapshotSequence_; }
     std::optional<CheckpointTransportStamp> checkpointTransportStamp() const;
     const protocol::Session& state() const { return host_->state(); }
 
 private:
+    void markScopedSnapshotChanged() noexcept;
     bool handleHello(const transport::Frame& frame, const transport::Endpoint& source,
                      std::string& reason);
     bool sendSnapshot(std::string& reason);

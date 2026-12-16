@@ -766,7 +766,33 @@ void checkIndependentEncounterSnapshots() {
     assert(host.settleVerifiedEncounter(41, PartyId::A));
     observe();
     assert(!guest.snapshot().hasScopedEncounter());
+
+    assert(host.admitVerifiedEncounter(43, 503, PartyId::A, false));
+    assert(!host.reinforceAtVerifiedBoundary(42, PartyId::B, bbcoop::session::CombatEdge::West));
+    observe();
+    assert(host.reinforceAtVerifiedBoundary(43, PartyId::B, bbcoop::session::CombatEdge::West));
+    assert(!host.reinforceAtVerifiedBoundary(43, PartyId::B, bbcoop::session::CombatEdge::East));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 43 && guest.snapshot().aEncounter.entry == 0 &&
+           guest.snapshot().bEncounter.id == 43 && guest.snapshot().bEncounter.opponentId == 503 &&
+           guest.snapshot().bEncounter.entry == 2 && guest.snapshot().bEncounter.edge == 4 &&
+           guest.snapshot().bEncounter.authority == PartyId::A);
+    assert(!host.withdrawVerifiedCompany(42, PartyId::A));
+    assert(host.withdrawVerifiedCompany(43, PartyId::A));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 0 && guest.snapshot().bEncounter.id == 43 &&
+           guest.snapshot().bEncounter.authority == PartyId::B);
+    assert(!host.settleVerifiedEncounter(43, PartyId::A));
+    assert(host.reinforceAtVerifiedBoundary(43, PartyId::A, bbcoop::session::CombatEdge::East));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 43 && guest.snapshot().aEncounter.entry == 2 &&
+           guest.snapshot().aEncounter.edge == 2 && guest.snapshot().aEncounter.authority == PartyId::B &&
+           guest.snapshot().bEncounter.authority == PartyId::B);
+    assert(host.settleVerifiedEncounter(43, PartyId::B));
+    observe();
+    assert(!guest.snapshot().hasScopedEncounter());
     std::cout << "BB_SCOPED_ENCOUNTER_SNAPSHOTS=PASS\n";
+    std::cout << "BB_SCOPED_REINFORCEMENT_NETWORK=PASS\n";
 }
 
 void checkGuestRetreatDelivery() {

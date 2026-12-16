@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевое назначение подкрепления / Reinforcement assignment over the network
+
+- RU: Гость получает согласованный край входа. После выхода ведущего управление боем остаётся у второго отряда, даже если прежний ведущий возвращается как подкрепление. Проверено сетевым тестом; появление бойцов на поле пока не подключено.
+- EN: The guest receives the assigned entry edge. Withdrawing the lead transfers tactical authority to the remaining company; the old lead cannot regain it merely by reinforcing. Verified in a network test; spawning fighters on the field is not yet wired.
+
 ## Две тактические сцены одновременно / Two simultaneous tactical scenes
 
 - RU: В изолированном тесте хост и гость вошли в разные бои. Хост победил своего противника реальной атакой и вернулся на карту; гость остался в бою, а здоровье его противника не изменилось. Отдельный сетевой тест подтвердил движение освободившегося отряда. Тестовый режим не входит в обычную сборку моста, запуск из обычной кампании ещё не подключён.

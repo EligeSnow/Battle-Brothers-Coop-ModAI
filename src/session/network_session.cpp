@@ -317,16 +317,34 @@ bool HostSession::admitVerifiedEncounter(std::uint64_t id, std::uint32_t opponen
     if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
         !host_->approveBattle(protocol::PartyId::A, id, opponent, starter, true, consentingAllyNearby))
         return false;
-    ++snapshotSequence_;
-    lastSnapshotSent_ = {};
+    markScopedSnapshotChanged();
     return true;
 }
 
 bool HostSession::settleVerifiedEncounter(std::uint64_t id, protocol::PartyId reporter) {
     if (!host_ || !host_->resolveAssignedBattle(reporter, id)) return false;
+    markScopedSnapshotChanged();
+    return true;
+}
+
+bool HostSession::reinforceAtVerifiedBoundary(std::uint64_t id, protocol::PartyId joining, CombatEdge edge) {
+    if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
+        !host_->approveReinforcement(protocol::PartyId::A, id, joining, edge, true, true))
+        return false;
+    markScopedSnapshotChanged();
+    return true;
+}
+
+bool HostSession::withdrawVerifiedCompany(std::uint64_t id, protocol::PartyId withdrawing) {
+    if (!host_ || !host_->applyWithdrawal(protocol::PartyId::A, id, withdrawing, true))
+        return false;
+    markScopedSnapshotChanged();
+    return true;
+}
+
+void HostSession::markScopedSnapshotChanged() noexcept {
     ++snapshotSequence_;
     lastSnapshotSent_ = {};
-    return true;
 }
 
 std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() const {

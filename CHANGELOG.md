@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Актуальный список на экране / Current offers on screen
+
+- RU: Экран гостя открылся после получения новой версии и сразу показал 22 актуальных предложения. Снятое предложение не появилось снова. После закрытия экрана оба клиента завершили тестовый бой.
+- EN: The guest screen opened after the new revision arrived and immediately showed 22 current offers. The withdrawn offer did not return. Both clients then finished the test battle.
+
 ## Чистый набор скриптов для запуска / Clean runtime script set
 
 - RU: Каждый клиент получает только рабочие скрипты из каталога `scripts`, без резервных копий и промежуточных файлов. Оба клиента завершили локальный прогон. Предварительная проверка ручной сборки на двух ролях прошла без подключения к сети.

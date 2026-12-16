@@ -15,13 +15,15 @@ foreach ($role in @('A','B')) {
         [int]$row[0].Groups[1].Value -le 0 -or [int]$row[0].Groups[2].Value -gt 16000) {
         throw "$role did not see a bounded, nonempty catalog before campaign travel."
     }
+    $expectedShown=[int]$row[0].Groups[1].Value
+    if ($m.contractRefresh) { $expectedShown-- }
     if ($m.contractCatalogUI) {
         $shown=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_SCREEN_SHOWN role=party_$role count=(\d+) groups=(\d+)")
         $closed=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_SCREEN_CLOSED role=party_$role")
         if ($role -eq 'A') {
             if ($shown.Count -gt 0 -or $closed.Count -gt 0) {throw 'The host should not open the guest catalog UI.'}
         } elseif ($shown.Count -ne 1 -or $closed.Count -ne 1 -or
-                  $shown[0].Groups[1].Value -cne $row[0].Groups[1].Value -or
+                  [int]$shown[0].Groups[1].Value -ne $expectedShown -or
                   [int]$shown[0].Groups[2].Value -le 0 -or
                   $shown[0].Index -le $row[0].Index -or $closed[0].Index -le $shown[0].Index -or
                   $travel[0].Index -le $closed[0].Index) {
@@ -35,6 +37,9 @@ foreach ($role in @('A','B')) {
             $changed[0].Index -ge $travel[0].Index -or
             [int]$changed[0].Groups[1].Value -ne ([int]$row[0].Groups[1].Value-1)) {
             throw "$role did not settle the second catalog before travelling."
+        }
+        if ($m.contractCatalogUI -and $role -eq 'B' -and $shown[0].Index -le $changed[0].Index) {
+            throw 'The guest opened the catalog before applying the current revision.'
         }
         $refresh[$role]=($changed[0].Groups.Value | Select-Object -Skip 1) -join ','
     }

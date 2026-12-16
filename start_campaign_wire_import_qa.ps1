@@ -2,7 +2,7 @@ param([Parameter(Mandatory = $true)][string]$SourceRun, [Parameter(Mandatory = $
 $ErrorActionPreference = 'Stop'
 if ($ExtendedTravel) { $TrackPeerTravel=$true }
 if ($ContractCatalogUI -or $ContractRefresh) { $ContractCatalog=$true }
-if ($ContractCatalogUI -and $ContractRefresh) {throw 'Catalog refresh and guest UI are separate test scenarios.'}
+
 if ($GuestHire -or $TrackPeerTravel -or $ExpandHostRoster -or $ProtectBattleSettlement -or $RejectHostSettlement -or $GuestMarket -or $ContractCatalog) { $VariableRoster=$true }
 if ($HostDeclinesOffer) { $OpponentOffer=$true }
 
@@ -87,7 +87,7 @@ foreach ($role in @('A', 'B')) {
     }
     if ($ContractCatalogUI -and $role -eq 'B') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src\scripts\coop_contract_catalog_event.nut') -Destination (Join-Path $dir 'mod\scripts\events\events\coop_contract_catalog_event.nut')
-        & (Join-Path $PSScriptRoot 'update_campaign_contract_catalog_ui_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')
+        & (Join-Path $PSScriptRoot 'update_campaign_contract_catalog_ui_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut') -AfterRefresh:$ContractRefresh
     }
     if ($ExtendedTravel) {
         & (Join-Path $PSScriptRoot 'update_campaign_extended_travel_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')

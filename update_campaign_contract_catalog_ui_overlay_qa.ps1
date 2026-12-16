@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][string]$World)
+param([Parameter(Mandatory=$true)][string]$World,[switch]$AfterRefresh)
 $ErrorActionPreference='Stop'
 $s=[IO.File]::ReadAllText($World).Replace(([string][char]13+[char]10),[string][char]10)
 function Replace-Unique([string]$from,[string]$to) {
@@ -62,6 +62,18 @@ $b=@'
 	function coopQAContractCatalogDigest( _text )
 '@
 Replace-Unique $a $b
+if ($AfterRefresh) {
+    Replace-Unique 'if ("RefreshDone" in state) return true;' 'if ("RefreshDone" in state) return this.coopQAContractCatalogPresentation(_root,_s,state);'
+    $a=@"
+			state.RefreshDone <- true;
+			return true;
+"@
+    $b=@"
+			state.RefreshDone <- true;
+			return this.coopQAContractCatalogPresentation(_root,_s,state);
+"@
+    Replace-Unique $a $b
+} else {
 Replace-Unique 'if (state.Done) return true;' 'if (state.Done) return this.coopQAContractCatalogPresentation(_root,_s,state);'
 $a=@'
 			state.Done = true;
@@ -84,4 +96,5 @@ $b=@'
 			this.setPause(true);
 '@
 Replace-Unique $a $b
+}
 [IO.File]::WriteAllText($World,$s)

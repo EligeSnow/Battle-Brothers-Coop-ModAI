@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Отступление отдельного бойца / Individual fighter withdrawal
+
+- RU: Гость довёл своего бойца до края и нажал Retreat. Боец остался жив, вышел с поля на обоих клиентах, а бой продолжился с бойцом хоста. Из середины поля и за чужого бойца запрос не проходит. Это выход одного бойца, не всего отряда.
+- EN: The guest moved their fighter to the edge and pressed Retreat. Both native clients preserved the fighter alive off-map and continued combat with the host's next fighter. The command is refused away from the border or for an unowned unit. Whole-company retreat is not included.
+
 ## Сетевой допуск к отступлению / Scoped retreat transport
 
 - RU: Сеть пропускает запрос гостя на отступление только в общем активном бою. Запрос от другого или уже закрытого боя отклоняется и сам по себе не завершает бой. Это сетевой шаг; кнопка пока не выполняет отступление.

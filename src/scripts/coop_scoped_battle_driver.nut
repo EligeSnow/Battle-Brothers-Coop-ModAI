@@ -8,10 +8,12 @@ this.coop_scoped_battle_driver <- {
         if (this.m.Ctx != null || _ctx == null || _root == null || _ctx.Gate == null ||
             _ctx.Role != _ctx.Gate.m.LocalCompany || _ctx.Battle != _ctx.Gate.m.BattleId ||
             "CoopQAMoveIntent" in _root || "CoopQAEndTurnIntent" in _root ||
-            "CoopScopedAttackIntent" in _root) return false;
+            "CoopScopedAttackIntent" in _root || "CoopScopedRetreatIntent" in _root) return false;
         local controls=this.new("scripts/coop_scoped_player_controls");
         local channel=this.new("scripts/coop_scoped_action_channel");
         if (!controls.configure(_ctx) || !channel.configure(_ctx.Role,_ctx.Battle,_root.coopNativeSessionSeed(),controls))
+            return false;
+        if (controls.m.Retreat != null && _ctx.Role == "party_A" && _root.coopNativeArmRetreatInbox() != "READY")
             return false;
         this.m.Ctx=_ctx;
         this.m.Controls=controls;
@@ -20,7 +22,9 @@ this.coop_scoped_battle_driver <- {
         local move=function(actor,tile){return me.submit("move",actor,tile,null,_tactical,_const);};
         local finish=function(actor){return me.submit("turn",actor,null,null,_tactical,_const);};
         local hit=function(actor,tile,skill){return me.submit("melee",actor,tile,skill,_tactical,_const);};
-        this.m.Input={ Move=move, Turn=finish, Hit=hit };
+        local retreat=function(actor){return me.submit("retreat",actor,null,null,_tactical,_const);};
+        this.m.Input={ Move=move, Turn=finish, Hit=hit, Retreat=retreat };
+        if (controls.m.Retreat != null) _root.CoopScopedRetreatIntent <- retreat;
         _root.CoopQAMoveIntent <- move;
         _root.CoopQAEndTurnIntent <- finish;
         _root.CoopScopedAttackIntent <- hit;
@@ -96,6 +100,7 @@ this.coop_scoped_battle_driver <- {
         if ("CoopQAMoveIntent" in _root && _root.CoopQAMoveIntent == f.Move) delete _root.CoopQAMoveIntent;
         if ("CoopQAEndTurnIntent" in _root && _root.CoopQAEndTurnIntent == f.Turn) delete _root.CoopQAEndTurnIntent;
         if ("CoopScopedAttackIntent" in _root && _root.CoopScopedAttackIntent == f.Hit) delete _root.CoopScopedAttackIntent;
+        if ("CoopScopedRetreatIntent" in _root && _root.CoopScopedRetreatIntent == f.Retreat) delete _root.CoopScopedRetreatIntent;
         this.m.Stopped=true;
     }
 };

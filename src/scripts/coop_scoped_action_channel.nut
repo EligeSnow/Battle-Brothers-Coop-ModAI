@@ -34,6 +34,14 @@ this.coop_scoped_action_channel <- {
         if (q.Owner != "party_B") return null;
         local msg=this.guestHeader(q);
         if (_order.Kind == "turn") return msg+";kind=end-turn";
+        if (_order.Kind == "retreat")
+        {
+            local pieces=this.new("scripts/coop_encounter_snapshot").pieces(_order.Wire,59);
+            if (pieces.len() != 7 || pieces[5].find("at=") != 0 || pieces[6].find("edge=") != 0) return null;
+            local pos=this.new("scripts/coop_encounter_snapshot").pieces(pieces[5].slice(3),44);
+            if (pos.len() != 2) return null;
+            return msg+";kind=retreat-edge;x="+pos[0]+";y="+pos[1]+";"+pieces[6];
+        }
         local x=q.Target.SquareCoords, from=a.getTile().SquareCoords;
         local cost=";ap="+a.getActionPoints()+";fat="+a.getFatigue();
         if (_order.Kind == "move")
@@ -62,6 +70,7 @@ this.coop_scoped_action_channel <- {
         local actor=_tactical.TurnSequenceBar.getActiveEntity();
         local kind=null, skill=null, xy=null, tile=null;
         if (f[7] == "kind=end-turn" && f.len() == 8) kind="turn";
+        if (f[7] == "kind=retreat-edge" && f.len() == 11) kind="retreat";
         if (f[7] == "kind=move" && f.len() == 14){kind="move";xy=10;}
         if (f[7] == "kind=attack" && (f.len() == 14 || f.len() == 15) && f[8].find("skill=") == 0)
         {
@@ -100,6 +109,7 @@ this.coop_scoped_action_channel <- {
             return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+
                 ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "");
         if (kind == "turn") return p.Owner+":"+p.Slot+","+p.Epoch;
+        if (kind == "retreat") return p.Out+","+p.X+","+p.Y+","+p.Edge+","+p.Next+","+p.Epoch;
         return null;
     },
 
@@ -132,7 +142,8 @@ this.coop_scoped_action_channel <- {
             if (choice != null) flight=this.startFlight(choice.Wire,_time);
             else if (host)
             {
-                local received=_root.coopNativeTakeGuestTactical();
+                local received=c.m.Retreat == null ? "UNAVAILABLE" : _root.coopNativeTakeGuestRetreat();
+                if (received == "UNAVAILABLE") received=_root.coopNativeTakeGuestTactical();
                 if (received == "UNAVAILABLE") return null;
                 local checked=this.guestOrder(received,_tactical,_const);
                 if (checked == null) throw "scoped-action-invalid-guest-order";

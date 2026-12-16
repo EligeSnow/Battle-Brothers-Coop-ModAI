@@ -17,6 +17,14 @@ $fn=@'
 		return "CoopQACampaignEncounter" in root || "CoopScopedNative" in root;
 	}
 
+	function coopRequestScopedRetreatFromUI()
+	{
+		local root=this.getroottable(), actor=this.Tactical.TurnSequenceBar.getActiveEntity();
+		if (!("CoopScopedNative" in root) || !("CoopScopedRetreatIntent" in root) ||
+			actor == null || !this.coopCanLocalInput(actor)) return false;
+		return root.CoopScopedRetreatIntent(actor);
+	}
+
 	function coopShowLocalRetreatUnavailable( _tag = null )
 	{
 		this.logInfo("COOP_QA_LOCAL_RETREAT_BLOCKED");
@@ -38,11 +46,20 @@ Insert-After ("	function tactical_flee_screen_onFleePressed()"+"`n"+"	{") @'
 '@
 Insert-After ("	function topbar_options_onFleeButtonClicked()"+"`n"+"	{") @'
 		if (this.coopBlocksLocalRetreat() && !this.m.IsEnemyRetreatDialogShown)
+		{
+			if (this.coopRequestScopedRetreatFromUI()) return;
 			return this.coopShowLocalRetreatUnavailable();
+		}
 '@
 Insert-After ("	function main_menu_module_onFleePressed()"+"`n"+"	{") @'
 		if (this.coopBlocksLocalRetreat() && !this.m.IsEnemyRetreatDialogShown)
 		{
+			if (this.coopRequestScopedRetreatFromUI())
+			{
+				this.m.MenuStack.pop();
+				this.setPause(false);
+				return;
+			}
 			this.m.MenuStack.pop();
 			this.Time.scheduleEvent(this.TimeUnit.Real, 350, this.coopShowLocalRetreatUnavailable.bindenv(this), null);
 			return;

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Синхронный шаг своего бойца / Synchronized owned tactical step
+
+- RU: В динамическом бою только владелец активного бойца смог подтвердить ход на соседнюю клетку. Оба игровых клиента получили одну и ту же клетку, остаток очков действий и усталость, а повтор команды отклонили. Дальние маршруты и полный обмен ходами пока не подключены.
+- EN: In the scoped fight, only the opening fighter’s owner could confirm an adjacent move. Both clients agreed on destination, remaining action points, and fatigue. Duplicate orders were rejected. Longer paths and complete alternating turns are not yet connected.
+
 ## Одинаковые смешанные отряды противника / Matching mixed enemy rosters
 
 - RU: В тесте два громилы и налётчик из одного настоящего отряда появились у обоих игроков с одинаковыми типами, клетками и здоровьем. Разновидности с одинаковым числовым типом различаются по записи локального каталога. Сценарий не покрывает всех противников кампании.

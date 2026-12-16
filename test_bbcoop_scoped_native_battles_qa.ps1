@@ -10,13 +10,16 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$Dynamic,
       [switch]$ScopedWin,
       [switch]$Payout,
-      [switch]$MixedEnemies)
+      [switch]$MixedEnemies,
+      [switch]$Step)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
 if($Payout){$ScopedWin=$true}
 if($MixedEnemies -and $ScopedWin){throw 'Mixed enemy fixture does not use the one-strike outcome.'}
-if($MixedEnemies){$Dynamic=$true}
+if($MixedEnemies -and $Step){throw 'Select the independent step fixture.'}
+if($Step -and $ScopedWin){throw 'The step fixture does not use the one-strike outcome.'}
+if($MixedEnemies -or $Step){$Dynamic=$true}
 if($ScopedWin){$Dynamic=$true}
 if($Dynamic){$Intent=$true}
 if($Intent){$WorldGate=$true}
@@ -85,6 +88,10 @@ try {
         StageCopy 'test_bbcoop_world_combat_admission_overlay_qa.ps1'
         if($Intent){StageCopy 'test_bbcoop_world_encounter_intent_overlay_qa.ps1'}
         if($Dynamic){StageCopy 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1'}
+        if($Step){
+            StageCopy 'test_bbcoop_scoped_native_step_overlay_qa.ps1'
+            Stage (Join-Path $source 'coop_scoped_native_step.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_scoped_native_step.nut')))
+        }
         if($MixedEnemies){
             StageCopy 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_hostile_troop_manifest.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_hostile_troop_manifest.nut')))
@@ -115,6 +122,9 @@ try {
         }
         if($Dynamic){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_dynamic_world_battle_overlay_qa.ps1'') $mod'
+        }
+        if($Step){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_native_step_overlay_qa.ps1'') $mod'
         }
         if($MixedEnemies){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_mixed_enemy_overlay_qa.ps1'') $mod'
@@ -231,6 +241,15 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($Step){
+        $replacement=@'
+            if($h -match '\bSCOPED_STEP_QA_[A-Z_]+|scoped-step-travel|scoped-step-arrival|the index [^<]* does not exist'){throw $Matches[0]}
+            $move=[regex]::Matches($h,"COOP_SCOPED_STEP_QA_APPLIED role=party_$s (STEP1;[^<]+)(?=<)")
+            if($move.Count -eq 1){$witness+=$move[0].Groups[1].Value}
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
     if($WorldGate -and !$Dynamic){
         $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
         $before=@'
@@ -260,7 +279,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

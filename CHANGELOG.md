@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка входа, боя, сохранения и перезапуска / Join, battle, save and restart regression
+
+- RU: Один локальный тест соединяет защищённый вход, общий бой, перенос отдельного файла гостя и повторную загрузку обеих копий. Изменённый файл отклонён. После перезапуска у обоих восстановились свои отряды, позиции и экипировка. Это регрессия на одном ПК.
+- EN: One local test covers protected entry, a shared battle, transfer of the guest's separate save, and a cold restart of both clients. A modified save was rejected. Both clients restored their own rosters, positions and equipment. This is a single-PC regression.
+
 ## Сквозной прогон входа, боя и сохранения / End-to-end join, battle and save
 
 - RU: На одном ПК один тест провёл защищённый обмен, передачу реального тестового мира и два отдельных запуска. Оба клиента прошли общий патруль и бой, получили раздельные результаты и записали согласованную пару. Проверка не открывала внешних портов и не доказывает игру на двух ПК.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запрос из мира до боя / In-engine request before combat
+
+- RU: В подготовленной кампании гость отправил запрос к реальному отряду, пока игроки ещё были на карте. Хост получил его один раз, проверил противника и согласие, после чего оба прошли общий бой и сохранились. Обычный вход из кампании ещё не переключён на новый маршрут.
+- EN: In a prepared campaign, the guest sent a request for a native world company while both players were still on the map. The host consumed it once, checked the opponent and consent, then both completed and saved the shared battle. The normal campaign entry route is not switched over yet.
+
 ## Сетевой запрос боя с карты / World encounter intent over the network
 
 - RU: Гость может передать отдельный проверяемый запрос встречи или подкрепления с карты. Получение не запускает бой и не добавляет бойцов: решение остаётся за хостом. Сетевой тест проверил повтор, неверные координаты и отказ запроса из уже активного боя. Кнопки кампании не изменены.

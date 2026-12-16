@@ -1015,6 +1015,56 @@ int __cdecl coopNativeWorldSnapshot(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeArmWorldEncounterInbox(void* vm)
+{
+    const char* reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto state = gNetworkHost->snapshot();
+            if (gNetworkHost->clientJoined() && !state.battleActive) {
+                gNetworkHost->enableWorldEncounterInbox();
+                reply = "READY";
+            }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativePublishWorldEncounter(void* vm)
+{
+    std::string text, reply = "REJECT: invalid world encounter intent";
+    if (readNativeStringArgument(vm, text, 160)) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::session::WorldEncounterRequest request;
+        if (gNetworkGuest &&
+            bbcoop::session::decodeWorldEncounterRequest(text, gSettings.seed, request)) {
+            std::string reason;
+            reply = gNetworkGuest->publishGuestWorldEncounter(request, reason)
+                ? "QUEUED" : "REJECT: " + reason;
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeTakeGuestWorldEncounter(void* vm)
+{
+    std::string reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::session::WorldEncounterRequest request;
+        if (gNetworkHost && gNetworkHost->takeGuestWorldEncounter(request))
+            reply = bbcoop::session::encodeWorldEncounterRequest(gSettings.seed, request);
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativeEncounterSnapshot(void* vm)
 {
     std::string reply = "UNAVAILABLE";
@@ -1300,7 +1350,13 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
 #else
     const bool scopedFixtureReady = encountersReady;
 #endif
-    const bool stateReady = scopedFixtureReady && registerCoopNative(
+    const bool worldInboxReady = scopedFixtureReady && registerCoopNative(
+        vm, "coopNativeArmWorldEncounterInbox", &coopNativeArmWorldEncounterInbox);
+    const bool worldRequestReady = worldInboxReady && registerCoopNative(
+        vm, "coopNativePublishWorldEncounter", &coopNativePublishWorldEncounter);
+    const bool worldConsumeReady = worldRequestReady && registerCoopNative(
+        vm, "coopNativeTakeGuestWorldEncounter", &coopNativeTakeGuestWorldEncounter);
+    const bool stateReady = worldConsumeReady && registerCoopNative(
         vm, "coopNativeSessionState", &coopNativeSessionState);
     const bool assetsReady = stateReady && registerCoopNative(
         vm, "coopNativePublishCompanyAssets", &coopNativePublishCompanyAssets);

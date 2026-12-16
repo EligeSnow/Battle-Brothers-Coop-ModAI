@@ -37,8 +37,15 @@ this.coop_scoped_turn_handoff <- {
     function next( _turnbar, _enemies=null )
     {
         local p=this.m.Pending;
-        if (p == null || p.Gate.m.AdvancePermitEpoch != null) return null;
+        if (p == null) return null;
         local actor=_turnbar.getActiveEntity();
+        if (p.Gate.m.AdvancePermitEpoch != null)
+        {
+            // Native initNextTurn can defer while UI animation or a virtual
+            // event is still active. Retry without bypassing its checks.
+            if (actor != null && actor.getID() == p.Previous) _turnbar.initNextTurn();
+            return null;
+        }
         if (actor == null || actor.getID() == p.Previous) return null;
         local found=null;
         foreach (row in p.Rows)

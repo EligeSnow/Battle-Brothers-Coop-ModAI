@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Отложенный конец хода / Deferred end turn
+
+- RU: Если штатная игра откладывает подтверждённый конец хода, мод повторяет запрос, не обходя проверку анимации и не выдавая повторный ход. В прогоне на двух локальных клиентах первый вызов намеренно отложили; ход перешёл у обоих. Это проверенная правка исходников, не обновление Setup v5.
+- EN: If the game defers a confirmed end-turn action, the mod retries without bypassing animation checks or granting a second turn. A two-client local test deliberately deferred the first attempt and both games advanced. This is a verified source fix, not an update to Setup v5.
+
 ## Подкрепление после первого движения / Reinforcement after an opening move
 
 - RU: В локальном прогоне хост сделал настоящий шаг в бою до запроса гостя. Клиент гостя воспроизвёл шаг с теми же координатами, очками действия и усталостью, затем оба добавили четыре бойца на одинаковый край. Проверено одно действие, не произвольная история боя.

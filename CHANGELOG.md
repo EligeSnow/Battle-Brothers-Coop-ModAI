@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Продолжение пути после патруля / Travel after the patrol
+
+- RU: После сохранения боя оба отряда снова увидели друг друга на карте и продолжили путь в той же сессии. Поздний несохранённый шаг не переписал сохранение; холодный запуск восстановил предыдущую согласованную точку.
+- EN: After saving the battle result, both companies saw one another on the map again and continued travelling in the same session. The later unsaved move did not replace the save; a cold restart restored the previous agreed checkpoint.
+
 ## Патруль в отдельных запусках / Patrol in separately launched roles
 
 - RU: Хост и гость запустились независимо на двух локальных адресах и завершили один патруль. Для ручного варианта проверено совпадение сборки обеих ролей без сети.

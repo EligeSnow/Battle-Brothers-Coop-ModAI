@@ -113,6 +113,14 @@ foreach ($role in 'A','B') {
         }
         "$role restored private resources $($actual[0].Groups[1].Value)"
     }
+    if ($from.postPatrolTravel) {
+        $afterBattle=if($role -eq 'A'){125}else{121}
+        $unsaved=[regex]::Matches($before,"COOP_QA_CAMPAIGN_POST_PATROL_ARRIVED role=party_$role local=$afterBattle,-4")
+        if ($unsaved.Count -ne 1 -or [int]$cold[0].Groups[3].Value -eq $afterBattle) {
+            throw "$role replaced the previous agreed checkpoint with unsaved travel."
+        }
+        "$role returned to the agreed checkpoint, not the later unsaved tile"
+    }
     if ($from.sharedPatrol) {
         $completed=[regex]::Matches($before,"COOP_QA_CAMPAIGN_PATROL_COMPLETE role=party_$role proof=(PATROL1;\d+;\d+;COMPLETED) extraReward=0")
         $replay=[regex]::Matches($after,"COOP_QA_CAMPAIGN_REJOIN_PATROL role=party_$role proof=(PATROL1;\d+;\d+;COMPLETED)")

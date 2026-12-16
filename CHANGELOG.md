@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Условия открытия переговоров / Negotiation prerequisites
+
+- RU: Добавлены отдельные правила для будущего открытия штатных переговоров. Нужны два свежих согласия на одно предложение, доступное задание и открытое меню поселения нанимателя. Случаи отказа проверены отдельно от игры; штатный диалог ещё не подключён.
+- EN: Added prerequisites for a future vanilla negotiation dialog: two fresh votes for the same open offer and the employer's settlement menu. Refusal cases were verified outside the game; the vanilla dialog is not wired up yet.
+
 ## Совместный выбор предложения / Shared contract choice
 
 - RU: Гость может предложить хосту обсудить настоящее задание из списка. Оба голосуют за одно предложение; проверены согласие, отказ хоста и отказ гостя. Отказ гостя не открывает окно хоста. Голосование не принимает задание.

@@ -28,12 +28,14 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$FlowPayout,
       [switch]$RuntimeRetreat,
       [switch]$RetreatOutcome,
-      [switch]$CompanyWithdraw)
+      [switch]$CompanyWithdraw,
+      [switch]$IndependentAfterWithdraw)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
 if($Payout){$ScopedWin=$true}
 if($MixedEnemies -and $ScopedWin){throw 'Mixed enemy fixture does not use the one-strike outcome.'}
+if($IndependentAfterWithdraw){$CompanyWithdraw=$true; $HostileMarkers=$true}
 if($CompanyWithdraw -and $RetreatOutcome){throw 'Select one withdrawal fixture.'}
 if($CompanyWithdraw){$RuntimeRetreat=$true}
 if($RetreatOutcome){$RuntimeRetreat=$true; $Pursuit=$true}
@@ -189,6 +191,7 @@ try {
                 Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
             }
         }
+        if($IndependentAfterWithdraw){ StageCopy 'test_bbcoop_independent_after_withdrawal_overlay_qa.ps1' }
         if($MixedEnemies){
             StageCopy 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_hostile_troop_manifest.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_hostile_troop_manifest.nut')))
@@ -277,6 +280,9 @@ try {
         }
         if($CompanyWithdraw){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_company_withdrawal_overlay_qa.ps1'') $mod'
+        }
+        if($IndependentAfterWithdraw){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_independent_after_withdrawal_overlay_qa.ps1'') $mod'
         }
         if($MixedEnemies){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_mixed_enemy_overlay_qa.ps1'') $mod'
@@ -574,6 +580,17 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($IndependentAfterWithdraw){
+        $replacement=@'
+            if($h -match '\bSEPARATE_BATTLE_QA_[A-Z_]+|the index [^<]* does not exist'){throw $Matches[0]}
+            $scope=[regex]::Matches($h,"COOP_SEPARATE_BATTLE_QA_(?:HOST|GUEST) A=(\d+) B=(\d+)")
+            if($scope.Count -eq 1 -and $scope[0].Groups[1].Value -cne $scope[0].Groups[2].Value){
+                $witness+=$scope[0].Value.Split(" ",2)[1]
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
     if($WorldGate -and !$Dynamic){
         $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
         $before=@'
@@ -603,7 +620,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($IndependentAfterWithdraw){'BB_SCOPED_INDEPENDENT_AFTER_WITHDRAWAL=PASS'}elseif($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

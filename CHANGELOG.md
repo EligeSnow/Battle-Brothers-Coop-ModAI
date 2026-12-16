@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Два боя после отхода отряда / Two battles after company withdrawal
+
+- RU: В прогоне на двух локальных клиентах гость вывел свой отряд, прошёл по карте и вошёл в отдельный бой с другим противником. Штатная атака гостя сняла здоровье врагу, а хост остался в первом бою. Это проверка подготовленного сценария, не часть Setup v5.
+- EN: In a two-client local run, the guest withdrew its company, travelled on the world map, and entered a separate battle against a different enemy. The guest's native attack damaged that opponent while the host remained in the first battle. This is a prepared scenario test, not part of Setup v5.
+
 ## Сетевой допуск подкрепления / Reinforcement request transport
 
 - RU: Хост может подтвердить запрос гостя на вход только в тот же действующий бой с тем же противником. Край входа выбирает хост после проверки; неверная цель и повторный запрос не меняют бой. Это сетевой этап, не полноценный вход в произвольный бой.

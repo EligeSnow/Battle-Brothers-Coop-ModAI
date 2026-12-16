@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подтверждение победы отдельного боя / Confirmation of a scoped victory
+
+- RU: Результат принимается от текущего ведущего нужного боя и сверяется с тем, что увидел хост. Результаты другого боя, изменённые данные и повтор отклоняются. Сетевой тест подтвердил, что соседний бой продолжается. Интеграция с игровой сценой проверяется отдельно.
+- EN: The current tactical authority reports a result for its own encounter, and the host compares its local witness. Other encounters, altered data, and replayed results are rejected. The network test confirmed the other battle continues. Scene integration is tested separately.
+
 ## Вход в бой с фактическим противником / Scoped entry using the actual opponent
 
 - RU: После запроса гостя оба тестовых клиента открыли сцену по настоящему отряду на карте, с выданным на ходу назначением и двумя приватными составами. Первая команда доступна только владельцу бойца. Завершение такого боя и обычный клик на карте пока не подключены к этому маршруту.

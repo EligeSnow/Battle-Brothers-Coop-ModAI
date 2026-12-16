@@ -875,6 +875,68 @@ void checkGuestWorldEncounterIntent() {
     std::cout << "BB_GUEST_WORLD_ENCOUNTER_INTENT=PASS\n";
 }
 
+void checkScopedGuestVictory() {
+    using bbcoop::session::ScopedVictory;
+    using bbcoop::session::decodeScopedVictory;
+    using bbcoop::session::encodeScopedVictory;
+    constexpr std::uint64_t seed = 58821;
+    const std::string secret(32, 'z');
+    HostSession host;
+    GuestSession guest;
+    std::string reason, unrelated;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    host.enableScopedVictoryInbox();
+    assert(host.admitVerifiedEncounter(81, 801, PartyId::A, false));
+    assert(host.admitVerifiedEncounter(82, 802, PartyId::B, false));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    ScopedVictory win{82, 802, 4, 5029, 1}, received{};
+    const auto wire = encodeScopedVictory(seed, win);
+    assert(decodeScopedVictory(wire, seed, received) && received == win);
+    assert(!decodeScopedVictory(wire + ";kind=withdrawal", seed, received));
+    assert(!decodeScopedVictory(wire, seed + 1, received));
+    auto altered = win;
+    altered.rosterDigest = 65521;
+    assert(!guest.publishGuestScopedVictory(altered, reason));
+    altered = win;
+    altered.encounter = 81;
+    altered.opponent = 801;
+    assert(!guest.publishGuestScopedVictory(altered, reason));
+    altered = win;
+    altered.opponent = 801;
+    assert(!guest.publishGuestScopedVictory(altered, reason));
+    assert(guest.publishGuestScopedVictory(win, reason));
+    for (int i = 0; guest.guestTacticalAckedRevision() == 0 && i < 120; ++i) {
+        assert(guest.poll(10, reason) != PollResult::Error);
+        assert(host.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == 1);
+    assert(!host.takeGuestTactical(unrelated) && !host.takeGuestRetreat(unrelated));
+    assert(host.takeGuestScopedVictory(received) && received == win);
+    assert(!host.takeGuestScopedVictory(received));
+    altered = win;
+    ++altered.rosterDigest;
+    assert(!host.settleVerifiedGuestVictory(altered));
+    assert(host.snapshot().aEncounter.id == 81 && host.snapshot().bEncounter.id == 82);
+    assert(host.settleVerifiedGuestVictory(win));
+    assert(!host.settleVerifiedGuestVictory(win)); // one result, no global mutation
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshot().aEncounter.id == 81 && guest.snapshot().bEncounter.id == 0);
+    assert(!guest.publishGuestScopedVictory(win, reason));
+
+    assert(host.settleVerifiedEncounter(81, PartyId::A));
+    assert(host.admitVerifiedEncounter(83, 803, PartyId::A, true)); // B reinforces, A still leads
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(!guest.publishGuestScopedVictory(ScopedVictory{83, 803, 1, 50, 2}, reason));
+    std::cout << "BB_SCOPED_GUEST_VICTORY=PASS\n";
+}
+
 void checkGuestRetreatDelivery() {
     constexpr std::uint64_t seed = 12123;
     const std::string fixtureSecret(32, 'r');
@@ -928,6 +990,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--pause-only") return 0;
     checkIndependentEncounterSnapshots();
     checkGuestWorldEncounterIntent();
+    checkScopedGuestVictory();
     checkNpcEntityStreamNetwork();
     checkWorldDataReassembly();
     checkNpcPayloadSetNetwork();

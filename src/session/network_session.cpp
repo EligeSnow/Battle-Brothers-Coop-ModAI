@@ -153,7 +153,15 @@ bool isWorldEncounterText(std::string_view text) {
     return text.starts_with("WQ1;");
 }
 
+bool isScopedVictoryText(std::string_view text) {
+    return text.starts_with("WV1;");
+}
+
 bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
+    if (isScopedVictoryText(text)) {
+        ScopedVictory parsed;
+        return decodeScopedVictory(text, seed, parsed);
+    }
     if (isWorldEncounterText(text)) {
         WorldEncounterRequest parsed;
         return decodeWorldEncounterRequest(text, seed, parsed);
@@ -580,6 +588,11 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
             reason = "invalid guest tactical command";
             return PollResult::Error;
         }
+        if (frame.sequence > guestTacticalDocument_.revision && isScopedVictoryText(text) &&
+            !scopedVictoryInboxEnabled_) {
+            reason = "scoped victory requires a configured host consumer";
+            return PollResult::Error;
+        }
         if (frame.sequence > guestTacticalDocument_.revision && isWorldEncounterText(text) &&
             !worldEncounterInboxEnabled_) {
             reason = "world encounter intents require a configured host consumer";
@@ -983,9 +996,31 @@ std::optional<std::uint64_t> HostSession::admitVerifiedGuestWorldEncounter(
     return id;
 }
 
+bool HostSession::takeGuestScopedVictory(ScopedVictory& victory) {
+    if (!scopedVictoryInboxEnabled_ || !host_ || !guestTacticalPending_ ||
+        !isScopedVictoryText(guestTacticalDocument_.text)) return false;
+    guestTacticalPending_ = false;
+    if (!decodeScopedVictory(guestTacticalDocument_.text, host_->state().world().seed, victory))
+        return false;
+    const auto assignment = host_->battles().assignment(protocol::PartyId::B);
+    if (!assignment || assignment->id != victory.encounter || assignment->opponentId != victory.opponent ||
+        assignment->tacticalAuthority != protocol::PartyId::B) return false;
+    pendingScopedVictory_ = victory;
+    return true;
+}
+
+bool HostSession::settleVerifiedGuestVictory(const ScopedVictory& victory) {
+    if (!host_ || pendingScopedVictory_ != victory) return false;
+    pendingScopedVictory_.reset();
+    const auto assignment = host_->battles().assignment(protocol::PartyId::B);
+    if (!assignment || assignment->opponentId != victory.opponent) return false;
+    return settleVerifiedEncounter(victory.encounter, protocol::PartyId::B);
+}
+
 bool HostSession::takeGuestTactical(std::string& text) {
     if (!guestTacticalPending_ || isRetreatTacticalText(guestTacticalDocument_.text) ||
-        isWorldEncounterText(guestTacticalDocument_.text)) return false;
+        isWorldEncounterText(guestTacticalDocument_.text) ||
+        isScopedVictoryText(guestTacticalDocument_.text)) return false;
     text = guestTacticalDocument_.text;
     guestTacticalPending_ = false;
     return true;
@@ -998,6 +1033,16 @@ bool GuestSession::publishGuestWorldEncounter(const WorldEncounterRequest& reque
         return false;
     }
     return publishGuestTactical(encodeWorldEncounterRequest(seed_, request), reason);
+}
+
+bool GuestSession::publishGuestScopedVictory(const ScopedVictory& victory, std::string& reason) {
+    const auto& local = snapshot_.bEncounter;
+    if (!joined_ || snapshot_.battleActive || local.id == 0 || local.id != victory.encounter ||
+        local.opponentId != victory.opponent || local.authority != protocol::PartyId::B) {
+        reason = "guest is not the tactical authority of this encounter";
+        return false;
+    }
+    return publishGuestTactical(encodeScopedVictory(seed_, victory), reason);
 }
 
 bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {

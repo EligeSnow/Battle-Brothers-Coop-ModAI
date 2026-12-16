@@ -2,6 +2,7 @@
 
 #include "coop_host.hpp"
 #include "world_encounter_request.hpp"
+#include "scoped_victory.hpp"
 
 #include <array>
 #include <chrono>
@@ -99,6 +100,11 @@ public:
     std::optional<std::uint64_t> admitVerifiedGuestWorldEncounter(
         const WorldEncounterRequest& request, bool consentingAllyNearby);
     bool dismissGuestWorldEncounter(const WorldEncounterRequest& request) noexcept;
+    void enableScopedVictoryInbox() noexcept { scopedVictoryInboxEnabled_ = true; }
+    bool takeGuestScopedVictory(ScopedVictory& victory);
+    // Caller has verified that its local native tactical outcome has the
+    // same scope, opponent, final epoch and roster digest.
+    bool settleVerifiedGuestVictory(const ScopedVictory& victory);
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
@@ -146,6 +152,8 @@ private:
     bool guestTacticalPending_{false};
     bool retreatInboxEnabled_{false};
     bool worldEncounterInboxEnabled_{false};
+    bool scopedVictoryInboxEnabled_{false};
+    std::optional<ScopedVictory> pendingScopedVictory_;
     std::optional<WorldEncounterRequest> pendingWorldEncounter_;
     std::chrono::steady_clock::time_point worldEncounterReceivedAt_{};
     std::uint8_t nextWorldDataKind_{0};
@@ -175,6 +183,7 @@ public:
     }
     bool publishGuestTactical(std::string text, std::string& reason);
     bool publishGuestWorldEncounter(const WorldEncounterRequest& request, std::string& reason);
+    bool publishGuestScopedVictory(const ScopedVictory& victory, std::string& reason);
     std::uint64_t guestTacticalAckedRevision() const noexcept {
         return guestTacticalAckedRevision_;
     }

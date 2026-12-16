@@ -13,7 +13,9 @@
 
 Если тест остановился, достаточно указать **шаг, роль (хост или гость) и точный текст ошибки**. Не публикуйте IP-адреса, данные VPN, ключи, файлы игры, журналы или сохранения.
 
-**Проверено на одном ПК:** установка, создание мира, защищённое подключение, общий бой и раздельное сохранение. **На двух ПК через Radmin:** результат пока не подтверждён.
+Если комната помечена «другая сборка», проверьте, что оба запускают **новый ярлык, созданный одним и тем же Setup**. Старый тестовый ярлык может запустить другую сборку кооператива, даже если версия самой игры совпадает.
+
+**На одном ПК** проверены установка, первый запуск хоста, защищённое подключение, общий бой и раздельное сохранение. **Через Radmin на двух ПК** подтверждено обнаружение комнаты. Подключение и бой на двух ПК пока не подтверждены.
 
 ## English
 
@@ -28,4 +30,6 @@ This repository contains source code, not the finished EXE. Setup uses an **exis
 
 If the test stops, report the **step, role (host or guest), and exact error text**. Do not post IP addresses, VPN details, keys, game files, logs, or saves.
 
-**Verified on one PC:** installation, world creation, protected connection, a shared battle, and separate saves. **Two PCs via Radmin:** not yet confirmed.
+If a room is marked as a different build, check that both players use **the new shortcut created by the same Setup**. An older development shortcut may launch a different co-op build even when the base game version matches.
+
+**On one PC**, installation, first-time hosting, protected connection, a shared battle, and separate saves passed. **On two PCs over Radmin**, room discovery was observed. Joining and fighting across two PCs are not yet confirmed.

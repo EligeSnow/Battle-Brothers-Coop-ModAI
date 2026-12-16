@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Разные сборки при запуске со старого ярлыка / Build mismatch with an older shortcut
+
+- RU: Уточнили, как открыть одну и ту же сборку из Setup. Обнаружение комнаты через Radmin на двух ПК наблюдалось; несовпадающий бинарник кооператива заблокировал вход. Первый запуск хоста из чистой копии Setup повторно прошёл на одном ПК.
+- EN: Documented how to open the same installed Setup build on both PCs. Room discovery was observed across two PCs over Radmin; a mismatched co-op binary blocked joining. First-time hosting in a clean Setup copy passed again on one PC.
+
 ## Чек-лист теста на двух ПК / Two-PC playtest checklist
 
 - RU: Исправлено отображение русской инструкции Setup. Добавлены шаги проверки входа, общего боя и продолжения на двух ПК, а также список безопасных данных для отчёта об ошибке. Проверка на двух ПК пока не заявлена.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Патруль в отдельных запусках / Patrol in separately launched roles
+
+- RU: Хост и гость запустились независимо на двух локальных адресах и завершили один патруль. Для ручного варианта проверено совпадение сборки обеих ролей без сети.
+- EN: Host and guest started independently on two loopback addresses and completed the same patrol. The manual variant passed matching-build preflight for both roles without opening a network connection.
+
 ## Пробное совместное задание: патруль / Trial co-op objective: patrol
 
 - RU: Оба игрока приняли один пробный патруль, провели общий бой и после перезапуска восстановили выполненное задание. Отказ гостя отменяет патруль у обоих. Это отдельное задание мода: обычные контракты игры пока не принимаются совместно, дополнительной награды за патруль нет.

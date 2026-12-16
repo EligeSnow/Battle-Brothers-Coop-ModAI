@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param([switch]$ReviewedScenario,[switch]$ManualDemo)
+param([switch]$ReviewedScenario,[switch]$ManualDemo,[switch]$SharedPatrolDemo)
 
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST'
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $data=Join-Path $root 'data\data_001.dat'
+if ($SharedPatrolDemo) { $ReviewedScenario=$true }
 $mod=Join-Path $b $(if($ReviewedScenario){'campaign-variable-roster-mod'}else{'campaign-peer-watch-mod'})
 $bridge=Join-Path $b 'bb-coop-bridge.dll'
 $exePin='9BE89DBE2D4F893A8E2A82FF9B96B9F6A40377A3C3FAD3AE9021746EAD8BBC53'
@@ -28,6 +29,15 @@ if ($ReviewedScenario) {
         $scriptPath=Join-Path $PSScriptRoot $name
         if ((Get-Item -LiteralPath $scriptPath).Attributes -band [IO.FileAttributes]::ReparsePoint) {
             throw 'The verified scenario updates may not refer outside the project.'
+        }
+        $rows.Add($name+':'+(Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash)
+    }
+}
+if ($SharedPatrolDemo) {
+    foreach ($name in @('update_campaign_shared_patrol_overlay_qa.ps1','src\scripts\coop_shared_patrol_qa.nut')) {
+        $scriptPath=Join-Path $PSScriptRoot $name
+        if ((Get-Item -LiteralPath $scriptPath).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'The verified patrol modules may not refer outside the project.'
         }
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash)
     }

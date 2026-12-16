@@ -10,10 +10,12 @@ param(
     [string]$LocalPartnerRun,
     [switch]$Visible,
     [switch]$ReviewedScenario,
-    [switch]$ManualDemo
+    [switch]$ManualDemo,
+    [switch]$SharedPatrolDemo
 )
 
 $ErrorActionPreference='Stop'
+if ($SharedPatrolDemo) { $ReviewedScenario=$true }
 if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
@@ -54,6 +56,7 @@ if ($LocalPartnerRun) {
     if ($m.run -cne $other -or $m.role -cne 'A' -or $m.private -or $m.port -ne $Port -or
         $m.local -cne $PeerIPv4 -or $m.peer -cne $LocalIPv4 -or $m.worldHash -ne $WorldSha256 -or
         [bool]$m.reviewedScenario -ne [bool]$ReviewedScenario -or [bool]$m.manualDemo -ne [bool]$ManualDemo -or
+        [bool]$m.sharedPatrolDemo -ne [bool]$SharedPatrolDemo -or
         $existing.Count -ne 1 -or $existing[0].ProcessId -ne $m.pid -or
         $existing[0].ExecutablePath -cne $testExe) { throw 'The existing game is not the matching isolated host.' }
 } elseif ($existing.Count -ne 0) {
@@ -108,6 +111,10 @@ if ($ReviewedScenario) {
     & (Join-Path $PSScriptRoot 'update_campaign_safe_startup_peer_overlay_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_settlement_preflight_overlay_qa.ps1') $mod
 }
+if ($SharedPatrolDemo) {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'src\scripts\coop_shared_patrol_qa.nut') -Destination (Join-Path $mod 'scripts\coop_shared_patrol_qa.nut')
+    & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_overlay_qa.ps1') $mod
+}
 if ($ManualDemo) {
     Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQACampaignManualAttack <- true;' -Encoding utf8
 }
@@ -131,7 +138,7 @@ for($i=0;$i -lt 12 -and $started.Count -eq 0;$i++){
     if ($started.Count -eq 0) { Start-Sleep -Milliseconds 250 }
 }
 if ($started.Count -ne 1) { throw 'Could not identify exactly one new isolated role process.' }
-@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;
+@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;
     port=$Port;local=$LocalIPv4;peer=$PeerIPv4;worldHash=$WorldSha256.ToUpperInvariant()} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
 "BB_ROLE_RUN=$run"

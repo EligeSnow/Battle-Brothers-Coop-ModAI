@@ -15,3 +15,9 @@ Both players need a separate exact Battle Brothers GOG 1.5.0.15 x86 test install
 For the manual scenario, both roles choose `-ReviewedScenario -ManualDemo -Visible`. Compare the build fingerprint and run each role with `-ValidateOnly` first; this does not open a network connection. The launcher accepts only agreed private addresses. Public port forwarding is neither required nor part of this test.
 
 A manual run on two physical computers is not yet verified. An automated run with two separately launched roles on one PC has passed.
+
+## Патруль / Patrol
+
+Для пробного патруля выберите `-SharedPatrolDemo` на обеих сторонах и в проверке отпечатка; этот вариант заменяет обычное приглашение знакомым заданием «Join patrol». Ручной режим по-прежнему требует `-ManualDemo -Visible`.
+
+For the trial patrol, select `-SharedPatrolDemo` on both roles and in the fingerprint check. It replaces the regular encounter prompt with “Join patrol.” Manual mode still requires `-ManualDemo -Visible`.

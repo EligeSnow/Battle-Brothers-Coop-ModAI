@@ -45,3 +45,9 @@ Build `bb-coop-peer-probe-qa` and use `start_bbcoop_peer_probe_qa.ps1` to check 
 Ключи закрытого запуска дополнительно привязаны к локальному отпечатку. Если сборки различаются, общий временный ключ сам по себе не позволит подключиться. Обновите скрипты с обеих сторон. Автоматические локальные проверки: `run_bbcoop_peer_probe_qa.ps1 -ExerciseBundleBinding` и `run_bbcoop_peer_probe_qa.ps1 -RejectBundleMismatch`.
 
 Private launch keys are also bound to the local fingerprint. If builds differ, a shared temporary key is not enough to connect. Update the scripts on both sides. Automated local checks: `run_bbcoop_peer_probe_qa.ps1 -ExerciseBundleBinding` and `run_bbcoop_peer_probe_qa.ps1 -RejectBundleMismatch`.
+
+## Отдельная панель запуска / Optional Windows launcher panel
+
+Запуск из папки проекта в PowerShell 7: `pwsh -STA -File .\start_bbcoop_playtest_panel_qa.ps1`. Это отдельное окно, а не кнопка в игре. Оно использует уже подготовленную тестовую копию и сценарий `-JourneyAgreementDemo`; установку не выполняет. В обеих ролях сначала нажмите «Проверить без подключения», сверьте отпечатки сборки, а SHA-256 исходного мира возьмите из результата проверки хоста. Временные ключи нужны только для реального подключения. Поля скрывают ключи, панель их не сохраняет.
+
+From the project directory in PowerShell 7, run `pwsh -STA -File .\start_bbcoop_playtest_panel_qa.ps1`. This opens a separate window, not an in-game button. It uses the prepared QA installation and the `-JourneyAgreementDemo` scenario; it does not install the mod. Run the no-network check first for both roles, compare fingerprints, and take the world SHA-256 from the host's validation result. The temporary keys are needed only for a real connection. The fields are masked, and the panel does not save the keys.

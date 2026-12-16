@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Панель закрытого теста / Private playtest panel
+
+- RU: Добавлено отдельное Windows-окно с кнопками создания и подключения к тестовой игре. Обе роли прошли проверку параметров из панели без сети и без запуска игры. Это не кнопка в главном меню Battle Brothers; подключение на двух ПК пока не проверено.
+- EN: Added a separate Windows panel with host and join controls. Both roles passed the panel's validation without using the network or starting the game. This does not add a Battle Brothers main-menu button; two-PC connectivity remains unverified.
+
 ## Проверка нанимателя внутри игры / In-game employer check
 
 - RU: В тестовом сценарии оба клиента увидели одинаковый результат проверки нанимателя. Когда точное поселение для предложения не определено, штатный диалог не открывается и задание не принимается. Такой отказ проверен на двух клиентах одного ПК.

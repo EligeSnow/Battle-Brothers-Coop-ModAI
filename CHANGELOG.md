@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Переносимый Setup.exe / Portable Setup.exe
+
+- RU: Один локальный EXE распаковывает собственную среду на базе проверенного PowerShell Microsoft. Проверены распаковка без ошибки длинного пути и установка по кнопке. Пакет мода не содержит Battle Brothers, сейвы, логи и ключи. Для установки требуется собственная GOG 1.5.0.15; прогон на двух ПК остаётся открытым.
+- EN: One local EXE extracts its own verified Microsoft PowerShell runtime. The short-path extraction and the Install button passed. The mod package contains no Battle Brothers game files, saves, logs, or keys. An existing GOG 1.5.0.15 copy is required; two-PC testing remains open.
+
 ## Setup без Python / Setup without Python
 
 - RU: Setup скачивает проверенный архив инструментов автора, сверяет хэши архива и обоих нужных файлов и восстанавливает 140 скриптов без Python. Автотест нажал «Установить» без заранее заданной папки инструментов и получил отдельную копию и ярлык.

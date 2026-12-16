@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$StagedPair)
+param([Parameter(Mandatory=$true)][string]$StagedPair,[switch]$ProtectedLobby)
 $ErrorActionPreference='Stop'
 & (Join-Path $PSScriptRoot 'verify_bbcoop_tagged_checkpoint_qa.ps1') -StagedPair $StagedPair
 $m=Get-Content -Raw -LiteralPath (Join-Path $StagedPair 'manifest.json') | ConvertFrom-Json
@@ -11,7 +11,18 @@ $socket=[Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Pars
 $port=$socket.Client.LocalEndPoint.Port
 $socket.Dispose()
 $old=$env:BBCOOP_SESSION_KEY
-$env:BBCOOP_SESSION_KEY=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+if ($ProtectedLobby) {
+    . (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
+    Add-Type -Path (Join-Path $PSScriptRoot 'src\session\lan_rendezvous_qa.cs')
+    $room=[Guid]::NewGuid().ToString('N').ToUpperInvariant()
+    $wire=[BBCoopLanQA.Rendezvous]::LoopbackResumeFixture($a.WorldHash,$room,$m.sessionBuild,$m.sessionTag,$a.Snapshot,$b.Sha256)
+    $offer=Read-CoopLanResumeGrant $wire $room $m.sessionBuild
+    if (!(Test-CoopLanResumePair $offer $b)) {throw 'Protected handoff did not match the saved guest checkpoint.'}
+    $env:BBCOOP_SESSION_KEY=$offer.Key
+    'BB_LAN_RESUME_PREFLIGHT=PASS same checkpoint across protected handoff'
+} else {
+    $env:BBCOOP_SESSION_KEY=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+}
 $start=Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1'
 $runs=@{}
 function ReadResume($lines) {

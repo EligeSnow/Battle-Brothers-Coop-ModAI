@@ -122,6 +122,26 @@ namespace BBCoopLanQA
             string hello = $"BBLAN-REQUEST1;room={room};build={build}";
             string grant = $"BBLAN-GRANT1;room={room};build={build};world={world};bootstrap={boot};session={game}";
             string ack = $"BBLAN-ACK1;room={room}";
+            return ExchangeLoopbackFixture(hello, grant, ack);
+        }
+
+        public static string LoopbackResumeFixture(string world, string room, string build,
+                                                   string previous, string snapshot, string guestSaveHash)
+        {
+            if (Convert.FromHexString(world).Length != 32 || Convert.FromHexString(build).Length != 32 ||
+                Convert.FromHexString(room).Length != 16 || Convert.FromHexString(previous).Length != 16 ||
+                Convert.FromHexString(guestSaveHash).Length != 32 || snapshot.Length > 180)
+                throw new ArgumentException("Expected tagged loopback checkpoint details.");
+            string key = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            string frontier = Convert.ToHexString(Text.GetBytes(snapshot));
+            string hello = $"BBLAN-REQUEST1;room={room};build={build}";
+            string grant = $"BBLAN-RESUME1;room={room};build={build};old={previous};world={world};frontier={frontier};key={key}";
+            string ack = $"BBLAN-RESUME-ACK1;room={room};save={guestSaveHash}";
+            return ExchangeLoopbackFixture(hello, grant, ack);
+        }
+
+        private static string ExchangeLoopbackFixture(string hello, string grant, string ack)
+        {
             using (var certificate = CreateCertificate())
             {
                 var listener = new TcpListener(IPAddress.Loopback, 0);

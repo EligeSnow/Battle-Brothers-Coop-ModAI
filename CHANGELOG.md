@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Продолжение после защищённого обмена / Resume after the protected handoff
+
+- RU: Один локальный тест провёл защищённую сверку сохранений и затем запустил обе роли отдельно с согласованным ключом. У обоих восстановлены свои позиции, экипировка и завершённый патруль.
+- EN: One local test linked the protected checkpoint negotiation to two independently launched roles using the agreed key. Both restored their own positions, equipment and completed patrol state.
+
 ## Продолжить из лобби / Resume from the lobby
 
 - RU: «Продолжить» появляется, когда найдено подходящее сохранение хоста. Гость сверяет свою точку и версию перед запуском. Защищённое согласование проверено локально; отдельный запуск обеих ролей из согласованной пары прошёл. Полный сценарий продолжения из лобби на двух физических ПК ещё не проверен.

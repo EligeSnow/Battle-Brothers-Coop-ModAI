@@ -1,0 +1,99 @@
+#pragma once
+
+#include "../protocol/coop_protocol.hpp"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace bbcoop::session {
+
+// Host-side roster only. The caller must derive adjacency, consent, each
+// legal entry edge, and each safe turn boundary from the authoritative game.
+enum class CombatEntry : std::uint8_t { Initial, NearbyAlly, Reinforcement };
+enum class CombatEdge : std::uint8_t { North, East, South, West };
+
+struct CombatAssignment {
+    std::uint64_t id;
+    CombatEntry entry;
+    std::optional<CombatEdge> edge;
+};
+
+class BattleAssignments {
+public:
+    using Party = protocol::PartyId;
+
+    [[nodiscard]] std::optional<CombatAssignment> assignment(Party party) const noexcept {
+        if (!knownParty(party)) return std::nullopt;
+        return assignments_[index(party)];
+    }
+
+    [[nodiscard]] bool mayTravel(Party party) const noexcept {
+        return knownParty(party) && !assignments_[index(party)];
+    }
+
+    [[nodiscard]] bool begin(std::uint64_t id, Party starter, bool consentingAllyNearby) noexcept {
+        if (id <= newestId_ || !mayTravel(starter)) return false;
+        const Party ally = starter == Party::A ? Party::B : Party::A;
+        if (consentingAllyNearby && !mayTravel(ally)) return false;
+        assignments_[index(starter)] = CombatAssignment{id, CombatEntry::Initial, std::nullopt};
+        if (consentingAllyNearby) {
+            assignments_[index(ally)] = CombatAssignment{id, CombatEntry::NearbyAlly, std::nullopt};
+        }
+        newestId_ = id;
+        return true;
+    }
+
+    [[nodiscard]] bool reinforce(std::uint64_t id, Party party, CombatEdge edge,
+                                 bool authoritativeApproach, bool safeTurnBoundary) noexcept {
+        if (!authoritativeApproach || !safeTurnBoundary || !knownEdge(edge) || !mayTravel(party) ||
+            !contains(id)) return false;
+        assignments_[index(party)] = CombatAssignment{id, CombatEntry::Reinforcement, edge};
+        return true;
+    }
+
+    [[nodiscard]] bool finishRetreat(std::uint64_t id, Party party, bool exitedByVerifiedEdge) noexcept {
+        const auto current = assignment(party);
+        if (!exitedByVerifiedEdge || !current || current->id != id) return false;
+        assignments_[index(party)].reset();
+        return true;
+    }
+
+    [[nodiscard]] bool finishBattle(std::uint64_t id) noexcept {
+        bool found = false;
+        for (auto& side : assignments_) {
+            if (side && side->id == id) {
+                side.reset();
+                found = true;
+            }
+        }
+        return found;
+    }
+
+private:
+    static constexpr bool knownParty(Party party) noexcept {
+        return party == Party::A || party == Party::B;
+    }
+
+    static constexpr bool knownEdge(CombatEdge edge) noexcept {
+        return edge == CombatEdge::North || edge == CombatEdge::East ||
+            edge == CombatEdge::South || edge == CombatEdge::West;
+    }
+
+    static constexpr std::size_t index(Party party) noexcept {
+        return party == Party::A ? 0u : 1u;
+    }
+
+    [[nodiscard]] bool contains(std::uint64_t id) const noexcept {
+        for (const auto& side : assignments_) {
+            if (side && side->id == id) return true;
+        }
+        return false;
+    }
+
+    std::array<std::optional<CombatAssignment>, 2> assignments_{};
+    std::uint64_t newestId_{0};
+};
+
+} // namespace bbcoop::session

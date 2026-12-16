@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Модель участия в нескольких боях / Multi-encounter assignment model
+
+- RU: Добавил и проверил модель, в которой отряды могут быть в разных боях, вступать вместе, приходить подкреплением с края и выходить из боя независимо. Модель ещё не подключена к игровым сценам и сетевой сессии.
+- EN: Added a tested model for separate battles, joint entry, late reinforcement from a verified edge, and one company leaving without ending the other’s battle. It is not yet connected to game scenes or networking.
+
 ## Сетевая основа паузы / Network foundation for campaign pause
 
 - RU: Только хост может менять общее состояние паузы. Напарник получает его вместе со снимком мира, не может снять паузу, а часы мира не идут. Проверено в Release на двух локальных сетевых клиентах. Кнопки паузы в игре ещё не подключены.

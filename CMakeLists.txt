@@ -152,7 +152,12 @@ endif()
 
 # Test programs use assert for both actions and proof checks. Release must
 # exercise the same cases as Debug, rather than compiling those calls out.
+add_executable(bb-coop-battle-assignments-test src/session/battle_assignments_test.cpp)
+target_compile_features(bb-coop-battle-assignments-test PRIVATE cxx_std_20)
+
 set(BBCOOP_TEST_TARGETS
+  bb-coop-battle-assignments-test
+
   bb-coop-protocol-test
   bb-coop-transport-test
   bb-coop-host-test

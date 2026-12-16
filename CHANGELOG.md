@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подход к выбранному отряду / Approaching the selected enemy
+
+- RU: Гость выбрал цель с карты, не двигался на паузе, затем после команды хоста прошёл к противнику штатным маршрутом. Достаточная дистанция позволила обоим начать бой. Проверено на неподвижной тестовой цели; догонять движущийся отряд в обычной кампании пока нельзя.
+- EN: The guest selected a world target, stayed put while paused, then followed a native path after the host resumed. With both companies close enough, both entered combat. Verified against a stationary fixture target; pursuing a moving army in the regular campaign is not enabled yet.
+
 ## Проверяемые удары ближнего боя / Validated melee intents
 
 - RU: Сетевой протокол принимает ограниченный список обычных ударов, сохраняя проверку координат, очков действий и формата. Неизвестное умение и лишние поля отклоняются. Пять Release-тестов прошли; урон в движке проверяется отдельно.

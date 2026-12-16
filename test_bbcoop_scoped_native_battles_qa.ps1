@@ -14,7 +14,8 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$Step,
       [switch]$Handoff,
       [switch]$MapClick,
-      [switch]$HostileMarkers)
+      [switch]$HostileMarkers,
+      [switch]$Pursuit)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
@@ -25,6 +26,7 @@ if($MixedEnemies -and $Step){throw 'Select the independent step fixture.'}
 if($Step -and $ScopedWin){throw 'The step fixture does not use the one-strike outcome.'}
 if($MixedEnemies -or $Step){$Dynamic=$true}
 if($ScopedWin){$Dynamic=$true}
+if($Pursuit){$HostileMarkers=$true}
 if($HostileMarkers){$MapClick=$true}
 if($MapClick){$Dynamic=$true}
 if($Dynamic){$Intent=$true}
@@ -123,6 +125,10 @@ try {
         }
         Stage (Join-Path $source 'coop_world_combat_admission.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_combat_admission.nut')))
     }
+    if($Pursuit){
+        StageCopy 'test_bbcoop_world_pursuit_overlay_qa.ps1'
+        Stage (Join-Path $source 'coop_world_pursuit.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_pursuit.nut')))
+    }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
     $content=[IO.File]::ReadAllText($start)
     $anchor='    & (Join-Path $PSScriptRoot ''update_campaign_journey_agreement_overlay_qa.ps1'') $world'
@@ -148,6 +154,9 @@ try {
         }
         if($HostileMarkers){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_hostile_world_markers_overlay_qa.ps1'') $mod'
+        }
+        if($Pursuit){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_world_pursuit_overlay_qa.ps1'') $mod'
         }
         if($Step){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_native_step_overlay_qa.ps1'') $mod'
@@ -247,6 +256,16 @@ try {
         $at='            $controller=if($s -ceq "A"){1}else{0}'
         $replacement=$replacement.Replace($at,$markerProof+[Environment]::NewLine+$at)
     }
+    if($Pursuit){
+        $pursuitProof=@'
+            if($h -match '\bPURSUIT_QA_[A-Z_]+'){throw $Matches[0]}
+            if($s -ceq "A" -and $h -notmatch 'COOP_PURSUIT_QA_HOST_RESUMED(?=<)'){continue}
+            if($s -ceq "B" -and ($h -notmatch 'COOP_PURSUIT_QA_GUEST_STILL_PAUSED(?=<)' -or
+               $h -notmatch 'COOP_PURSUIT_QA_GUEST_ARRIVED x=-?\d+ y=-?\d+(?=<)')){continue}
+'@
+        $at='            $controller=if($s -ceq "A"){1}else{0}'
+        $replacement=$replacement.Replace($at,$pursuitProof+[Environment]::NewLine+$at)
+    }
     if($ScopedWin){
         $replacement=@'
             if($h -match '\bSCOPED_END_QA_[A-Z_]+|the index [^<]* does not exist'){throw $Matches[0]}
@@ -338,7 +357,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

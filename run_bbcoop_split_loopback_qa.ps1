@@ -97,6 +97,13 @@ try {
             $log -notmatch "COOP_QA_CAMPAIGN_TACTICAL_VICTORY role=party_$role survivors=7")) {
             throw "Role $role did not complete the reviewed offer and checked settlement."
         }
+        $mod=Join-Path $m.run 'mod'
+        $runtime=@(Get-ChildItem -LiteralPath $mod -Recurse -File -Force)
+        $expected=if($ReviewedScenario){43}else{41}
+        if ($runtime.Count -ne $expected -or ($runtime | Where-Object Extension -cne '.nut')) {
+            throw "Role $role staged non-runtime artifacts or an incomplete script set."
+        }
+        "BB_ROLE_CLEAN_TREE role=$role scripts=$($runtime.Count)"
         $positions[$role]=$actual[0].Groups[1].Value
         $save=Join-Path $m.run "profile\Documents\Battle Brothers\savegames\bbcoop_qa_campaign_result_$role.sav"
         $saves[$role]=(Get-FileHash -LiteralPath $save).Hash

@@ -1,0 +1,17 @@
+# Подготовка закрытого теста / Private playtest preparation
+
+## Русский
+
+Сначала каждому игроку нужна своя отдельная тестовая копия Battle Brothers GOG 1.5.0.15 (x86), одинаковый локально подготовленный оверлей и одинаковая сборка моста. Репозиторий не содержит игровых файлов и не устанавливает мод автоматически.
+
+Для ручного сценария оба выбирают `-ReviewedScenario -ManualDemo -Visible`. Сначала сравните отпечаток сборки и проверьте каждую роль через `-ValidateOnly`: этот режим не открывает сетевого подключения. Запуск допускает только согласованные частные адреса; проброс портов в Интернет не нужен и не входит в этот тест.
+
+Ручной прогон на двух физических компьютерах пока не проверен. Автоматический прогон двух отдельных ролей проверен на одном ПК.
+
+## English
+
+Both players need a separate exact Battle Brothers GOG 1.5.0.15 x86 test installation, matching locally prepared overlays, and matching bridge builds. The repository does not ship game files or automatically install the mod.
+
+For the manual scenario, both roles choose `-ReviewedScenario -ManualDemo -Visible`. Compare the build fingerprint and run each role with `-ValidateOnly` first; this does not open a network connection. The launcher accepts only agreed private addresses. Public port forwarding is neither required nor part of this test.
+
+A manual run on two physical computers is not yet verified. An automated run with two separately launched roles on one PC has passed.

@@ -32,18 +32,10 @@ if ($ReviewedScenario) {
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash)
     }
 }
-$prefix=$mod+'\'
-$files=@(Get-ChildItem -LiteralPath $mod -Recurse -Force)
-if ($files.Count -eq 0) { throw 'The isolated encounter overlay is empty.' }
-foreach ($f in $files) {
-    if ($f.Attributes -band [IO.FileAttributes]::ReparsePoint -or
-        !$f.FullName.StartsWith($prefix,[StringComparison]::OrdinalIgnoreCase)) {
-        throw 'The co-op release tree cannot include links or paths outside its own folder.'
-    }
-    if ($f.PSIsContainer) { continue }
-    $name=$f.FullName.Substring($prefix.Length).Replace('\','/')
-    $hash=(Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash
-    $rows.Add($name+':'+$hash)
+$manifestReader=Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1'
+$rows.Add('co-op.runtime-manifest:'+(Get-FileHash -LiteralPath $manifestReader -Algorithm SHA256).Hash)
+foreach ($entry in (& $manifestReader $mod)) {
+    $rows.Add($entry.path+':'+(Get-FileHash -LiteralPath $entry.source -Algorithm SHA256).Hash)
 }
 $rows.Sort([StringComparer]::Ordinal)
 $combined=[Text.Encoding]::UTF8.GetBytes([string]::Join([char]10,$rows))

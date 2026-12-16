@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Чистый набор скриптов для запуска / Clean runtime script set
+
+- RU: Каждый клиент получает только рабочие скрипты из каталога `scripts`, без резервных копий и промежуточных файлов. Оба клиента завершили локальный прогон. Предварительная проверка ручной сборки на двух ролях прошла без подключения к сети.
+- EN: Each client stages only runtime scripts under `scripts`, excluding backups and intermediate build files. Both clients completed the local test. Both manual-test roles passed compatibility preflight without opening a network connection.
+
 ## Обновление каталога / Contract catalog refresh
 
 - RU: В сетевом тесте гость принял новую версию списка с 22 предложениями вместо 23. Снятое предложение исчезло из сетевой копии, остальные совпали, повтор старой версии отклонён. Штатные контракты не менялись.

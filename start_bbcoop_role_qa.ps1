@@ -93,7 +93,15 @@ $dll=Join-Path $run 'bb-coop-bridge.dll'
 Copy-Item -LiteralPath (Join-Path $build 'bb-coop-bridge.dll') -Destination $dll
 $overlay=if($ReviewedScenario){'campaign-variable-roster-mod'}else{'campaign-peer-watch-mod'}
 $mod=Join-Path $run 'mod'
-Copy-Item -LiteralPath (Join-Path $build $overlay) -Destination $mod -Recurse
+$files=@(& (Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1') (Join-Path $build $overlay))
+foreach ($entry in $files) {
+    $target=Join-Path $mod ($entry.path.Replace('/','\'))
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+    Copy-Item -LiteralPath $entry.source -Destination $target
+    if ((Get-FileHash -LiteralPath $entry.source).Hash -cne (Get-FileHash -LiteralPath $target).Hash) {
+        throw 'A staged runtime script differs from the reviewed build.'
+    }
+}
 if ($ReviewedScenario) {
     $world=Join-Path $mod 'scripts\states\world_state.nut'
     & (Join-Path $PSScriptRoot 'update_campaign_encounter_cancel_overlay_qa.ps1') $world

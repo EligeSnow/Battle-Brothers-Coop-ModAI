@@ -1,0 +1,3 @@
+LIBRARY bb-coop-bridge
+EXPORTS
+    BB_CoopInitialize = _BB_CoopInitialize@4

@@ -1,0 +1,113 @@
+cmake_minimum_required(VERSION 3.26)
+
+project(bb_coop_campaign LANGUAGES CXX)
+
+if(NOT WIN32)
+  message(FATAL_ERROR "The bridge targets the 32-bit Windows Battle Brothers executable.")
+endif()
+
+add_executable(bb-coop-compat-check src/main.cpp)
+target_compile_features(bb-coop-compat-check PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-compat-check PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(bb-coop-compat-check PRIVATE bcrypt version)
+
+add_library(bb-coop-bridge SHARED
+  src/bridge/bridge.cpp
+  src/bridge/bridge.def
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/session/coop_host.cpp
+  src/session/network_session.cpp
+)
+target_compile_features(bb-coop-bridge PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(bb-coop-bridge PRIVATE bcrypt ws2_32)
+set_target_properties(bb-coop-bridge PROPERTIES OUTPUT_NAME "bb-coop-bridge")
+
+add_executable(bb-coop-protocol-test
+  src/protocol/coop_protocol.cpp
+  src/protocol/protocol_test.cpp
+)
+target_compile_features(bb-coop-protocol-test PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-protocol-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-protocol-test PRIVATE src/protocol)
+
+add_executable(bb-coop-transport-test
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/transport/transport_test.cpp
+)
+target_compile_features(bb-coop-transport-test PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-transport-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-transport-test PRIVATE src/protocol src/transport)
+target_link_libraries(bb-coop-transport-test PRIVATE ws2_32)
+
+add_executable(bb-coop-host-test
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/session/coop_host.cpp
+  src/session/host_test.cpp
+)
+target_compile_features(bb-coop-host-test PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-host-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-host-test PRIVATE src/protocol src/transport src/session)
+target_link_libraries(bb-coop-host-test PRIVATE ws2_32)
+
+add_executable(bb-coop-network-test
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/session/coop_host.cpp
+  src/session/network_session.cpp
+  src/session/network_test.cpp
+)
+target_compile_features(bb-coop-network-test PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-network-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-network-test PRIVATE src/protocol src/transport src/session)
+target_link_libraries(bb-coop-network-test PRIVATE bcrypt ws2_32)
+
+add_executable(bb-coop-launcher src/launcher/main.cpp)
+target_compile_features(bb-coop-launcher PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-launcher PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(bb-coop-launcher PRIVATE bcrypt version ole32 uuid)
+
+add_executable(bb-coop-desktop-check src/tools/desktop_check.cpp)
+target_compile_features(bb-coop-desktop-check PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-desktop-check PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_link_libraries(bb-coop-desktop-check PRIVATE ole32 uuid)
+
+if(MSVC)
+  target_compile_options(bb-coop-compat-check PRIVATE /W4 /permissive- /utf-8)
+  target_compile_options(bb-coop-bridge PRIVATE /W4 /permissive- /utf-8)
+  target_compile_options(bb-coop-transport-test PRIVATE /W4 /permissive- /utf-8)
+  target_compile_options(bb-coop-host-test PRIVATE /W4 /permissive- /utf-8)
+  target_compile_options(bb-coop-network-test PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+
+# Isolated authenticated loopback proof using one already-generated QA save.
+add_executable(bb-coop-bootstrap-wire-qa
+  src/tools/bootstrap_loopback_qa.cpp
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/session/coop_host.cpp
+  src/session/network_session.cpp
+)
+target_compile_features(bb-coop-bootstrap-wire-qa PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-bootstrap-wire-qa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-bootstrap-wire-qa PRIVATE src/protocol src/transport src/session)
+target_link_libraries(bb-coop-bootstrap-wire-qa PRIVATE bcrypt ws2_32)
+if(MSVC)
+  target_compile_options(bb-coop-bootstrap-wire-qa PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+# QA-only offline archive adapter for a verified post-battle save pair.
+add_executable(bb-coop-pair-archive-qa src/tools/pair_archive_qa.cpp src/persistence/checkpoint.cpp)
+target_compile_features(bb-coop-pair-archive-qa PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-pair-archive-qa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-pair-archive-qa PRIVATE src/persistence)
+target_link_libraries(bb-coop-pair-archive-qa PRIVATE bcrypt)
+if(MSVC)
+  target_compile_options(bb-coop-pair-archive-qa PRIVATE /W4 /permissive- /utf-8)
+endif()
+
+

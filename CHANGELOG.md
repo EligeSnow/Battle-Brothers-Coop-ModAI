@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка нанимателя внутри игры / In-game employer check
+
+- RU: В тестовом сценарии оба клиента увидели одинаковый результат проверки нанимателя. Когда точное поселение для предложения не определено, штатный диалог не открывается и задание не принимается. Такой отказ проверен на двух клиентах одного ПК.
+- EN: In the test scenario, both clients received the same employer check result. If no exact settlement can be identified for the offer, the normal dialog stays closed and no quest is accepted. This refusal was verified on two clients on one PC.
+
 ## Условия открытия переговоров / Negotiation prerequisites
 
 - RU: Добавлены отдельные правила для будущего открытия штатных переговоров. Нужны два свежих согласия на одно предложение, доступное задание и открытое меню поселения нанимателя. Случаи отказа проверены отдельно от игры; штатный диалог ещё не подключён.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевой допуск подкрепления / Reinforcement request transport
+
+- RU: Хост может подтвердить запрос гостя на вход только в тот же действующий бой с тем же противником. Край входа выбирает хост после проверки; неверная цель и повторный запрос не меняют бой. Это сетевой этап, не полноценный вход в произвольный бой.
+- EN: The host can admit a guest reinforcement request only into the matching active encounter and opponent. The host supplies the verified deployment edge, and incorrect or replayed requests do not change combat. This verifies transport, not arbitrary live late join.
+
 ## Выход отряда гостя без конца боя / Guest company leaves while combat continues
 
 - RU: В отдельной проверке все четыре бойца гостя вышли с края, а гость вернулся на карту с тем же отрядом без добычи и прошёл на соседнюю клетку. Хост остался в бою, перевёл ход и увидел новое положение гостя. Эта проверка ещё не вошла в Setup v5.

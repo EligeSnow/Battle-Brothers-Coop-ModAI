@@ -1007,6 +1007,18 @@ std::optional<std::uint64_t> HostSession::admitVerifiedGuestWorldEncounter(
     return id;
 }
 
+bool HostSession::admitVerifiedGuestReinforcement(
+    const WorldEncounterRequest& request, CombatEdge verifiedEdge) {
+    if (!dismissGuestWorldEncounter(request) || !host_ || request.joinEncounter == 0 ||
+        request.observedSnapshot > snapshotSequence_ || snapshotSequence_ - request.observedSnapshot > 64 ||
+        std::chrono::steady_clock::now() - worldEncounterReceivedAt_ > std::chrono::seconds(15))
+        return false;
+    const auto ally = host_->battles().assignment(protocol::PartyId::A);
+    if (!ally || ally->id != request.joinEncounter || ally->opponentId != request.opponent ||
+        host_->battles().assignment(protocol::PartyId::B)) return false;
+    return reinforceAtVerifiedBoundary(request.joinEncounter, protocol::PartyId::B, verifiedEdge);
+}
+
 bool HostSession::takeGuestScopedVictory(ScopedVictory& victory) {
     if (!scopedVictoryInboxEnabled_ || !host_ || !guestTacticalPending_ ||
         !isScopedVictoryText(guestTacticalDocument_.text)) return false;

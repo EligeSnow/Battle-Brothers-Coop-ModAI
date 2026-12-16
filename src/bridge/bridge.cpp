@@ -1098,6 +1098,19 @@ int __cdecl coopNativeDecideGuestWorldEncounter(void* vm)
                 bbcoop::session::decodeWorldEncounterRequest(wire, gSettings.seed, request)) {
                 if (decision == "dismiss") {
                     if (gNetworkHost->dismissGuestWorldEncounter(request)) reply = "DISMISSED";
+                } else if (decision.starts_with("reinforce-")) {
+                    using bbcoop::session::CombatEdge;
+                    std::optional<CombatEdge> edge;
+                    if (decision == "reinforce-north") edge = CombatEdge::North;
+                    else if (decision == "reinforce-east") edge = CombatEdge::East;
+                    else if (decision == "reinforce-south") edge = CombatEdge::South;
+                    else if (decision == "reinforce-west") edge = CombatEdge::West;
+                    // The local combat controller supplies the verified edge;
+                    // the authenticated world request never chooses deployment.
+                    if (edge && gNetworkHost->admitVerifiedGuestReinforcement(request, *edge)) {
+                        reply = "REINFORCED:" + std::to_string(request.joinEncounter);
+                        pollNetworkLocked();
+                    }
                 } else if (decision == "solo" || decision == "together") {
                     // The local game adapter, not the guest packet, verifies
                     // distance, actual hostile identity, and shared consent.

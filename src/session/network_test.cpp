@@ -872,6 +872,26 @@ void checkGuestWorldEncounterIntent() {
     newFight.observedSnapshot = guest.snapshotSequence();
     newFight.nonce = 3;
     assert(!guest.publishGuestWorldEncounter(newFight, reason));
+    assert(host.settleVerifiedEncounter(78, PartyId::B));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    auto join = q;
+    join.observedSnapshot = guest.snapshotSequence();
+    join.nonce = 4;
+    join.opponent = 702; // wrong opponent for the supplied battle ID
+    assert(guest.publishGuestWorldEncounter(join, reason) && sync(4));
+    assert(host.takeGuestWorldEncounter(observed) && observed == join);
+    assert(!host.admitVerifiedGuestReinforcement(join, bbcoop::session::CombatEdge::West));
+    assert(host.snapshot().bEncounter.id == 0);
+    join.opponent = 701;
+    join.nonce = 5;
+    assert(guest.publishGuestWorldEncounter(join, reason) && sync(5));
+    assert(host.takeGuestWorldEncounter(observed) && observed == join);
+    assert(host.admitVerifiedGuestReinforcement(join, bbcoop::session::CombatEdge::East));
+    assert(!host.admitVerifiedGuestReinforcement(join, bbcoop::session::CombatEdge::West));
+    assert(host.snapshot().aEncounter.id == 77 && host.snapshot().bEncounter.id == 77 &&
+           host.snapshot().bEncounter.entry == 2 && host.snapshot().bEncounter.edge == 2);
+    std::cout << "BB_GUEST_WORLD_REINFORCEMENT_INTENT=PASS\n";
     std::cout << "BB_GUEST_WORLD_ENCOUNTER_INTENT=PASS\n";
 }
 

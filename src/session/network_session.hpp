@@ -100,6 +100,8 @@ public:
     std::optional<std::uint64_t> admitVerifiedGuestWorldEncounter(
         const WorldEncounterRequest& request, bool consentingAllyNearby);
     bool dismissGuestWorldEncounter(const WorldEncounterRequest& request) noexcept;
+    // The host supplies the checked reinforcement edge at a safe tactical boundary.
+    bool admitVerifiedGuestReinforcement(const WorldEncounterRequest& request, CombatEdge verifiedEdge);
     void enableScopedVictoryInbox() noexcept { scopedVictoryInboxEnabled_ = true; }
     bool takeGuestScopedVictory(ScopedVictory& victory);
     // Caller has verified that its local native tactical outcome has the

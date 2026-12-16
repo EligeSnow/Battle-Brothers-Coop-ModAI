@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запуск после получения мира / Launch after receiving the world
+
+- RU: Диагностика сохраняет признак подтверждённой передачи, который нужен запускатору гостя. Одновременно проверяются сообщение штатного приёмника, длина файла и SHA-256. Прогон дошёл до намеренной проверки окна, а тест с неверной длиной был отклонён.
+- EN: Diagnostics now preserve the confirmed transfer proof required by the guest launcher. The receiver message, file length, and SHA-256 are checked together. The installed launcher reached the intentional desktop guard, and a bad length was refused.
+
 ## Гость ждёт позднего старта хоста / Bootstrap tolerates a late host
 
 - RU: Если гость начинает передачу до готовности UDP-порта хоста, начальный запрос повторяется до рукопожатия в пределах штатного таймаута. После рукопожатия ошибки по-прежнему прерывают передачу. В локальном регрессионном тесте хост стартовал позже, и SHA-256 полученного мира совпал. Отпечаток сборки не поменялся.

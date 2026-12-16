@@ -122,6 +122,14 @@ try {
             $errorText=$stdErr.GetAwaiter().GetResult()
         }finally{$receiver.Dispose()}
         $world=Join-Path $stage 'received-host.sav'
+        $proof=$null
+        if($code -eq 0 -and (Test-Path -LiteralPath $world -PathType Leaf)){
+            $length=(Get-Item -LiteralPath $world).Length
+            $expectedProof="BOOTSTRAP_VERIFIED cipher=AES-256-GCM bytes=$length SHA256=$WorldSha256"
+            if(($output -split '\r?\n') -icontains $expectedProof){
+                $proof=$expectedProof
+            }
+        }
         $result=switch -Regex ($errorText){
             'timed out|timeout'{'WORLD-TIMEOUT';break}
             'route|private join|private IPv4|private local|private VPN|binds are disabled|private bootstrap requires'{'WORLD-ROUTE';break}
@@ -131,12 +139,14 @@ try {
             'SHA-256|image'{'WORLD-CHECK';break}
             default{
                 if($code -ne 0){'WORLD-NATIVE'}
-                elseif($output -notmatch 'BOOTSTRAP_VERIFIED' -or !(Test-Path -LiteralPath $world -PathType Leaf)){'WORLD-MISSING'}
-                elseif((Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256){'WORLD-CHECK'}
+                elseif(!(Test-Path -LiteralPath $world -PathType Leaf)){'WORLD-MISSING'}
+                elseif(!$proof -or (Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256){'WORLD-CHECK'}
                 else{'WORLD-VERIFIED'}
             }
         }
-        Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Value "$result;exit=$code" -Encoding ascii
+        $record=@("$result;exit=$code")
+        if($result -ceq 'WORLD-VERIFIED'){$record+=$proof}
+        Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Value $record -Encoding ascii
         if($result -cne 'WORLD-VERIFIED'){throw "${result}: the world was not received; the game was not started."}
     }
     $identityArgs=@{}

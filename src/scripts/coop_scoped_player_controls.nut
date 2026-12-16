@@ -154,7 +154,7 @@ this.coop_scoped_player_controls <- {
     {
         local busy=this.m.Busy;
         if (busy == null) return null;
-        if (_time.getRealTimeF()-busy.At > 10.0) throw "scoped-control-timeout";
+        if (_time.getRealTimeF()-busy.At > 10.0) throw "scoped-control-timeout kind="+busy.Order.Kind;
         local order=busy.Order, after=null;
         if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time);
         if (order.Kind == "turn") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies);

@@ -60,6 +60,11 @@ if($installName -ceq 'Battle Brothers Co-op v4' -and (Test-Path -LiteralPath $re
     [IO.File]::ReadAllText($resumeMarker).Trim() -ceq 'BB-COOP-SCOPED-RESUME-1'){
     $installName='Battle Brothers Co-op v5'
 }
+$mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
+if($installName -ceq 'Battle Brothers Co-op v5' -and (Test-Path -LiteralPath $mixedMarker -PathType Leaf) -and
+    [IO.File]::ReadAllText($mixedMarker).Trim() -ceq 'BB-COOP-SCOPED-MIXED-1'){
+    $installName='Battle Brothers Co-op v6'
+}
 $defaultDestination=Join-Path $env:LOCALAPPDATA $installName
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory

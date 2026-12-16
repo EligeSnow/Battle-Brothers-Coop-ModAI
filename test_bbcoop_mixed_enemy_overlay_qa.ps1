@@ -1,12 +1,17 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RuntimePreview)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
     (Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $root))) -cne 'role-qa') {
     throw 'Only a disposable role-qa mod may receive the mixed enemy fixture.'
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'coop_hostile_troop_manifest.nut') -Destination (Join-Path $root 'scripts\coop_hostile_troop_manifest.nut')
+if(!$RuntimePreview){
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'coop_hostile_troop_manifest.nut') -Destination (Join-Path $root 'scripts\coop_hostile_troop_manifest.nut')
+}
+elseif(!(Test-Path -LiteralPath (Join-Path $root 'scripts\coop_hostile_troop_manifest.nut') -PathType Leaf)){
+    throw 'The reviewed mixed-preview manifest is missing.'
+}
 $wf=Join-Path $root 'scripts\states\world_state.nut'
 $tf=Join-Path $root 'scripts\states\tactical_state.nut'
 $cf=Join-Path $root 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut'
@@ -109,6 +114,32 @@ $b=@'
 				state.Noted=true;
 '@
 $t=Replace-One $t $a $b
+if($RuntimePreview){
+    # Frontline prepared encounter: preserve the world composition and match
+    # the actual native actors, but keep the preview fight short enough to test.
+    $c=Replace-One $c 'local x=18+idx, y=16+idx;' 'local x=12+idx, y=17;'
+    $c=Replace-One $c '        this.m.QAEnemy = enemy;' @'
+        // The prepared preview tests native Bash and locomotion, not the
+        // engine's timing-sensitive choice between multiple weapon skills.
+        enemy.getSkills().removeByID("actives.knock_out");
+        if (enemy.getSkills().getSkillByID("actives.bash") == null ||
+            enemy.getSkills().getSkillByID("actives.knock_out") != null) throw "MIXED_ENEMY_QA_PREVIEW_PRIMARY_SKILLS";
+        this.m.QAEnemy = enemy;
+'@
+    $c=Replace-One $c 'unit.getBaseProperties().Initiative=20;' @'
+unit.getItems().clear();
+            unit.getItems().equip(this.new("scripts/items/weapons/wooden_stick"));
+            unit.getBaseProperties().Initiative=150-idx;
+            unit.getBaseProperties().ActionPoints=4;
+            unit.getSkills().update();
+            unit.getSkills().removeByID("actives.knock_out");
+            if (unit.getSkills().getSkillByID("actives.bash") == null ||
+                unit.getSkills().getSkillByID("actives.knock_out") != null)
+                throw "MIXED_ENEMY_QA_PREVIEW_SKILLS";
+            unit.setActionPoints(4);
+            unit.setHitpoints(24);
+'@
+}
 [IO.File]::WriteAllText($wf,$w)
 [IO.File]::WriteAllText($tf,$t)
 [IO.File]::WriteAllText($cf,$c)

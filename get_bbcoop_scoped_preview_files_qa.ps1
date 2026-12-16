@@ -4,6 +4,8 @@
 'test_bbcoop_world_combat_admission_overlay_qa.ps1'
 'test_bbcoop_world_encounter_intent_overlay_qa.ps1'
 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1'
+'test_bbcoop_mixed_enemy_overlay_qa.ps1'
+'src\scripts\coop_hostile_troop_manifest.nut'
 'src\scripts\coop_encounter_snapshot.nut'
 'src\scripts\coop_world_combat_admission.nut'
 'src\scripts\coop_tactical_ownership.nut'

@@ -22,6 +22,12 @@ foreach($relative in $files){
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_combat_admission_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_encounter_intent_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1') $root
+$mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
+if(Test-Path -LiteralPath $mixedMarker -PathType Leaf){
+    if((Get-Item -LiteralPath $mixedMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($mixedMarker).Trim() -cne 'BB-COOP-SCOPED-MIXED-1'){throw 'Invalid co-op mixed-preview marker.'}
+    & (Join-Path $PSScriptRoot 'test_bbcoop_mixed_enemy_overlay_qa.ps1') $root -RuntimePreview
+}
 $wf=Join-Path $root 'scripts\states\world_state.nut'
 $tf=Join-Path $root 'scripts\states\tactical_state.nut'
 $w=[IO.File]::ReadAllText($wf).Replace([string][char]13,'')
@@ -55,8 +61,13 @@ $b=@'
 				throw "scoped-preview-return-not-confirmed";
 			local final=state.Flow.settleOwn(root,this.World.getPlayerRoster(),this.World.Assets,this.World.Statistics.getFlags());
 			if (final == null) throw "scoped-preview-cannot-settle-own-company";
+			// This world party was created for the one prepared preview
+			// encounter. Retire it on either completed result so a saved
+			// preview cannot reopen the fight. Real campaign parties are
+			// not handled by this preview runtime.
 			opponent.die();
 			if (opponent.isAlive()) throw "scoped-preview-opponent-remained";
+			if (state.Flow.m.Routed) this.logInfo("COOP_PREVIEW_ROUTED_TRIAL_CLEARED role="+state.Role);
 			state.Returned <- true;
 			this.initLoadingScreenHandler();
 			this.sendMessageToSiblings("FullyLoaded");
@@ -68,6 +79,7 @@ $b=@'
 			this.show();
 			local stash=state.Role == "party_A" ? "bbcoop_qa_campaign_result_A" : "bbcoop_qa_campaign_result_B";
 			this.saveCampaign(stash,stash);
+			this.logInfo("COOP_PREVIEW_FALLEN role="+state.Role+" count="+final.Local.Fallen.len());
 			this.logInfo("COOP_PREVIEW_WORLD_SAVED role="+state.Role+" result="+state.Flow.m.Result+
 				" hpLoss="+final.Local.HP.tointeger()+" armorLoss="+final.Local.Armor.tointeger());
 			return;
@@ -86,10 +98,18 @@ $b=@'
 			if (state.Noted && !("Driver" in state))
 			{
 				local roster=this.m.Scenario.getQARows(), enemy=this.m.Scenario.getQAEnemy();
-				local gate=root.CoopTacticalOwnership;
+				local gate=root.CoopTacticalOwnership, enemies=[{Slot=1,Actor=enemy}];
+				if ("EnemyWitness" in this.m.Scenario.m)
+				{
+					enemies=[];
+					foreach (i,row in this.m.Scenario.m.EnemyWitness)
+						enemies.push({Slot=i+1,Actor=row.Actor});
+					this.logInfo("COOP_PREVIEW_ENEMY_ROSTER role="+state.Role+" count="+enemies.len());
+				}
+				state.Enemies <- enemies;
 				state.Driver <- this.new("scripts/coop_scoped_battle_driver");
 				if (!state.Driver.start({Role=state.Role,Battle=state.Encounter,Gate=gate,Rows=roster,
-					Enemies=[{Slot=1,Actor=enemy}],AllowRetreat=true},root,this.Tactical,this.Const))
+					Enemies=enemies,AllowRetreat=true},root,this.Tactical,this.Const))
 					throw "scoped-preview-input-not-ready";
 				state.Flow <- this.new("scripts/coop_scoped_victory_flow");
 				if (!state.Flow.arm(root,{Role=state.Role,Encounter=state.Encounter,Opponent=state.Opponent,
@@ -101,9 +121,27 @@ $b=@'
 				local enemy=this.m.Scenario.getQAEnemy();
 				try
 				{
-					state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
-						function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
-					if (state.Flow.m.Result == null && enemy != null && !enemy.isAlive() &&
+					if ("RoutPending" in state && this.Tactical.Entities.isEnemyRetreating() &&
+						state.Driver.m.Channel.m.Flight == null && state.Driver.m.Controls.pending() == null && state.Driver.m.AI == null)
+					{
+						delete state.RoutPending;
+						// Preview default is the stock "It's over" result. The
+						// shared victory still needs both exact native witnesses.
+						this.Tactical.Entities.makeAllHostilesRetreat();
+						this.Tactical.Entities.setLastCombatResult(this.Const.Tactical.CombatResult.EnemyRetreated);
+						this.Tactical.Entities.checkCombatFinished(true);
+						this.logInfo("COOP_PREVIEW_ROUT_LET_GO role="+state.Role);
+					}
+					local routed=this.Tactical.Entities.isCombatFinished() &&
+						this.Tactical.Entities.getCombatResult() == this.Const.Tactical.CombatResult.EnemyRetreated &&
+						state.Driver.m.Channel.m.Flight == null;
+					if (!routed)
+						state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
+							function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
+					local enemiesDefeated=true;
+					foreach (row in state.Enemies)
+						if (row.Actor.isAlive()) enemiesDefeated=false;
+					if (state.Flow.m.Result == null && (enemiesDefeated || routed) &&
 						state.Driver.m.Channel.m.Flight == null)
 					{
 						this.Tactical.Entities.checkCombatFinished(true);
@@ -174,6 +212,34 @@ $b=@'
 		if (!this.coopCanLocalInput(_activeEntity)) return;
 		local root = this.getroottable();
 		if ("CoopQACampaignEncounter" in root || "CoopScopedNative" in root)
+'@
+$t=Replace-One $t $a $b
+$a=@'
+	function turnsequencebar_onCheckEnemyRetreat()
+	{
+'@
+$b=@'
+	function turnsequencebar_onCheckEnemyRetreat()
+	{
+		local scope=this.getroottable();
+		if ("CoopScopedNative" in scope)
+		{
+			// There is no independent modal decision in a shared preview
+			// battle. Keep native routing; let play continue on both peers.
+			if (this.Time.getRound() >= 2 && !this.Tactical.Entities.isCombatFinished() && !this.m.IsAutoRetreat)
+			{
+				this.Tactical.Entities.checkEnemyRetreating();
+				local state=scope.CoopScopedNative;
+				if (this.Tactical.Entities.isEnemyRetreating() && !("RoutNoted" in state))
+				{
+					state.RoutNoted <- true;
+					state.RoutPending <- true;
+					this.logInfo("COOP_PREVIEW_ROUT_WITHOUT_LOCAL_MODAL role="+state.Role);
+				}
+			}
+			this.Tactical.TurnSequenceBar.setBusy(false);
+			return;
+		}
 '@
 $t=Replace-One $t $a $b
 [IO.File]::WriteAllText($wf,$w)

@@ -82,6 +82,15 @@ if(Test-Path -LiteralPath $resumeMarker -PathType Leaf){
     }
     $runtime+=@('scoped-preview-resume.marker','update_campaign_scoped_resume_overlay_qa.ps1','update_campaign_scoped_resume_cold_qa.ps1')
 }
+$mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
+if(Test-Path -LiteralPath $mixedMarker -PathType Leaf){
+    if(!(Test-Path -LiteralPath $resumeMarker -PathType Leaf) -or
+        (Get-Item -LiteralPath $mixedMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($mixedMarker).Trim() -cne 'BB-COOP-SCOPED-MIXED-1'){
+        throw 'The packaged co-op mixed preview marker does not match.'
+    }
+    $runtime+='scoped-preview-mixed.marker'
+}
 foreach($rel in ($runtime|Sort-Object -Unique)){
     $from=Join-Path $PSScriptRoot $rel
     $info=Get-Item -LiteralPath $from

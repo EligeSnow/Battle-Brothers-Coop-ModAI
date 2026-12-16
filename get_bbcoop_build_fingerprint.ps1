@@ -89,6 +89,14 @@ if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
     }
 }
+$mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
+if($ReviewedScenario -and (Test-Path -LiteralPath $mixedMarker -PathType Leaf)){
+    if((Get-Item -LiteralPath $mixedMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($mixedMarker).Trim() -cne 'BB-COOP-SCOPED-MIXED-1'){
+        throw 'The packaged co-op mixed-preview marker does not match.'
+    }
+    $rows.Add('scenario.scoped-mixed:'+(Get-FileHash -LiteralPath $mixedMarker -Algorithm SHA256).Hash)
+}
 $resumeMarker=Join-Path $PSScriptRoot 'scoped-preview-resume.marker'
 if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf) -and
     (Test-Path -LiteralPath $resumeMarker -PathType Leaf)){

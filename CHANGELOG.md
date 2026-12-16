@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Setup v6 Preview: бой и контрольная точка / Battle and checkpoint
+
+- RU: Из точного установщика два клиента одного ПК прошли подготовленный бой с тремя одинаковыми противниками. После подтверждённого бегства врагов оба записали один исход и общую контрольную точку; отряд гостя потерял одного бойца, хост не потерял никого. Пробный противник закрывается на обеих картах, временные маркеры не попадают в сохранения. Обычная кампания и два физических ПК не проверены.
+- EN: Two clients from the exact installer completed a prepared battle with the same three enemies on one computer. After the agreed rout, both wrote the same outcome and an aligned checkpoint; only the guest lost a fighter. The trial enemy is retired on both maps and temporary markers are not saved. Normal campaign play and two physical PCs are unverified.
+
 ## Потеря бойца и исход боя / Fallen fighter and shared outcome
 
 - RU: Два локальных клиента подтвердили один исход боя с тремя врагами. Среди потерь оказался один боец гостя и ни одного бойца хоста; старые координаты погибшего больше не влияют на результат. Боевые итоги и согласованная точка записались без ошибки в последнем прогоне записи. Полный цикл установки и повторной загрузки проверяется отдельно.

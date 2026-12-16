@@ -5,9 +5,11 @@ param(
     [Parameter(Mandatory=$true)][string]$StockDirectory,
     [Parameter(Mandatory=$true)][string]$RuntimeDirectory,
     [switch]$ScopedPreview,
-    [switch]$ScopedResumePreview
+    [switch]$ScopedResumePreview,
+    [switch]$ScopedMixedPreview
 )
 $ErrorActionPreference='Stop'
+if($ScopedMixedPreview){$ScopedResumePreview=$true}
 if($ScopedResumePreview){$ScopedPreview=$true}
 $layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
 $root=$layout.Build
@@ -128,6 +130,11 @@ try{
         [IO.File]::WriteAllText($resumeMarker,'BB-COOP-SCOPED-RESUME-1',[Text.Encoding]::ASCII)
         Add-PayloadFile $resumeMarker ($project+'scoped-preview-resume.marker')
         $scripts+=@('update_campaign_scoped_resume_overlay_qa.ps1','update_campaign_scoped_resume_cold_qa.ps1')
+    }
+    if($ScopedMixedPreview){
+        $mixedMarker=Join-Path $stage 'scoped-preview-mixed.marker'
+        [IO.File]::WriteAllText($mixedMarker,'BB-COOP-SCOPED-MIXED-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $mixedMarker ($project+'scoped-preview-mixed.marker')
     }
     $scripts=@($scripts | Sort-Object -Unique)
     foreach($rel in $scripts){

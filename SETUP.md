@@ -1,5 +1,16 @@
 # Battle Brothers Co-op: установка и тест / Setup and testing
 
+### Setup v6 Preview: бой с тремя противниками / Three-enemy preview
+
+На обоих ПК используйте один и тот же Setup v6 и свою установленную Battle Brothers GOG 1.5.0.15. Setup создаёт отдельную папку **Battle Brothers Co-op v6**. Открывайте ярлык из этой папки, а не старую v5. В общей LAN или сети Radmin хост выбирает «Создать игру», гость — «Найти игру». После завершения боя дождитесь контрольной точки на обоих клиентах. Для продолжения хост открывает «Продолжить», гость снова находит его комнату.
+
+Это один подготовленный бой с упрощённым набором действий врагов. Если враги побежали, в превью оба клиента завершают бой без отдельного окна выбора погони; за этот исход пробная добыча не выдаётся. Проверки на двух клиентах одного ПК не подтверждают работу на двух физических ПК или полную кампанию. В v6 не переносятся точки сохранения из v5.
+
+Use the same v6 installer on both PCs, each with its own installed GOG 1.5.0.15 game. Setup creates a separate **Battle Brothers Co-op v6** folder. Open its shortcut rather than an old v5 copy. On the same LAN or Radmin network, the host creates a game and the guest finds it. Wait for both checkpoints after battle. To resume, the original host chooses Continue and the guest finds that room again.
+
+This is one prepared fight with a limited set of enemy actions. When the enemies rout, both clients end the preview battle without a separate pursuit prompt; this outcome grants no preview loot. Two clients on one machine do not verify two physical PCs or unrestricted campaign play. v5 checkpoints are separate.
+
+
 ## Русский
 
 В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.

@@ -33,3 +33,9 @@ Add `-CheckLocalInterface` to `-ValidateOnly` to check your own private address 
 Соберите цель `bb-coop-peer-probe-qa`. Для запуска проверки без игры есть `start_bbcoop_peer_probe_qa.ps1`. Обе стороны указывают свою роль, свой частный адрес, адрес напарника и одинаковый порт. `-ValidateOnly` проверяет параметры без отправки пакетов. Для самого теста нужен отдельный одинаковый временный ключ для проверки связи. Не храните его в репозитории. Локальный прогон: `run_bbcoop_peer_probe_qa.ps1`.
 
 Build `bb-coop-peer-probe-qa` and use `start_bbcoop_peer_probe_qa.ps1` to check the connection without the game. Both sides provide their role, local private address, the other peer's address, and the same port. `-ValidateOnly` checks settings without sending packets. Both parties use the same separate temporary probe key; do not commit it. The automated local check is `run_bbcoop_peer_probe_qa.ps1`.
+
+## Согласованная точка сохранения / Agreed checkpoint
+
+`-JourneyAgreementDemo` включает тестовый патруль, короткий маршрут после боя и запись отдельной точки после согласования клиентами. Укажите этот режим у обоих игроков, при вычислении отпечатка и в `-ValidateOnly`. Отпечаток обычного патруля не подходит. Автоматический сценарий проверен с двумя раздельно запущенными клиентами на одном ПК. Это не произвольное сохранение кампании и не доказательство работы на двух физических ПК.
+
+`-JourneyAgreementDemo` includes the trial patrol, a short post-battle route and a separate checkpoint once both clients agree. Use the same switch for both roles, their fingerprints and `-ValidateOnly`. The basic patrol fingerprint will not match. The automatic scenario has been verified with separately launched clients on one PC. It does not enable arbitrary campaign saves or demonstrate operation on two physical PCs.

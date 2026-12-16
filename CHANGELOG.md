@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка сохранения при раздельном запуске / Standalone checkpoint scenario
+
+- RU: Добавлен `-JourneyAgreementDemo` для раздельного запуска хоста и гостя. Два локальных адреса успешно прошли сценарий; проверка запуска без сети приняла обе роли и отклонила отпечаток другого режима. Два физических ПК пока не проверены.
+- EN: Added `-JourneyAgreementDemo` for separately launched host and guest roles. The scenario passed with two loopback addresses; the no-network preflight accepted both roles and rejected the fingerprint of a different mode. Two physical PCs are not yet tested.
+
 ## Согласование сетевого состояния в игре / In-game network-state agreement
 
 - RU: Перед следующим сохранением тестовые клиенты сверяют также список бойцов гостя и версии доставленных сетевых данных. На одном ПК проверены запись и перезагрузка после передачи файла гостя, отказ при изменённой копии и возврат к предыдущей паре при несовпадении состояния. Сетевой тест дополнительно подтвердил, что в бою согласие на сохранение не принимается.

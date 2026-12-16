@@ -1,0 +1,84 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][ValidateSet('A','B')][string]$Role,
+    [Parameter(Mandatory=$true)][string]$LocalIPv4,
+    [Parameter(Mandatory=$true)][string]$PeerIPv4,
+    [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$BootstrapPort,
+    [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$GamePort,
+    [string]$SourceRun,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$WorldSha256,
+    [ValidatePattern('^[0-9A-Fa-f]{64}$')][string]$ExpectedBundleFingerprint,
+    [switch]$ValidateOnly,
+    [switch]$Visible,
+    [switch]$ReviewedScenario,
+    [switch]$ManualDemo
+)
+
+$ErrorActionPreference='Stop'
+if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
+$root='C:\Games\Battle Brothers - COOP TEST'
+$b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
+$helper=Join-Path $b 'bb-coop-bootstrap-wire-qa.exe'
+$roleLauncher=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
+if ($BootstrapPort -eq $GamePort) { throw 'The bootstrap and game use separate UDP ports.' }
+function ConcretePrivate([string]$value) {
+    $p=[Net.IPAddress]::None
+    if ($value -notmatch '^\d{1,3}(?:\.\d{1,3}){3}$' -or
+        ![Net.IPAddress]::TryParse($value,[ref]$p) -or $p.ToString() -cne $value) { return $false }
+    $a=$p.GetAddressBytes()
+    if ($a[3] -in @(0,255)) { return $false }
+    return $a[0] -eq 10 -or
+        ($a[0] -eq 172 -and $a[1] -ge 16 -and $a[1] -le 31) -or
+        ($a[0] -eq 192 -and $a[1] -eq 168) -or
+        ($a[0] -eq 100 -and $a[1] -ge 64 -and $a[1] -le 127)
+}
+if (!(ConcretePrivate $LocalIPv4) -or !(ConcretePrivate $PeerIPv4) -or $LocalIPv4 -ceq $PeerIPv4) {
+    throw 'Specify two different, concrete private addresses. No public or wildcard binding is supported.'
+}
+if ($Role -eq 'A') {
+    if (!$SourceRun -or $WorldSha256) { throw 'Host must pass SourceRun and cannot override its SHA-256.' }
+    $SourceRun=(Resolve-Path -LiteralPath $SourceRun).ProviderPath
+    if ((Split-Path -Parent $SourceRun) -cne (Join-Path $b 'qa-runs')) { throw 'Only an isolated source run is allowed.' }
+    & (Join-Path $PSScriptRoot 'verify_campaign_save_roundtrip_qa.ps1') $SourceRun
+    $world=Join-Path $SourceRun 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav'
+    $WorldSha256=(Get-FileHash -LiteralPath $world).Hash
+} elseif ($SourceRun -or !$WorldSha256) { throw 'Guest must pass the reviewed host hash, never a SourceRun.' }
+
+$reported=@(& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo)
+if ($reported.Count -ne 1 -or $reported[0] -cnotmatch '^BB_COMPAT_FINGERPRINT=[0-9A-F]{64}$') {
+    throw 'Could not derive the exact local game-and-mod fingerprint.'
+}
+$bundle=$reported[0].Substring('BB_COMPAT_FINGERPRINT='.Length)
+if ($ExpectedBundleFingerprint -and $bundle -ne $ExpectedBundleFingerprint) {
+    throw 'Game or co-op files differ from the fingerprint selected for this session.'
+}
+# ValidateOnly intentionally avoids inspecting keys, creating dirs, or opening sockets.
+if ($ValidateOnly) {
+    "BB_PRIVATE_PLAN_VALID_NO_NETWORK role=$Role worldHash=$WorldSha256 bundle=$bundle"
+    return
+}
+if (!$ExpectedBundleFingerprint) { throw 'Both players must agree on the exact build fingerprint before opening a private session.' }
+foreach($tool in @($helper,$roleLauncher)){if(!(Test-Path -LiteralPath $tool -PathType Leaf)){throw 'Build the isolated test tools first.'}}
+if ($env:BBCOOP_BOOTSTRAP_KEY -cnotmatch '^[0-9A-Fa-f]{64}$' -or
+    $env:BBCOOP_SESSION_KEY -cnotmatch '^[0-9A-Fa-f]{64}$' -or
+    $env:BBCOOP_BOOTSTRAP_KEY -ieq $env:BBCOOP_SESSION_KEY) {
+    throw 'Provide two different, temporary 32-byte keys via the designated environment variables.'
+}
+if (Get-Process BattleBrothers -ErrorAction SilentlyContinue) { throw 'Close existing Battle Brothers windows before starting a role.' }
+if ($Role -eq 'A') {
+    "BB_PRIVATE_HOST_WORLD_SHA256=$WorldSha256"
+    & $helper --host-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $SourceRun
+    if ($LASTEXITCODE -ne 0) { throw 'Encrypted source transfer failed; the game was not started.' }
+} else {
+    $stage=Join-Path $b ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage | Out-Null
+    $output=@(& $helper --guest-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $stage)
+    $code=$LASTEXITCODE
+    $output | Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Encoding ascii
+    $world=Join-Path $stage 'received-host.sav'
+    if ($code -ne 0 -or !(Test-Path -LiteralPath $world) -or
+        (Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256) {
+        throw 'Received world did not match the reviewed host image; the game was not started.'
+    }
+}
+& $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo

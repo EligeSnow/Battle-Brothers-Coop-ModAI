@@ -1,0 +1,17 @@
+# Журнал изменений / Changelog
+
+## 2026-12-16 · Экспериментальный прототип / Experimental prototype
+
+| Что проверено (RU) | What was verified (EN) |
+| --- | --- |
+| Два раздельных клиента на одном ПК подключаются с одинаковым исходным миром; образы сравниваются по SHA-256 после зашифрованной передачи. | Two separate clients on one PC connect with the same starting world; save images are checked with SHA-256 after encrypted transfer. |
+| У обоих игроков свой отряд. На тестовом маршруте маркер напарника появляется до движения и обновляется по новым координатам. | Each player has their own company. On the test route, the partner marker appears before movement and updates to the new coordinates. |
+| Оба могут согласиться на встречу или отклонить её. Отказ не запускает бой и не выдаёт добычу. | Both can accept or decline an encounter. Declining prevents combat and grants no loot. |
+| Прошли два последовательных боя в одной сессии, а также отдельные проверки отрядов 3+4 и 4+4. Проверены ходы обоих игроков, штатный ИИ и отдельные доли добычи. | Two consecutive battles in one session passed, as did separate 3+4 and 4+4 roster tests. Both players' turns, native AI, and individual loot shares were verified. |
+| Гость нанял бойца и купил тестовый товар штатными обработчиками игры. Деньги хоста не списались; новичок и товар сохранились у гостя. | The guest hired a fighter and bought a test commodity using native game handlers. The host was not charged; the recruit and goods persisted in the guest save. |
+| При расхождении состояния после боя оба клиента отказались выдавать добычу и сохранять результат. Потеря связи в бою останавливает прогон. | A post-battle state mismatch prevented loot and a result save on both clients. Loss of the peer during combat stops the run. |
+| Сетевую копию сохранения гостя приняли в архив пары; копию с изменённым байтом отклонили. После перезапуска у игроков восстановились свои позиции, здоровье, экипировка и ресурсы. | A network-delivered guest save was accepted into the pair archive; a copy with one altered byte was rejected. Fresh clients restored their own positions, health, gear, and resources. |
+
+Проверка на двух физических компьютерах, свободная кампания и сохранение в любой момент сессии не подтверждены. Это локальные автоматизированные тесты, а не релиз.
+
+Two physical computers, unrestricted campaign play, and saving at arbitrary points in a session are not verified. These are local automated tests, not a release.

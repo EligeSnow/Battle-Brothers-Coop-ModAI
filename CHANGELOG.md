@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Создать или подключиться из меню / Host and Join actions from the menu
+
+- RU: В окне Co-op появились кнопки Host и Join. Разрешённая привязка текущего профиля Windows направляет только два фиксированных действия в панель, ничего не подключая автоматически. Проверены обе роли в тестах и открытие окна гостя через Windows. Привязка удаляется отдельно.
+- EN: The Co-op dialog now has Host and Join buttons. The optional current-user Windows handler forwards only two fixed actions to the panel, without auto-connecting. Both roles passed tests and the Join route opened its panel through Windows. The handler is separately removable.
+
 ## Кнопка Co-op для обычного меню / Co-op button for the standard menu
 
 - RU: Добавлен локальный сборщик UI-мода из собственной копии игры. Кнопка «Co-op» использует стандартную рамку меню и открывает окно подготовки с тёмным фоном и читаемым текстом. Архив не запускает сеть и не устанавливает нативный мост. Исходная кнопка подтверждена в игре; исправленный стиль и архив проверены отдельно.

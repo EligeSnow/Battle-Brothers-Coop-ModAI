@@ -20,7 +20,7 @@ function jQuery(arg)
     };
     return node;
 }
-const context = {$: jQuery};
+const urls = []; const context = {$: jQuery, openURL(url) { urls.push(url); }};
 vm.createContext(context);
 vm.runInContext(source, context);
 let className = "";
@@ -33,7 +33,7 @@ assert.ok(styleText.includes("background:#251910"));
 assert.ok(styleText.includes("font-size:1.65rem"));
 assert.equal(styles, 1);
 
-let shown = 0, closed = 0, ok;
+let shown = 0, closed = 0; const actions = {};
 const moduleStub = {};
 popupFactory = function (title, subtitle) {
     {
@@ -42,7 +42,7 @@ popupFactory = function (title, subtitle) {
         assert.equal(subtitle, "Private LAN playtest");
         return {
             addClass(value) {overlayClass=value;}, addPopupDialogContent() {},
-            addPopupDialogOkButton(callback) { ok = callback; },
+            addPopupDialogButton(label, css, callback) { actions[label] = callback; },
             destroyPopupDialog() { ++closed; }
         };
     }
@@ -52,8 +52,12 @@ context.bbcoopNormalMenuShow(moduleStub);
 assert.equal(shown, 1);
 assert.equal(overlayClass, "bbcoop-normal-scrim");
 assert.ok(lines.some(line => line.includes("co-op panel")));
-assert.ok(lines.some(line => line.includes("does not start a network session")));
-ok(moduleStub.mBBCoopSetupDialog);
+assert.ok(lines.some(line => line.includes("does not start networking")));
+assert.deepEqual(urls, []);
+actions.Host();
+actions.Join();
+assert.deepEqual(urls, ["bbcoop-test://host", "bbcoop-test://join"]);
+actions.Back(moduleStub.mBBCoopSetupDialog);
 assert.equal(closed, 1);
 assert.equal(moduleStub.mBBCoopSetupDialog, null);
 context.bbcoopNormalMenuShow(moduleStub);

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$SelfTest,[string]$SelfTestSourceRun,[string]$SelfTestLocalIPv4)
+param([switch]$SelfTest,[string]$SelfTestSourceRun,[string]$SelfTestLocalIPv4,[ValidateSet('A','B')][string]$InitialRole='A',[switch]$FromGameMenu)
 if (($SelfTestSourceRun -or $SelfTestLocalIPv4) -and (!$SelfTest -or !$SelfTestSourceRun -or !$SelfTestLocalIPv4)) {
     throw 'The dry-run QA input pair is allowed only with SelfTest.'
 }
@@ -167,6 +167,10 @@ $timer.Add_Tick({
         SetBusy $false
     }
 })
+if ($InitialRole -ceq 'B') { $role.SelectedIndex=1 }
+if ($FromGameMenu) {
+    $intro.Text='������ ����� �� ���� Co-op. ���砫� ���ன� ������ ����, ��⥬ ����᪠�� ��⮢�� ����.'
+}
 $form.Add_FormClosing({
     param($source,$eventArgs)
     if ($state.Process) {
@@ -177,9 +181,10 @@ $form.Add_FormClosing({
 try {
     if ($SelfTest) {
         if (!$bootstrapKey.UseSystemPasswordChar -or !$sessionKey.UseSystemPasswordChar -or
-            $launch.Text -cne '������� ��⮢�� ����' -or $role.SelectedIndex -ne 0 -or
+            $launch.Text -cne $(if($InitialRole -ceq 'A'){'������� ��⮢�� ����'}else{'����������� � ����'}) -or
+            $role.SelectedIndex -ne $(if($InitialRole -ceq 'A'){0}else{1}) -or
             $state.Process -or $preflight.Text -cne '�஢���� ��� ������祭��') {throw 'Unexpected host controls.'}
-        $world.Text='synthetic';$role.SelectedIndex=1
+        $role.SelectedIndex=0;$world.Text='synthetic';$role.SelectedIndex=1
         if ($launch.Text -cne '����������� � ����' -or $world.Text -ne '' -or
             $worldLabel.Text -cne 'SHA-256 ��� �� ���' -or $state.Process) {throw 'Unexpected guest controls.'}
         if ($SelfTestSourceRun) {

@@ -8,12 +8,18 @@ function bbcoopNormalMenuShow(module)
     module.mBBCoopSetupDialog = dialog;
 
     var copy = $('<div class="bbcoop-normal-message text-font-normal"></div>');
-    copy.append($('<div class="bbcoop-normal-title"></div>').text("Prepare a co-op session"));
-    copy.append($('<p></p>').text("Use the Battle Brothers co-op panel to configure the host or join a private LAN game."));
-    copy.append($('<p></p>').text("After both test copies are ready, choose LAN Co-op (test) in their menus."));
-    copy.append($('<p></p>').text("Close this game before opening the co-op panel. This menu does not start a network session or change your saves."));
+    copy.append($('<div class="bbcoop-normal-title"></div>').text("Host or join a private LAN game"));
+    copy.append($('<p></p>').text("Choose a role to open the co-op panel for that role."));
+    copy.append($('<p></p>').text("If Windows has no co-op launcher registered, use the separate panel instead."));
+    copy.append($('<p></p>').text("Leave this game before starting a session in the panel. Selecting a role does not start networking or change saves."));
     dialog.addPopupDialogContent(copy);
-    dialog.addPopupDialogOkButton(function (closed) {
+    dialog.addPopupDialogButton("Host", "bbcoop-host-action", function () {
+        openURL("bbcoop-test://host");
+    });
+    dialog.addPopupDialogButton("Join", "bbcoop-join-action", function () {
+        openURL("bbcoop-test://join");
+    });
+    dialog.addPopupDialogButton("Back", "bbcoop-back-action", function (closed) {
         module.mBBCoopSetupDialog = null;
         closed.destroyPopupDialog();
     });
@@ -31,7 +37,9 @@ function bbcoopStyleNormalMenuButton(button)
             'border:.1rem solid #946b37;box-shadow:0 .5rem 2rem rgba(0,0,0,.8);}' +
             '.bbcoop-normal-dialog>.header{background:#302115;border-bottom:.1rem solid #654628;}' +
             '.bbcoop-normal-dialog>.content{height:auto;min-height:14rem;background:#251910;}' +
-            '.bbcoop-normal-dialog>.footer{background:#251910;border-top:.1rem solid #654628;}' +
+            '.bbcoop-normal-dialog>.footer{background:#251910;border-top:.1rem solid #654628;height:6.5rem;}' +
+            '.bbcoop-normal-dialog>.footer .l-button-bar{width:100%;height:auto;text-align:center;}' +
+            '.bbcoop-normal-dialog>.footer .l-button-bar>div{display:inline-block;width:12rem;vertical-align:middle;margin:.6rem .45rem;}' +
             '.bbcoop-normal-title{color:#e0b768;font-weight:bold;margin:0 0 .9rem 0;}' +
             '.bbcoop-normal-message{width:100%;padding:1.6rem 2.4rem;color:#eadbb8;font-size:1.65rem;line-height:1.45;white-space:normal;}' +
             '.bbcoop-normal-message p{margin:0 0 .8rem 0;white-space:normal;}' +

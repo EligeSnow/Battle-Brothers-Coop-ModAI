@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Кнопка Co-op для обычного меню / Co-op button for the standard menu
+
+- RU: Добавлен локальный сборщик UI-мода из собственной копии игры. Кнопка «Co-op» использует стандартную рамку меню и открывает окно подготовки с тёмным фоном и читаемым текстом. Архив не запускает сеть и не устанавливает нативный мост. Исходная кнопка подтверждена в игре; исправленный стиль и архив проверены отдельно.
+- EN: A local builder produces a UI mod from the player's own game. The “Co-op” button uses the standard menu frame and opens a dark, readable setup dialog. The archive does not start networking or install the native bridge. The initial button was confirmed in-game; the revised styling and archive were tested separately.
+
 ## Запуск двух меню на одном ПК / Open both menus on one PC
 
 - RU: Один сценарий запускает две изолированные копии с меню LAN без настройки адресов и ключей пользователем. Автоматический прогон прошёл от меню до общего боя и согласованной записи пары сохранений.

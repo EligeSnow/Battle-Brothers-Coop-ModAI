@@ -63,3 +63,9 @@ After launching both prepared copies using the panel, select **LAN Co-op (test)*
 `start_bbcoop_lan_menu_local_qa.ps1 -SourceRun '<isolated QA source run>'` подготавливает два окна на одном компьютере. Адреса и временный ключ для этого теста вручную не нужны. Нажмите **LAN Co-op (test)** в обоих окнах. `-ValidateOnly` только проверяет подготовку, а `-Automated` прогоняет сценарий и закрывает только свои тестовые окна.
 
 `start_bbcoop_lan_menu_local_qa.ps1 -SourceRun '<isolated QA source run>'` opens two local test windows. No manual addresses or temporary keys are needed for this test. Select **LAN Co-op (test)** in each window. `-ValidateOnly` checks prerequisites only; `-Automated` runs the scenario and closes only its QA windows.
+
+## Кнопка Co-op при обычном запуске / Co-op button at standard launch
+
+`build_bbcoop_normal_menu_qa.ps1 -GameArchive '<local GOG data_001.dat>'` создаёт на этом ПК архив `zzz_bbcoop_menu_local.zip`. Он содержит локально изменённое меню игры, поэтому архив не входит в репозиторий. Чтобы проверить кнопку, поместите архив в папку `data` **отдельной тестовой копии** и запустите её обычным EXE. Чтобы убрать кнопку, выньте только этот ZIP. Штатное предупреждение игры о модах ожидаемо. Кнопка показывает подготовку, а соединение пока создаётся отдельной панелью. Этот UI-мод не запускает сетевую сессию и не заменяет тестовый мост.
+
+`build_bbcoop_normal_menu_qa.ps1 -GameArchive '<local GOG data_001.dat>'` creates a local `zzz_bbcoop_menu_local.zip`. The archive contains locally modified game UI and is not included in this repository. To try the button, place the ZIP in the `data` folder of a **separate test copy** and start its normal executable. Remove only that ZIP to revert the button. The game's standard mod warning is expected. The button displays setup steps; the separate panel still prepares the connection. The UI mod neither starts a network session nor replaces the test bridge.

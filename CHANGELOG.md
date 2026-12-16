@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Единое имя при восстановлении / One checkpoint name for staging and loading
+
+- RU: Запуск и игровое меню теперь получают имя из одного проверенного источника. Проверены три варианта имени до запуска и повторная загрузка второй точки на обоих клиентах.
+- EN: The launcher and game menu now share one validated checkpoint name. All three supported names were checked before launch, and both clients reloaded the second checkpoint again.
+
 ## Восстановление после разрыва на карте / Recovery after a map disconnect
 
 - RU: В локальном тесте гость вышел после сохранения второй точки. Хост обнаружил разрыв, обе пары остались неизменны. После полного перезапуска оба игрока загрузили последнюю пару с правильными позициями и отрядами. Это восстановление через перезапуск, не переподключение без выхода.

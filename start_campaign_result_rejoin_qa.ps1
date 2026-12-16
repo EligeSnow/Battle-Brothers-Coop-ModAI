@@ -154,16 +154,8 @@ foreach ($role in @('A', 'B')) {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $build 'bb-coop-bridge.dll') -Destination (Join-Path $dir 'bb-coop-bridge.dll') -Force
     Copy-Item -LiteralPath (Join-Path $build 'campaign-result-rejoin-mod') -Destination (Join-Path $dir 'mod') -Recurse
-    if ($UseJourneyCheckpoint) {
-        $menu=Join-Path $dir 'mod\scripts\states\main_menu_state.nut'
-        $wire=[IO.File]::ReadAllText($menu)
-        $old='"bbcoop_qa_campaign_result_"'
-        $next='"bbcoop_qa_campaign_journey_"'
-        if ([regex]::Matches($wire,[regex]::Escape($old)).Count -ne 1) {
-            throw 'Cannot identify the expected test menu checkpoint kind. Game not started.'
-        }
-        [IO.File]::WriteAllText($menu,$wire.Replace($old,$next))
-    }
+    $menu=Join-Path $dir 'mod\scripts\states\main_menu_state.nut'
+    & (Join-Path $PSScriptRoot 'set_bbcoop_checkpoint_menu_qa.ps1') -Menu $menu -Stem $stem
     if ($logicalClock -gt 0) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value "this.getroottable().CoopQAColdRestoreLogicalHour <- $logicalClock;" -Encoding utf8 }
     if ($from.sharedPatrol) {
         & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')
@@ -181,7 +173,6 @@ foreach ($role in @('A', 'B')) {
         [IO.File]::WriteAllText($world,$wire.Replace($before,'root.CoopQAColdFourGuest ? 4 : 3'))
     }
     if ($from.variableRoster) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQAColdFourGuest <- true;' -Encoding utf8 }
-    if ($from.twoBattles) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQAColdSeriesResult <- true;' -Encoding utf8 }
     if ($from.nativeLoot -or $from.twoBattles) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQAColdVerifyNativeLoot <- true;' -Encoding utf8 }
     if ($from.worldOpponent -or $from.twoBattles) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQAColdVerifyWorldOpponentAbsent <- true;' -Encoding utf8 }
     if ($from.gearResult -or $from.twoBattles) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQAColdRestoreGear <- true;' -Encoding utf8 }

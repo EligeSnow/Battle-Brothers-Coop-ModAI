@@ -1,0 +1,88 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][ValidateSet('A','B')][string]$Role,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
+    [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild,
+    [Parameter(Mandatory=$true)][string]$ExpectedSnapshot,
+    [Parameter(Mandatory=$true)][string]$LocalIPv4,
+    [Parameter(Mandatory=$true)][string]$PeerIPv4,
+    [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$Port,
+    [switch]$Private,
+    [switch]$Visible,
+    [string]$LocalPartnerRun
+)
+$ErrorActionPreference='Stop'
+$root='C:\Games\Battle Brothers - COOP TEST'
+$b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
+$roleRoot=Join-Path $b 'role-qa'
+$exe=Join-Path $root 'win32\BattleBrothers.exe'
+if ($env:BBCOOP_SESSION_KEY -cnotmatch '^[A-Fa-f0-9]{64}$'){throw 'Verified resume handshake must provide its temporary game key.'}
+$get=Join-Path $PSScriptRoot 'get_bbcoop_role_checkpoint_qa.ps1'
+$save=& $get -Role $Role -SessionTag $SessionTag -SessionBuild $SessionBuild -AllowLoopbackFixture:(!$Private)
+if($save.Snapshot -cne $ExpectedSnapshot){throw 'Both players must open the same agreed world snapshot.'}
+$scope=if($Private){'private'}else{'loopback'}
+$probe=Join-Path $b 'bb-coop-peer-probe-qa.exe'
+$check=@(& $probe validate $scope $LocalIPv4 $PeerIPv4 $Port 2>&1)
+if($LASTEXITCODE -ne 0 -or ($check -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS'){throw 'Resume endpoints are outside the verified network.'}
+$existing=@(Get-Process BattleBrothers -ErrorAction SilentlyContinue)
+if($LocalPartnerRun){
+    if($Role -cne 'B' -or $Private){throw 'An existing local partner belongs only to the loopback guest test.'}
+    $other=(Resolve-Path -LiteralPath $LocalPartnerRun).ProviderPath
+    if((Split-Path -Parent $other) -cne $roleRoot){throw 'Expected an isolated local partner.'}
+    $m=Get-Content -Raw -LiteralPath (Join-Path $other 'manifest.json')|ConvertFrom-Json
+    $dll=Join-Path $other 'bb-coop-bridge.dll'
+    if($m.run -cne $other -or $m.role -cne 'A' -or !$m.resume -or $m.private -or
+       $m.sessionTag -cne $SessionTag -or $m.sessionBuild -cne $SessionBuild -or $m.snapshot -cne $ExpectedSnapshot -or
+       $m.local -cne $PeerIPv4 -or $m.peer -cne $LocalIPv4 -or $m.port -ne $Port -or $m.testExe -cne $exe -or
+       $existing.Count -ne 1 -or $existing[0].Id -ne $m.pid -or $existing[0].Path -cne $exe -or
+       @($existing[0].Modules|Where-Object FileName -CEq $dll).Count -ne 1){throw 'Existing game is not the matching prepared host.'}
+} elseif($existing.Count -ne 0){throw 'Close existing Battle Brothers windows before opening a saved co-op session.'}
+$chat=Get-Process ChatGPT | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+if(!$chat){throw 'The approved test desktop anchor is unavailable.'}
+& (Join-Path $b 'bb-coop-desktop-check.exe') ([string]$chat.MainWindowHandle)
+if($LASTEXITCODE -ne 0){throw 'Desktop anchor check failed.'}
+
+$leaf='{0}-{1}-{2}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'),$Role,([guid]::NewGuid().ToString('N').Substring(0,8))
+$run=Join-Path $roleRoot $leaf
+$folder=Join-Path $run 'profile\Documents\Battle Brothers\savegames'
+$null=New-Item -Path $folder -ItemType Directory -Force
+$to=Join-Path $folder "bbcoop_qa_campaign_journey_$Role.sav"
+Copy-Item -LiteralPath $save.Save -Destination $to
+if((Get-FileHash -LiteralPath $to).Hash -cne $save.Sha256){throw 'Saved role changed before staging.'}
+$dll=Join-Path $run 'bb-coop-bridge.dll'
+Copy-Item -LiteralPath (Join-Path $b 'bb-coop-bridge.dll') -Destination $dll
+$mod=Join-Path $run 'mod'
+Copy-Item -LiteralPath (Join-Path $b 'campaign-result-rejoin-mod') -Destination $mod -Recurse
+& (Join-Path $PSScriptRoot 'set_bbcoop_checkpoint_menu_qa.ps1') (Join-Path $mod 'scripts\states\main_menu_state.nut') 'bbcoop_qa_campaign_journey'
+& (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $mod 'scripts\states\world_state.nut')
+@(
+'this.getroottable().CoopQAColdRestoreLogicalHour <- 1;'
+'this.getroottable().CoopQAColdFourGuest <- true;'
+'this.getroottable().CoopQAColdVerifyNativeLoot <- true;'
+'this.getroottable().CoopQAColdVerifyWorldOpponentAbsent <- true;'
+'this.getroottable().CoopQAColdRestoreGear <- true;'
+) | Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Encoding utf8
+$opts=if($Role -ceq 'A'){
+    $allow=$Private.ToString().ToLowerInvariant()
+    @('mode=host','seed=20261206',"port=$Port","bind_ipv4=$LocalIPv4","allow_lan=$allow","peer_ipv4=$PeerIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')
+}else{
+    @('mode=join','seed=20261206',"port=$Port",'local_port=0',"host=$PeerIPv4","bind_ipv4=$LocalIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')
+}
+$opts|Set-Content -LiteralPath (Join-Path $run 'coop-session.cfg') -Encoding ascii
+$argsForLaunch=@($root,$dll,'--launch','--anchor-hwnd',[string]$chat.MainWindowHandle)
+if(!$Visible){$argsForLaunch+='--minimized'}
+& (Join-Path $b 'bb-coop-launcher.exe') @argsForLaunch
+if($LASTEXITCODE -ne 0){throw 'Isolated resume process could not start.'}
+$process=$null
+for($attempt=0;$attempt -lt 60 -and !$process;$attempt++){
+    $process=Get-Process BattleBrothers -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -ceq $exe -and @($_.Modules|Where-Object FileName -CEq $dll).Count -eq 1
+    } | Select-Object -First 1
+    if(!$process){Start-Sleep -Milliseconds 250}
+}
+if(!$process){throw 'Could not identify the opened role by its isolated bridge.'}
+@{run=$run;role=$Role;pid=$process.Id;testExe=$exe;private=[bool]$Private;resume=$true;
+    sessionTag=$SessionTag;sessionBuild=$SessionBuild;snapshot=$ExpectedSnapshot;
+    port=$Port;local=$LocalIPv4;peer=$PeerIPv4;sourceRoleRun=$save.Run;sourceSaveHash=$save.Sha256} |
+    ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
+"BB_RESUME_ROLE_RUN=$run"

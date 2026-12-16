@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Раздельное продолжение / Separate role resume
+
+- RU: Два клиента могут загрузить сохранения одной сессии из раздельных запусков. На одном ПК проверены восстановление позиции, экипировки и патруля для каждого, а также отказ от устаревшей точки в протоколе.
+- EN: Two separately launched clients can restore saves from one session. Position, equipment and patrol state were verified on one PC, and the resume protocol rejected an out-of-date snapshot.
+
 ## Продолжение только той же сессии / Resume only the same session
 
 - RU: Сохранения хоста и гостя помечаются общей сессией и версией. Тест отверг поиск чужой сессии и другой сборки, после чего оба клиента загрузили свою часть последней согласованной пары.

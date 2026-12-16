@@ -83,3 +83,28 @@ function Read-CoopLanHandoff([string]$text,[string]$room,[string]$build) {
         [pscustomobject]@{World=$Matches[3];Bootstrap=$Matches[4];Session=$Matches[5]}
     }
 }
+
+function New-CoopLanResumeGrant([string]$Room,[string]$Build,$Checkpoint,[string]$Key) {
+    if (!$Checkpoint -or $Checkpoint.Role -cne 'A' -or
+        $Checkpoint.SessionTag -cnotmatch '^[A-F0-9]{32}$' -or $Checkpoint.WorldHash -cnotmatch '^[A-F0-9]{64}$' -or
+        $Checkpoint.Snapshot -cnotmatch '^F1;seed=\d+;seq=[1-9]\d*;tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3}\z' -or
+        $Checkpoint.SessionBuild -cne $Build -or $Key -cnotmatch '^[A-F0-9]{64}$' -or
+        $Room -cnotmatch '^[A-F0-9]{32}$') {throw 'Cannot form a valid resume offer.'}
+    $f=[Convert]::ToHexString([Text.Encoding]::ASCII.GetBytes($Checkpoint.Snapshot))
+    "BBLAN-RESUME1;room=$Room;build=$Build;old=$($Checkpoint.SessionTag);world=$($Checkpoint.WorldHash);frontier=$f;key=$Key"
+}
+function Read-CoopLanResumeGrant([string]$Text,[string]$Room,[string]$Build) {
+    if (!$Text -or $Text.Length -gt 700 -or
+        $Text -cnotmatch '^BBLAN-RESUME1;room=([A-F0-9]{32});build=([A-F0-9]{64});old=([A-F0-9]{32});world=([A-F0-9]{64});frontier=([A-F0-9]{36,360});key=([A-F0-9]{64})\z' -or
+        $Matches[1] -cne $Room -or $Matches[2] -cne $Build -or $Matches[5].Length % 2 -ne 0){return}
+    $from=$Matches.Clone()
+    $s=[Text.Encoding]::ASCII.GetString([Convert]::FromHexString($from[5]))
+    if ($s -cnotmatch '^F1;seed=\d+;seq=[1-9]\d*;tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3}\z'){return}
+    [pscustomobject]@{Tag=$from[3];World=$from[4];Snapshot=$s;Key=$from[6];Build=$Build}
+}
+function Test-CoopLanResumePair($Offer,$LocalCheckpoint) {
+    return ($null -ne $Offer -and $null -ne $LocalCheckpoint -and
+        $LocalCheckpoint.Role -ceq 'B' -and $LocalCheckpoint.SessionTag -ceq $Offer.Tag -and
+        $LocalCheckpoint.SessionBuild -ceq $Offer.Build -and $LocalCheckpoint.WorldHash -ceq $Offer.World -and
+        $LocalCheckpoint.Snapshot -ceq $Offer.Snapshot)
+}

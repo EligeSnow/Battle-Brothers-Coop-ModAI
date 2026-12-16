@@ -298,6 +298,36 @@ transport::WorldMapSnapshot HostSession::snapshot() const {
     return transport::makeWorldMapSnapshot(host_->state());
 }
 
+std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() const {
+    if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
+        guestTacticalPending_ || guestRosterDocument_.revision == 0) return std::nullopt;
+    const auto world = snapshot();
+    if (world.battleActive) return std::nullopt;
+    CheckpointTransportStamp stamp{world.seed, snapshotSequence_, world.tick, {},
+                                  guestRosterDocument_.revision, guestTacticalDocument_.revision};
+    for (std::size_t i = 0; i < stamp.hostWorldData.size(); ++i) {
+        const auto& stream = outboundWorldData_[i];
+        if (stream.ackedRevision != stream.document.revision) return std::nullopt;
+        stamp.hostWorldData[i] = stream.document.revision;
+    }
+    return stamp;
+}
+
+std::optional<CheckpointTransportStamp> GuestSession::checkpointTransportStamp() const {
+    if (!joined_ || peerLink() == PeerLink::Lost || snapshotSequence_ == 0 ||
+        snapshot_.battleActive || !npcEntityStreamQueue_.empty() ||
+        guestRosterOutgoing_.document.revision == 0 ||
+        guestRosterOutgoing_.document.revision != guestRosterOutgoing_.ackedRevision ||
+        guestTacticalOutgoing_.revision != guestTacticalAckedRevision_) return std::nullopt;
+    CheckpointTransportStamp stamp{snapshot_.seed, snapshotSequence_, snapshot_.tick, {},
+                                  guestRosterOutgoing_.ackedRevision, guestTacticalAckedRevision_};
+    for (std::size_t i = 0; i < stamp.hostWorldData.size(); ++i) {
+        const auto kind = static_cast<transport::WorldDataKind>(i + 1);
+        stamp.hostWorldData[i] = worldData(kind).revision;
+    }
+    return stamp;
+}
+
 const transport::WorldDataDocument& HostSession::worldData(
     transport::WorldDataKind kind) const {
     static const transport::WorldDataDocument empty{};

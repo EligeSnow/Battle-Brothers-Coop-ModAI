@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевое состояние перед сохранением / Network state before saving
+
+- RU: Сетевая часть мода теперь может сверить версию карты, список бойцов гостя и доставленные сетевые данные. Локальный тест проверил отказ при неподтверждённых данных и совпадение после доставки. Это проверка транспорта, ещё не проверка записи на диск.
+- EN: The network layer can compare the map snapshot, guest roster and delivered data versions. The local test verified that unacknowledged data blocks the check and both roles match after delivery. This verifies transport state, not disk writes.
+
 ## Защита от запоздалого подтверждения / Late-consent protection
 
 - RU: Контроллер сохранений не повторяет номер отменённой попытки в той же сессии. Тест на искусственных сохранениях проверяет, что старое подтверждение не проходит, а новое принимается. Защита проверена в контроллере, не в игре на двух ПК.

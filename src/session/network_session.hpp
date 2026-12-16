@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -15,6 +16,18 @@ namespace bbcoop::session {
 enum class PollResult { NoPacket, Handled, Error };
 
 enum class PeerLink { Disabled, Connecting, Live, Lost };
+
+// Wire observations only. Equality does not prove that the game is paused,
+// UI is quiescent, or that a delivered script command was applied successfully.
+struct CheckpointTransportStamp {
+    std::uint64_t seed{};
+    std::uint64_t snapshotSequence{};
+    std::uint64_t worldTick{};
+    std::array<std::uint64_t, transport::kWorldDataKindCount> hostWorldData{};
+    std::uint64_t guestRoster{};
+    std::uint64_t guestCommand{};
+    bool operator==(const CheckpointTransportStamp&) const = default;
+};
 
 class PeerPulse {
 public:
@@ -77,6 +90,7 @@ public:
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
     std::uint64_t snapshotSequence() const noexcept { return snapshotSequence_; }
+    std::optional<CheckpointTransportStamp> checkpointTransportStamp() const;
     const protocol::Session& state() const { return host_->state(); }
 
 private:
@@ -142,6 +156,7 @@ public:
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const noexcept { return snapshot_; }
     std::uint64_t snapshotSequence() const noexcept { return snapshotSequence_; }
+    std::optional<CheckpointTransportStamp> checkpointTransportStamp() const;
     std::uint64_t lastAcknowledgedRequest() const noexcept { return lastAckRequest_; }
     std::uint64_t lastRejectedRequest() const noexcept { return lastRejectRequest_; }
     const std::string& lastRejectReason() const noexcept { return lastRejectReason_; }

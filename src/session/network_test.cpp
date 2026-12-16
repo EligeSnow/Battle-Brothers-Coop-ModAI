@@ -544,6 +544,8 @@ void checkGuestRosterNetwork() {
     assert(guest.poll(1000, reason) == PollResult::Handled); // Hello
     assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
 
+    assert(!host.checkpointTransportStamp());
+    assert(!guest.checkpointTransportStamp());
     const auto header = "RM1|party_B|" + std::to_string(seed) + "|";
     const std::string first = header + "1|1\n" + rosterLine('1');
     assert(first.size() > kWorldDataChunkBytes);
@@ -577,6 +579,9 @@ void checkGuestRosterNetwork() {
     assert(guest.guestRosterAckedRevision() == 1);
     assert(guest.publishGuestRoster(first, reason));
     assert(guest.guestRoster().revision == 1); // same text is a no-op
+    assert(host.checkpointTransportStamp() && guest.checkpointTransportStamp());
+    assert(host.checkpointTransportStamp() == guest.checkpointTransportStamp());
+    const auto originalStamp = *host.checkpointTransportStamp();
 
     const std::string superseded = header + "2|1\n" + rosterLine('2');
     const std::string version2 = "RM2|party_B|" + std::to_string(seed) + "|";
@@ -597,6 +602,30 @@ void checkGuestRosterNetwork() {
     assert(host.guestRoster().text == latest);
     assert(guest.poll(1000, reason) == PollResult::Handled);
     assert(guest.guestRosterAckedRevision() == 3);
+    assert(host.checkpointTransportStamp() == guest.checkpointTransportStamp());
+    assert(host.checkpointTransportStamp()->guestRoster == 3);
+    assert(*host.checkpointTransportStamp() != originalStamp);
+    assert(host.publishWorldData(WorldDataKind::Contract, "frontier-fixture", reason));
+    assert(!host.checkpointTransportStamp()); // host data is unacknowledged
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.checkpointTransportStamp() && guest.checkpointTransportStamp());
+    assert(host.checkpointTransportStamp() == guest.checkpointTransportStamp());
+
+    const auto preview = "QC1;seed=" + std::to_string(seed) + ";rev=1;offer=2;nonce=1";
+    assert(guest.publishGuestTactical(preview, reason));
+    assert(!guest.checkpointTransportStamp()); // not yet delivered
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(!host.checkpointTransportStamp()); // delivered but still unread by host
+    std::string read;
+    assert(host.takeGuestTactical(read) && read == preview);
+    assert(host.checkpointTransportStamp() && guest.checkpointTransportStamp());
+    assert(host.checkpointTransportStamp() == guest.checkpointTransportStamp());
+    assert(host.checkpointTransportStamp()->guestCommand == 1);
+    std::cout << "matching checkpoint transport stamps only after streams and command are delivered\n";
 
     UdpPeer forged;
     assert(forged.open(0, reason));

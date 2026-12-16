@@ -1097,6 +1097,75 @@ int __cdecl coopNativeDecideGuestWorldEncounter(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeArmScopedVictoryInbox(void* vm)
+{
+    const char* reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto view = gNetworkHost->snapshot();
+            if (view.bEncounter.id != 0 && view.bEncounter.authority == bbcoop::protocol::PartyId::B) {
+                gNetworkHost->enableScopedVictoryInbox();
+                reply = "READY";
+            }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativePublishScopedVictory(void* vm)
+{
+    std::string text, reply = "REJECT";
+    if (readNativeStringArgument(vm, text, 160)) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::session::ScopedVictory result;
+        if (gNetworkGuest && bbcoop::session::decodeScopedVictory(text,gSettings.seed,result)) {
+            std::string reason;
+            reply = gNetworkGuest->publishGuestScopedVictory(result, reason) ? "QUEUED" : "REJECT: " + reason;
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeTakeGuestScopedVictory(void* vm)
+{
+    std::string reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::session::ScopedVictory result;
+        if (gNetworkHost && gNetworkHost->takeGuestScopedVictory(result))
+            reply = bbcoop::session::encodeScopedVictory(gSettings.seed,result);
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeConfirmScopedVictory(void* vm)
+{
+    std::string text;
+    const char* reply = "REJECT";
+    if (readNativeStringArgument(vm, text, 160)) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::session::ScopedVictory localWitness;
+        // Only the local campaign authority supplies the independently
+        // observed native result. Delivery of the guest's result is not consent.
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A &&
+            bbcoop::session::decodeScopedVictory(text,gSettings.seed,localWitness) &&
+            gNetworkHost->settleVerifiedGuestVictory(localWitness)) {
+            pollNetworkLocked();
+            reply = "ACK";
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
 int __cdecl coopNativeEncounterSnapshot(void* vm)
 {
     std::string reply = "UNAVAILABLE";
@@ -1390,7 +1459,15 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeTakeGuestWorldEncounter", &coopNativeTakeGuestWorldEncounter);
     const bool worldDecisionReady = worldConsumeReady && registerCoopNative(
         vm, "coopNativeDecideGuestWorldEncounter", &coopNativeDecideGuestWorldEncounter);
-    const bool stateReady = worldDecisionReady && registerCoopNative(
+    const bool victoryInboxReady = worldDecisionReady && registerCoopNative(
+        vm, "coopNativeArmScopedVictoryInbox", &coopNativeArmScopedVictoryInbox);
+    const bool victoryPublishReady = victoryInboxReady && registerCoopNative(
+        vm, "coopNativePublishScopedVictory", &coopNativePublishScopedVictory);
+    const bool victoryTakeReady = victoryPublishReady && registerCoopNative(
+        vm, "coopNativeTakeGuestScopedVictory", &coopNativeTakeGuestScopedVictory);
+    const bool victoryConfirmReady = victoryTakeReady && registerCoopNative(
+        vm, "coopNativeConfirmScopedVictory", &coopNativeConfirmScopedVictory);
+    const bool stateReady = victoryConfirmReady && registerCoopNative(
         vm, "coopNativeSessionState", &coopNativeSessionState);
     const bool assetsReady = stateReady && registerCoopNative(
         vm, "coopNativePublishCompanyAssets", &coopNativePublishCompanyAssets);

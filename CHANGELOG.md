@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Победа и возврат из динамического боя / Victory and return from a scoped fight
+
+- RU: Оба тестовых клиента повторили один согласованный удар, сверили результат только этого боя и вернулись на карту. Удалён именно побеждённый отряд. Повторный результат не принят. На этом этапе награды в этом маршруте ещё не начисляются.
+- EN: Both test clients applied one agreed strike, verified that encounter’s result, and returned to the map. Only the defeated company was removed. A repeated result was rejected. This route does not pay rewards yet.
+
 ## Подтверждение победы отдельного боя / Confirmation of a scoped victory
 
 - RU: Результат принимается от текущего ведущего нужного боя и сверяется с тем, что увидел хост. Результаты другого боя, изменённые данные и повтор отклоняются. Сетевой тест подтвердил, что соседний бой продолжается. Интеграция с игровой сценой проверяется отдельно.

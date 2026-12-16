@@ -100,14 +100,44 @@ try {
     } else {
         $stage=Join-Path $b ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $stage | Out-Null
-        $output=@(& $helper --guest-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $stage)
-        $code=$LASTEXITCODE
-        $output | Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Encoding ascii
-        $world=Join-Path $stage 'received-host.sav'
-        if ($code -ne 0 -or !(Test-Path -LiteralPath $world) -or
-            (Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256) {
-            throw 'Received world did not match the reviewed host image; the game was not started.'
+        $wire=[Diagnostics.ProcessStartInfo]::new($helper)
+        $wire.UseShellExecute=$false
+        $wire.CreateNoWindow=$true
+        $wire.RedirectStandardError=$true
+        $wire.RedirectStandardOutput=$true
+        foreach($argument in @('--guest-private-qa',$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$stage)){
+            $wire.ArgumentList.Add($argument)
         }
+        try{$receiver=[Diagnostics.Process]::Start($wire)}
+        catch{
+            Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Value 'WORLD-START' -Encoding ascii
+            throw 'WORLD-START: world receiver could not be opened.'
+        }
+        try{
+            $stdOut=$receiver.StandardOutput.ReadToEndAsync()
+            $stdErr=$receiver.StandardError.ReadToEndAsync()
+            $receiver.WaitForExit()
+            $code=$receiver.ExitCode
+            $output=$stdOut.GetAwaiter().GetResult()
+            $errorText=$stdErr.GetAwaiter().GetResult()
+        }finally{$receiver.Dispose()}
+        $world=Join-Path $stage 'received-host.sav'
+        $result=switch -Regex ($errorText){
+            'timed out|timeout'{'WORLD-TIMEOUT';break}
+            'route|private join|private IPv4|private local|private VPN|binds are disabled|private bootstrap requires'{'WORLD-ROUTE';break}
+            'WSA|socket|bind|sendto|recvfrom|network'{'WORLD-SOCKET';break}
+            'ephemeral bootstrap key|secret|authentication|authenticated bootstrap'{'WORLD-AUTH';break}
+            'staging|stage file|atomic publication|stage data|outside'{'WORLD-STAGE';break}
+            'SHA-256|image'{'WORLD-CHECK';break}
+            default{
+                if($code -ne 0){'WORLD-NATIVE'}
+                elseif($output -notmatch 'BOOTSTRAP_VERIFIED' -or !(Test-Path -LiteralPath $world -PathType Leaf)){'WORLD-MISSING'}
+                elseif((Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256){'WORLD-CHECK'}
+                else{'WORLD-VERIFIED'}
+            }
+        }
+        Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Value "$result;exit=$code" -Encoding ascii
+        if($result -cne 'WORLD-VERIFIED'){throw "${result}: the world was not received; the game was not started."}
     }
     $identityArgs=@{}
     if($SessionTag){$identityArgs=@{SessionTag=$SessionTag;SessionBuild=$bundle}}

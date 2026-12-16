@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Диагностика передачи мира / World transfer diagnostics
+
+- RU: Ошибки получения мира больше не выдаются за несовпадение сборки. Лобби показывает код этапа; локальный журнал содержит только код и статус процесса. Протокол и проверка сборки не изменились.
+- EN: World receiver errors are now reported separately from build mismatches. The lobby shows a phase code, and the local diagnostic records only the code and exit status. The network protocol and build checks are unchanged.
+
 ## Исправление запуска хоста из Setup / Fix hosting from Setup
 
 - RU: Переносимый Setup включает проверенные библиотеки компиляции PowerShell. Без них сетевое лобби завершалось до подготовки мира. Repair добавляет только эти компоненты в среду, на которую указывает ярлык Setup, и не меняет игру, логику сети или сохранения.

@@ -58,6 +58,17 @@ foreach ($role in @('A','B')) {
                 throw 'The verified contract preview must match the guest UI selection.'
             }
         }
+        if ($m.contractPreviewDetails -and $role -eq 'B') {
+            $detail=[regex]::Matches($text,'COOP_QA_CAMPAIGN_CONTRACT_DETAIL_SHOWN role=party_B offer=(\d+) faction=(\d+) nameLength=(\d+)')
+            $dismissed=[regex]::Matches($text,'COOP_QA_CAMPAIGN_CONTRACT_DETAIL_CLOSED role=party_B')
+            if ($detail.Count -ne 1 -or $dismissed.Count -ne 1 -or
+                $detail[0].Groups[1].Value -cne $newQuery[0].Groups[1].Value -or
+                [int]$detail[0].Groups[3].Value -lt 1 -or [int]$detail[0].Groups[3].Value -gt 90 -or
+                $detail[0].Index -le $newQuery[0].Index -or $dismissed[0].Index -le $detail[0].Index -or
+                $dismissed[0].Index -ge $travel[0].Index) {
+                throw 'The verified guest detail screen must follow the matching host response.'
+            }
+        }
         $preview[$role]=$newQuery[0].Groups[1].Value
     }
     $facts[$role]=($row[0].Groups.Value | Select-Object -Skip 1) -join ','
@@ -74,3 +85,5 @@ if ($m.contractPreview) {
     "BB_CONTRACT_PREVIEW=PASS offer=$($preview.A) stale=REJECTED current=VERIFIED"
 }
 if ($m.contractPreviewUI) { "BB_CONTRACT_PREVIEW_UI=PASS offer=$($preview.B)" }
+
+if ($m.contractPreviewDetails) { "BB_CONTRACT_PREVIEW_DETAILS=PASS offer=$($preview.B)" }

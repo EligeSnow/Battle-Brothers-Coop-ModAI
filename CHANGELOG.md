@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Карточка предложения хоста / Host offer details
+
+- RU: После выбора гость видит имя, номер и фракцию предложения из ответа хоста. Экран открывается после закрытия предыдущего окна. Проверены открытие, закрытие и последующий общий бой.
+- EN: After selection, the guest sees the offer name, ID, and faction from the host response. The view waits for the previous window to close. Opening, closing, and the subsequent shared battle were verified.
+
 ## Выбор карточки на экране / Select an offer on screen
 
 - RU: В автоматическом тесте вторая кнопка гостевого экрана запросила именно второе предложение. Хост вернул соответствующую карточку, затем оба клиента прошли бой. Это просмотр, не принятие контракта.

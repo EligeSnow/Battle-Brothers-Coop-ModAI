@@ -29,6 +29,7 @@ if ($ReviewedScenario) {
                         'update_campaign_tactical_ownership_ui_qa.ps1',
                         'update_campaign_retreat_guard_qa.ps1',
                         'update_campaign_shared_pause_ui_qa.ps1',
+                        'update_campaign_harbor_sync_qa.ps1',
                         'update_campaign_safe_startup_peer_overlay_qa.ps1',
                         'update_campaign_settlement_preflight_overlay_qa.ps1')) {
         $scriptPath=Join-Path $PSScriptRoot $name

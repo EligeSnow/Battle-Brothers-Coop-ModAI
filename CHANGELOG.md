@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Мгновенная поездка из порта / Instant harbor transfer
+
+- RU: После штатного мгновенного переезда другая сторона получает новую позицию. В подготовленной кампании с двумя тестовыми портами отдельно проверены хост и гость: без денег поездка не началась, при успехе платил только путешественник, у напарника обновился маркер. Реальный маршрут на двух ПК ещё не проверен.
+- EN: A native instant harbor transfer publishes the new position. Host and guest were tested separately with two test ports: insufficient funds prevented travel, only the traveler paid, and the peer marker moved. A two-PC test on a natural route remains pending.
+
 ## Правила допуска на арену / Arena lineup rules
 
 - RU: Проверил общие лимиты для двух отрядов: до трёх бойцов в обычном матче и до пяти в турнире. Бойцу нужен ошейник, дубли не допускаются. Вход в арену и проведение боя ещё не подключены.

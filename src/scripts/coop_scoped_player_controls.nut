@@ -53,7 +53,8 @@ this.coop_scoped_player_controls <- {
         return { Gate=ctx.Gate, Battle=ctx.Battle, Epoch=ctx.Gate.m.LastEpoch, Owner=row.Company,
             Slot=row.Slot, Rows=ctx.Rows, Actor=_actor, Active=_active, Nonce=_nonce, Target=_targetTile,
             TargetTile=_targetTile, Skill=_skill, Enemies=ctx.Enemies,
-            TargetSlot=enemy == null ? 0 : enemy.Slot };
+            TargetSlot=enemy == null ? 0 : enemy.Slot,
+            AllowSplitMan="AllowSplitMan" in ctx && ctx.AllowSplitMan && row.Company == "party_A" };
     },
 
     function proposal( _kind, _q, _tactical, _const )

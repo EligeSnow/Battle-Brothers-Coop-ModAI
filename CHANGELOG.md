@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сохранение бойца после отступления / Save a withdrawn survivor
+
+- RU: После выхода бойца гостя оставшиеся выиграли бой. Боец остался жив в составе гостя, и оба локальных клиента подтвердили свои здоровье, снаряжение и добычу после полного перезапуска. Проверка касается одного вышедшего бойца, не отступления всей компании.
+- EN: The remaining fighters won after a guest fighter withdrew. The survivor remained in the guest roster; both local clients reloaded their exact health, equipment and loot. This covers individual withdrawal, not a whole company.
+
 ## Setup v4 Preview: пробный бой из чистой установки / Clean-install battle preview
 
 - RU: Добавлена отдельная сборка пробного режима v4 с проверкой совместимости. Две чистые установки совпали, а из точной установленной версии два локальных клиента вошли в бой, дождались команд, сыграли до победы и создали отдельные сохранения. Два физических ПК и продолжение через меню v4 ещё не проверены.

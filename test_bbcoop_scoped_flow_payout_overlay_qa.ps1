@@ -28,7 +28,7 @@ $body=@'
 					this.Tactical.Entities.checkCombatFinished(true);
 					if (enemy == null || enemy.isAlive() ||
 						!state.Flow.acceptNative(root,this.m.Scenario.getQARows(),this.Tactical.Entities,this.Const,
-							gate,this.World.Assets,this.World.Statistics.getFlags()))
+							gate,this.World.Assets,this.World.Statistics.getFlags(),this.Tactical.getRetreatRoster()))
 						throw "DRIVER_PAYOUT_QA_FLOW_ACCEPT";
 					state.Victory <- state.Flow.m.Result;
 					runtime.Driver.stop(root);

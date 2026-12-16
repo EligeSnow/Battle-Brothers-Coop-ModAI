@@ -13,7 +13,8 @@ this.coop_scoped_melee_order <- {
             typeof _q.TargetSlot != "integer" || _q.TargetSlot < 1 || _q.TargetSlot > 24 ||
             typeof _q.Nonce != "integer" || _q.Nonce < 1 ||
             (_q.Skill != "actives.thrust" && _q.Skill != "actives.slash" &&
-             _q.Skill != "actives.chop" && _q.Skill != "actives.stab" && _q.Skill != "actives.shoot_bolt"))
+             _q.Skill != "actives.chop" && _q.Skill != "actives.stab" && _q.Skill != "actives.shoot_bolt" &&
+             (!("AllowSplitMan" in _q) || !_q.AllowSplitMan || _q.Skill != "actives.split_man")))
             return null;
 
         local actor=_q.Actor, gate=_q.Gate, tile=_q.TargetTile;

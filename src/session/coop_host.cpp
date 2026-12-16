@@ -4,6 +4,30 @@
 
 namespace bbcoop::session {
 
+bool HostAuthority::approveBattle(protocol::PartyId authority, std::uint64_t id,
+                                  protocol::PartyId startingParty, bool approachVerified,
+                                  bool consentingAllyNearby) noexcept {
+    return authority == protocol::PartyId::A && approachVerified && !session_.world().battleActive &&
+        battles_.begin(id, startingParty, consentingAllyNearby);
+}
+
+bool HostAuthority::approveReinforcement(protocol::PartyId authority, std::uint64_t id,
+                                         protocol::PartyId joiningParty, CombatEdge edge,
+                                         bool approachVerified, bool turnBoundarySafe) noexcept {
+    return authority == protocol::PartyId::A &&
+        battles_.reinforce(id, joiningParty, edge, approachVerified, turnBoundarySafe);
+}
+
+bool HostAuthority::applyWithdrawal(protocol::PartyId authority, std::uint64_t id,
+                                    protocol::PartyId withdrawingParty, bool exitVerified) noexcept {
+    return authority == protocol::PartyId::A &&
+        battles_.finishRetreat(id, withdrawingParty, exitVerified);
+}
+
+bool HostAuthority::resolveAssignedBattle(protocol::PartyId battleReporter, std::uint64_t id) noexcept {
+    return battles_.mayIssueOutcome(id, battleReporter) && battles_.finishBattle(id);
+}
+
 bool HostAuthority::handleEvent(protocol::PartyId authenticatedSender,
                                 std::uint64_t requestSequence,
                                 const protocol::Event& event, transport::Frame& response,
@@ -46,6 +70,13 @@ bool HostAuthority::handleEvent(protocol::PartyId authenticatedSender,
             cacheResponse = true;
             if (event.actor != authenticatedSender) {
                 applyReason = "event actor does not match authenticated sender";
+            } else if (event.kind == protocol::EventKind::MoveCompany &&
+                       !battles_.mayTravel(authenticatedSender)) {
+                applyReason = "company is already assigned to a tactical battle";
+            } else if (event.kind == protocol::EventKind::BeginBattle &&
+                       (!battles_.mayTravel(protocol::PartyId::A) ||
+                        !battles_.mayTravel(protocol::PartyId::B))) {
+                applyReason = "legacy shared battle cannot overlap an assigned battle";
             } else {
                 accepted = session_.apply(event, applyReason);
             }

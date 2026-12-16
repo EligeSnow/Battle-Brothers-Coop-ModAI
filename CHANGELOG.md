@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Контроль отдельных боёв у хоста / Host validation of separate encounters
+
+- RU: На стороне хоста проверены два независимых назначения в бой: свободному отряду разрешено движение по карте, занятому нет. Завершение одного боя не закрывает другой. Игровое подключение второго боя пока не включено.
+- EN: Host-side tests verified two separate encounter assignments: a free company can move on the map, an engaged company cannot, and finishing one encounter does not end the other. The second battle is not yet enabled in game.
+
 ## Движение на карте во время чужого боя / Map movement during the other company’s battle
 
 - RU: В подготовленном двухклиентном тесте гость прошёл один участок карты после отступления. Хост получил новую позицию, оставаясь в бою. Свободное движение и запуск второго боя ещё не подключены в обычной кампании.

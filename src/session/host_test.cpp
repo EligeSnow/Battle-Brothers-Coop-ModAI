@@ -147,6 +147,32 @@ int main() {
     invalidSnapshot.back() = 2;
     assert(!decodeWorldMapSnapshot(invalidSnapshot, guestSnapshot, reason));
 
+    HostAuthority assigned(42);
+    Frame proof;
+    std::string detail;
+    assert(!assigned.approveBattle(PartyId::B, 100, PartyId::B, true, false));
+    assert(!assigned.approveBattle(PartyId::A, 100, PartyId::A, false, false));
+    assert(assigned.approveBattle(PartyId::A, 100, PartyId::A, true, false));
+    const Event moveFree{EventKind::MoveCompany, PartyId::B, PartyId::B, 0, 3, 5};
+    const Event moveBusy{EventKind::MoveCompany, PartyId::A, PartyId::A, 0, 4, 5};
+    assert(assigned.handleEvent(PartyId::B, 1, moveFree, proof, detail));
+    assert(!assigned.handleEvent(PartyId::A, 1, moveBusy, proof, detail));
+    const Event legacy{EventKind::BeginBattle, PartyId::A, PartyId::A};
+    assert(!assigned.handleEvent(PartyId::A, 2, legacy, proof, detail));
+    assert(assigned.approveBattle(PartyId::A, 101, PartyId::B, true, false));
+    assert(!assigned.approveReinforcement(PartyId::A, 100, PartyId::B, CombatEdge::West, true, true));
+    assert(!assigned.resolveAssignedBattle(PartyId::B, 100));
+    assert(assigned.resolveAssignedBattle(PartyId::B, 101));
+    assert(assigned.battles().tacticalAuthority(100) == PartyId::A);
+    assert(!assigned.approveReinforcement(PartyId::A, 100, PartyId::B, CombatEdge::West, true, false));
+    assert(assigned.approveReinforcement(PartyId::A, 100, PartyId::B, CombatEdge::West, true, true));
+    assert(!assigned.applyWithdrawal(PartyId::B, 100, PartyId::A, true));
+    assert(assigned.applyWithdrawal(PartyId::A, 100, PartyId::A, true));
+    assert(assigned.handleEvent(PartyId::A, 3, moveBusy, proof, detail));
+    assert(!assigned.resolveAssignedBattle(PartyId::A, 100));
+    assert(assigned.resolveAssignedBattle(PartyId::B, 100));
+
+    std::cout << "BB_HOST_SCOPED_BATTLES=PASS\n";
     std::cout << "host authority and UDP event/ack/snapshot checks passed\n";
     return 0;
 }

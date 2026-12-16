@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Автоматический выбор последней точки / Automatic latest checkpoint selection
+
+- RU: Тест выбирает последнюю опубликованную пару и проверяет её до запуска. Повреждённая новая точка не вызывает молчаливого отката. На целой паре оба клиента автоматически восстановили второе поколение.
+- EN: The test selects the latest published pair and verifies it before launch. A corrupt newest generation does not trigger a silent rollback. With an intact pair, both clients automatically restored the second generation.
+
 ## Сетевая копия второй точки / Network copy of the second checkpoint
 
 - RU: Во втором архиве теперь можно использовать сохранение гостя, переданное по локальному шифрованному каналу. Изменённый байт отклоняется до записи архива. Оба клиента загрузили вторую пару, первая осталась нетронутой.

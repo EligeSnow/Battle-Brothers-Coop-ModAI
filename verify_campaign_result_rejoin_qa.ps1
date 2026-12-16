@@ -29,6 +29,13 @@ if ($m.journeyCheckpoint -and !$from.journeyCheckpoint) {throw 'Unexpected journ
 if ($m.journeyCheckpoint) { $stem='bbcoop_qa_campaign_journey' }
 $pair=Join-Path $old $(if($m.journeyCheckpoint){'offline-checkpoint\checkpoint-2'}else{'offline-checkpoint\checkpoint-1'})
 if ($m.offlinePair -ne $pair) { throw 'Restart did not use the verified isolated pair archive' }
+if ($m.latestCheckpoint) {
+    $selected=& (Join-Path $PSScriptRoot 'get_bbcoop_latest_checkpoint_qa.ps1') -SourceRun $old
+    if ($selected.pair -cne $pair -or [bool]$selected.journeyCheckpoint -ne [bool]$m.journeyCheckpoint) {
+        throw 'Cold restart did not select the newest intact checkpoint.'
+    }
+    "BB_QA_LATEST_CHECKPOINT_RESTORED generation=$($selected.generation)"
+}
 if ($m.guestWireFile -or $m.guestWireHash) {
     $binRoot=Split-Path -Parent $root.TrimEnd('\')
     $wirePath=(Resolve-Path -LiteralPath $m.guestWireFile).ProviderPath

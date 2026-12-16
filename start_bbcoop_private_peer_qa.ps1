@@ -12,7 +12,8 @@ param(
     [switch]$Visible,
     [switch]$ReviewedScenario,
     [switch]$ManualDemo,
-    [switch]$SharedPatrolDemo
+    [switch]$SharedPatrolDemo,
+    [switch]$CheckLocalInterface
 )
 
 $ErrorActionPreference='Stop'
@@ -53,6 +54,10 @@ if ($reported.Count -ne 1 -or $reported[0] -cnotmatch '^BB_COMPAT_FINGERPRINT=[0
 $bundle=$reported[0].Substring('BB_COMPAT_FINGERPRINT='.Length)
 if ($ExpectedBundleFingerprint -and $bundle -ne $ExpectedBundleFingerprint) {
     throw 'Game or co-op files differ from the fingerprint selected for this session.'
+}
+# This check is read-only and does not send anything to the other PC.
+if ($CheckLocalInterface -or !$ValidateOnly) {
+    & (Join-Path $PSScriptRoot 'verify_bbcoop_local_private_interface_qa.ps1') -LocalIPv4 $LocalIPv4
 }
 # ValidateOnly intentionally avoids inspecting keys, creating dirs, or opening sockets.
 if ($ValidateOnly) {

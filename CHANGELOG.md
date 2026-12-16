@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка локального адреса / Local network address check
+
+- RU: Перед сетевым запуском проверяется, принадлежит ли указанный частный адрес этому компьютеру. Проверка не открывает соединение. Реальный адрес тестовой машины принят, неназначенный и публичный адреса отклонены.
+- EN: Before connecting, the launcher checks that the specified private address belongs to the current PC. The check opens no connection. It accepted the assigned test address and rejected both unassigned and non-private addresses.
+
 ## Единое имя при восстановлении / One checkpoint name for staging and loading
 
 - RU: Запуск и игровое меню теперь получают имя из одного проверенного источника. Проверены три варианта имени до запуска и повторная загрузка второй точки на обоих клиентах.

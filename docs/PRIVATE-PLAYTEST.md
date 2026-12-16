@@ -21,3 +21,9 @@ A manual run on two physical computers is not yet verified. An automated run wit
 Для пробного патруля выберите `-SharedPatrolDemo` на обеих сторонах и в проверке отпечатка; этот вариант заменяет обычное приглашение знакомым заданием «Join patrol». Ручной режим по-прежнему требует `-ManualDemo -Visible`.
 
 For the trial patrol, select `-SharedPatrolDemo` on both roles and in the fingerprint check. It replaces the regular encounter prompt with “Join patrol.” Manual mode still requires `-ManualDemo -Visible`.
+
+## Проверка своего адреса / Confirming your local address
+
+Добавьте `-CheckLocalInterface` к `-ValidateOnly`, чтобы проверить свой локальный частный адрес без подключения к напарнику. При реальном запуске эта проверка обязательна. Проверка не доказывает, что другой компьютер доступен.
+
+Add `-CheckLocalInterface` to `-ValidateOnly` to check your own private address without connecting to the other player. The actual launcher always checks it. This does not prove that the other computer is reachable.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Удар гостя в совместном бою / Guest melee in shared combat
+
+- RU: После передачи хода гость отдал команду удара своим бойцом; оба игровых клиента выполнили один и тот же удар и подтвердили одинаковую броню, здоровье и очки действий. Чужой боец и повтор команды отклонены. Это проверено на двух локальных клиентах, не в новом установщике.
+- EN: After taking the turn, the guest issued a melee order for their own fighter. Both native clients executed it once and agreed on armor, health and action points. Unowned input and duplicate orders were rejected. Verified on two local clients, not in a new installer.
+
 ## Подход к выбранному отряду / Approaching the selected enemy
 
 - RU: Гость выбрал цель с карты, не двигался на паузе, затем после команды хоста прошёл к противнику штатным маршрутом. Достаточная дистанция позволила обоим начать бой. Проверено на неподвижной тестовой цели; догонять движущийся отряд в обычной кампании пока нельзя.

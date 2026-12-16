@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выбор противника на карте / Selecting an opponent on the map
+
+- RU: Изолированный прогон вызвал тот же обработчик, который используется при выборе отметки на карте. Собственный отряд отклоняется; после подтверждённого приближения гость отправляет запрос на правильного противника без ручного ввода. Обычная кампания пока не включает этот маршрут.
+- EN: The isolated run exercised the same handler used when selecting a map marker. It refused the player's own company and sent an intent for the verified opponent after arrival without manual data entry. This route is not yet enabled in the regular campaign.
+
 ## Передача хода и движение гостя / Turn handoff and guest movement
 
 - RU: В динамическом бою хост закончил свой ход, затем только гость смог передвинуть своего бойца. Оба клиента подтвердили одинаковую клетку и затраты. Перемещение через зоны контроля пока отклоняется, чтобы не рассинхронизировать ответные атаки.

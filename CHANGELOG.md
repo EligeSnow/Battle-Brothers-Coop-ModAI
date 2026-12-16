@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверяемые удары ближнего боя / Validated melee intents
+
+- RU: Сетевой протокол принимает ограниченный список обычных ударов, сохраняя проверку координат, очков действий и формата. Неизвестное умение и лишние поля отклоняются. Пять Release-тестов прошли; урон в движке проверяется отдельно.
+- EN: The network protocol accepts a small, explicit set of melee attacks with coordinate, action point, and format checks. Unknown skills and extra fields are rejected. Five Release tests passed; native damage is tested separately.
+
 ## Живые отметки противников на карте / Live hostile map markers
 
 - RU: Гость получил отметки двух настоящих вражеских отрядов хоста. После нового снимка одна отметка переместилась, другая осталась на месте и вела к нужному бою. Отметки не запускают лишний ИИ и не сохраняются как отдельные отряды. Пока это проверено в тестовой кампании.

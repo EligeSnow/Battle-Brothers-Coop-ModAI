@@ -212,7 +212,7 @@ void checkGuestTacticalDelivery() {
     assert(!host.takeGuestTactical(received));
     assert(host.guestRoster().revision == 0);
     const auto attack = head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=1;ap=9;fat=0";
-    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.slash;x=12;y=15;hp=1;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.unknown;x=12;y=15;hp=1;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=256;y=15;hp=1;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=0;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(attack + ";surplus=1", reason));
@@ -1023,6 +1023,12 @@ void checkGuestRetreatDelivery() {
     assert(sync(2));
     assert(!host.takeGuestRetreat(result));
     assert(host.takeGuestTactical(result) && result == next);
+    const std::string hit = prefix + "3;kind=attack;skill=actives.chop;x=6;y=7;hp=45;ap=7;fat=1";
+    assert(!guest.publishGuestTactical(hit + ";extra=1", reason));
+    assert(!guest.publishGuestTactical(prefix + "3;kind=attack;skill=actives.chop_extra;x=6;y=7;hp=45;ap=7;fat=1", reason));
+    assert(guest.publishGuestTactical(hit, reason));
+    assert(sync(3));
+    assert(host.takeGuestTactical(result) && result == hit);
     std::cout << "BB_GUEST_RETREAT_DELIVERY=PASS\n";
 }
 

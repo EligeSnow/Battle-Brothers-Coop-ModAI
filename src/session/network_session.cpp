@@ -243,9 +243,13 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
                take(";hp=", 300) && take(";ap=", 20) &&
                take(";fat=", 300, true) && take(";ammo=", 100, false, true);
     }
-    constexpr std::string_view attack = ";kind=attack;skill=actives.thrust";
-    if (text.starts_with(attack)) {
-        text.remove_prefix(attack.size());
+    constexpr std::array<std::string_view, 4> melee{
+        ";kind=attack;skill=actives.thrust", ";kind=attack;skill=actives.slash",
+        ";kind=attack;skill=actives.chop", ";kind=attack;skill=actives.stab"};
+    const auto attack = std::find_if(melee.begin(), melee.end(),
+        [text](std::string_view skill) { return text.starts_with(skill); });
+    if (attack != melee.end()) {
+        text.remove_prefix(attack->size());
         return take(";x=", 255, true) && take(";y=", 255, true) &&
                take(";hp=", 300) && take(";ap=", 20) &&
                take(";fat=", 300, true, true);

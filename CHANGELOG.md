@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Одноразовое решение хоста / One-time host approval
+
+- RU: Хост может подтвердить только последний доставленный запрос и только на указанного в нём противника. Старое подтверждение, подмена цели, повторная выдача боя и подмена подкрепления новым боем отклоняются. Проверены четыре Release-теста.
+- EN: The host can approve only the latest delivered request, for the opponent named in it. Stale approvals, target substitutions, duplicate admissions, and treating reinforcement as a new battle are rejected. Four Release tests passed.
+
 ## Запрос из мира до боя / In-engine request before combat
 
 - RU: В подготовленной кампании гость отправил запрос к реальному отряду, пока игроки ещё были на карте. Хост получил его один раз, проверил противника и согласие, после чего оба прошли общий бой и сохранились. Обычный вход из кампании ещё не переключён на новый маршрут.

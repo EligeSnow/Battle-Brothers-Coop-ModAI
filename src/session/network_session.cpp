@@ -357,7 +357,10 @@ void HostSession::markScopedSnapshotChanged() noexcept {
 
 std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() const {
     if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
-        guestTacticalPending_ || guestRosterDocument_.revision == 0) return std::nullopt;
+        guestTacticalPending_ ||
+        (pendingWorldEncounter_ && std::chrono::steady_clock::now() - worldEncounterReceivedAt_ <=
+            std::chrono::seconds(15)) ||
+        guestRosterDocument_.revision == 0) return std::nullopt;
     const auto world = snapshot();
     if (world.battleActive || world.hasScopedEncounter()) return std::nullopt;
     CheckpointTransportStamp stamp{world.seed, snapshotSequence_, world.tick, {},
@@ -951,7 +954,33 @@ bool HostSession::takeGuestWorldEncounter(WorldEncounterRequest& request) {
     if (!worldEncounterInboxEnabled_ || !host_ || !guestTacticalPending_ ||
         !isWorldEncounterText(guestTacticalDocument_.text)) return false;
     guestTacticalPending_ = false;
-    return decodeWorldEncounterRequest(guestTacticalDocument_.text, host_->state().world().seed, request);
+    if (!decodeWorldEncounterRequest(guestTacticalDocument_.text, host_->state().world().seed, request))
+        return false;
+    pendingWorldEncounter_ = request;
+    worldEncounterReceivedAt_ = std::chrono::steady_clock::now();
+    return true;
+}
+
+bool HostSession::dismissGuestWorldEncounter(const WorldEncounterRequest& request) noexcept {
+    if (pendingWorldEncounter_ != request) return false;
+    pendingWorldEncounter_.reset();
+    return true;
+}
+
+std::optional<std::uint64_t> HostSession::admitVerifiedGuestWorldEncounter(
+    const WorldEncounterRequest& request, bool consentingAllyNearby) {
+    // A duplicate or non-matching approval must not affect a newer intent.
+    if (!dismissGuestWorldEncounter(request)) return std::nullopt;
+    if (!host_ || request.joinEncounter != 0 || request.observedSnapshot > snapshotSequence_ ||
+        snapshotSequence_ - request.observedSnapshot > 64 ||
+        std::chrono::steady_clock::now() - worldEncounterReceivedAt_ > std::chrono::seconds(15))
+        return std::nullopt;
+    const auto previous = host_->battles().lastAdmissionId();
+    if (previous == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
+    const auto id = previous + 1;
+    if (!admitVerifiedEncounter(id, request.opponent, protocol::PartyId::B, consentingAllyNearby))
+        return std::nullopt;
+    return id;
 }
 
 bool HostSession::takeGuestTactical(std::string& text) {

@@ -840,6 +840,7 @@ void checkGuestWorldEncounterIntent() {
     assert(sync(1));
     assert(!host.takeGuestTactical(unrelated) && !host.takeGuestRetreat(unrelated));
     assert(host.takeGuestWorldEncounter(observed) && observed == q);
+    assert(!host.admitVerifiedGuestWorldEncounter(q, false)); // join is not a new battle
     assert(!host.takeGuestWorldEncounter(observed));
     assert(guest.publishGuestWorldEncounter(q, reason));
     assert(!host.takeGuestWorldEncounter(observed));
@@ -853,7 +854,19 @@ void checkGuestWorldEncounterIntent() {
     assert(guest.publishGuestWorldEncounter(newFight, reason) && sync(2));
     assert(host.takeGuestWorldEncounter(observed) && observed == newFight);
     assert(host.snapshot().bEncounter.id == 0); // still only a proposal
-    assert(host.admitVerifiedEncounter(78, 702, PartyId::B, false));
+    assert(!host.admitVerifiedGuestWorldEncounter(q, false)); // superseded intent
+    auto changed = newFight;
+    changed.opponent = 703;
+    assert(!host.admitVerifiedGuestWorldEncounter(changed, false)); // cannot switch target
+    assert(!host.dismissGuestWorldEncounter(changed));
+    assert(!host.admitVerifiedGuestWorldEncounter(newFight, true)); // A is already in a fight
+    assert(host.snapshot().bEncounter.id == 0);
+    newFight.nonce = 3;
+    assert(guest.publishGuestWorldEncounter(newFight, reason) && sync(3));
+    assert(host.takeGuestWorldEncounter(observed) && observed == newFight);
+    assert(host.admitVerifiedGuestWorldEncounter(newFight, false) == 78);
+    assert(!host.admitVerifiedGuestWorldEncounter(newFight, false)); // one use
+    assert(host.snapshot().bEncounter.id == 78 && host.snapshot().bEncounter.opponentId == 702);
     assert(host.poll(0, reason) == PollResult::NoPacket);
     assert(guest.poll(1000, reason) == PollResult::Handled);
     newFight.observedSnapshot = guest.snapshotSequence();

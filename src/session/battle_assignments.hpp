@@ -31,6 +31,8 @@ public:
         return assignments_[index(party)];
     }
 
+    [[nodiscard]] std::uint64_t lastAdmissionId() const noexcept { return newestId_; }
+
     [[nodiscard]] bool mayTravel(Party party) const noexcept {
         return knownParty(party) && !assignments_[index(party)];
     }

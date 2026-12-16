@@ -94,6 +94,11 @@ public:
     // actual hostile party, consent and both positions before admission.
     void enableWorldEncounterInbox() noexcept { worldEncounterInboxEnabled_ = true; }
     bool takeGuestWorldEncounter(WorldEncounterRequest& request);
+    // Applies only the latest, bounded, already-delivered intent. The caller
+    // has independently verified the live hostile party and joint consent.
+    std::optional<std::uint64_t> admitVerifiedGuestWorldEncounter(
+        const WorldEncounterRequest& request, bool consentingAllyNearby);
+    bool dismissGuestWorldEncounter(const WorldEncounterRequest& request) noexcept;
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
@@ -141,6 +146,8 @@ private:
     bool guestTacticalPending_{false};
     bool retreatInboxEnabled_{false};
     bool worldEncounterInboxEnabled_{false};
+    std::optional<WorldEncounterRequest> pendingWorldEncounter_;
+    std::chrono::steady_clock::time_point worldEncounterReceivedAt_{};
     std::uint8_t nextWorldDataKind_{0};
     bool clientJoined_{false};
 };

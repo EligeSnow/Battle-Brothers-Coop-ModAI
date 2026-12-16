@@ -14,10 +14,13 @@ param(
     [switch]$SharedPatrolDemo,
     [switch]$JourneyAgreementDemo,
     [switch]$CoopMenuDemo,
-    [switch]$CoopMenuAutoPress
+    [switch]$CoopMenuAutoPress,
+    [ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
+    [ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild
 )
 
 $ErrorActionPreference='Stop'
+if ([bool]$SessionTag -ne [bool]$SessionBuild) {throw 'Session identity and build must be recorded together.'}
 if ($CoopMenuDemo) { $JourneyAgreementDemo=$true }
 if ($JourneyAgreementDemo) { $SharedPatrolDemo=$true }
 if ($SharedPatrolDemo) { $ReviewedScenario=$true }
@@ -75,6 +78,7 @@ if ($LocalPartnerRun) {
         [bool]$m.journeyAgreementDemo -ne [bool]$JourneyAgreementDemo -or
         [bool]$m.coopMenuDemo -ne [bool]$CoopMenuDemo -or
         [bool]$m.coopMenuAutoPress -ne [bool]$CoopMenuAutoPress -or
+        [string]$m.sessionTag -cne [string]$SessionTag -or [string]$m.sessionBuild -cne [string]$SessionBuild -or
         $existing.Count -ne 1 -or $existing[0].ProcessId -ne $m.pid -or
         $existing[0].ExecutablePath -cne $testExe) { throw 'The existing game is not the matching isolated host.' }
 } elseif ($existing.Count -ne 0) {
@@ -170,7 +174,7 @@ for($i=0;$i -lt 12 -and $started.Count -eq 0;$i++){
     if ($started.Count -eq 0) { Start-Sleep -Milliseconds 250 }
 }
 if ($started.Count -ne 1) { throw 'Could not identify exactly one new isolated role process.' }
-@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;coopMenuDemo=[bool]$CoopMenuDemo;coopMenuAutoPress=[bool]$CoopMenuAutoPress;
+@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;coopMenuDemo=[bool]$CoopMenuDemo;coopMenuAutoPress=[bool]$CoopMenuAutoPress;sessionTag=$SessionTag;sessionBuild=$SessionBuild;
     port=$Port;local=$LocalIPv4;peer=$PeerIPv4;worldHash=$WorldSha256.ToUpperInvariant()} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
 "BB_ROLE_RUN=$run"

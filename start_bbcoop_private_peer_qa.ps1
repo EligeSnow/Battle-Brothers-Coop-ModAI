@@ -15,7 +15,8 @@ param(
     [switch]$SharedPatrolDemo,
     [switch]$JourneyAgreementDemo,
     [switch]$CoopMenuDemo,
-    [switch]$CheckLocalInterface
+    [switch]$CheckLocalInterface,
+    [ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag
 )
 
 $ErrorActionPreference='Stop'
@@ -107,7 +108,9 @@ try {
             throw 'Received world did not match the reviewed host image; the game was not started.'
         }
     }
-    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo
+    $identityArgs=@{}
+    if($SessionTag){$identityArgs=@{SessionTag=$SessionTag;SessionBuild=$bundle}}
+    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo @identityArgs
 } finally {
     $env:BBCOOP_BOOTSTRAP_KEY=$originalBootstrap
     $env:BBCOOP_SESSION_KEY=$originalSession

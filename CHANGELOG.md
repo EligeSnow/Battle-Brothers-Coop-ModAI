@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Продолжение только той же сессии / Resume only the same session
+
+- RU: Сохранения хоста и гостя помечаются общей сессией и версией. Тест отверг поиск чужой сессии и другой сборки, после чего оба клиента загрузили свою часть последней согласованной пары.
+- EN: Host and guest saves carry their shared session and build IDs. The test rejected lookups for the wrong session and build, then both clients restored their own latest agreed save.
+
 ## Видимый этап подключения / Show connection progress
 
 - RU: Лобби различает объявление игры, подключение напарника, получение мира и запуск. При ошибке можно понять, где остановилась попытка, без открытия служебных логов.

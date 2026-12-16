@@ -23,7 +23,8 @@ foreach($pair in @(@('A',$HostRun),@('B',$GuestRun))){
 $a=$meta.A;$g=$meta.B
 if($a.worldHash -cne $g.worldHash -or $a.port -ne $g.port -or $a.local -cne $g.peer -or $a.peer -cne $g.local -or
    $a.local -notmatch '^127\.' -or $g.local -notmatch '^127\.' -or $a.local -ceq $g.local -or
-   [bool]$a.coopMenuDemo -ne [bool]$g.coopMenuDemo){
+   [bool]$a.coopMenuDemo -ne [bool]$g.coopMenuDemo -or
+   [string]$a.sessionTag -cne [string]$g.sessionTag -or [string]$a.sessionBuild -cne [string]$g.sessionBuild){
     throw 'The two completed roles do not describe the same isolated game session.'
 }
 if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){throw 'Both original roles must be closed before their saves are copied.'}
@@ -51,7 +52,7 @@ foreach($role in 'A','B'){
     nativeLoot=$true; gearResult=$true; variableRoster=$true; worldOpponent=$true
     sharedPatrol=$true; protectBattleSettlement=$true; postPatrolTravel=$true
     journeyCheckpoint=$true; agreeJourneyCheckpoint=$true; journeyAgreementTransportFrontier=$true
-    reviewedStandalonePair=$true; worldHash=$a.worldHash
+    reviewedStandalonePair=$true; worldHash=$a.worldHash; sessionTag=$a.sessionTag; sessionBuild=$a.sessionBuild
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $staged 'manifest.json') -Encoding utf8
 & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $staged
 & (Join-Path $PSScriptRoot 'verify_campaign_journey_agreement_qa.ps1') $staged -RequireTransportFrontier

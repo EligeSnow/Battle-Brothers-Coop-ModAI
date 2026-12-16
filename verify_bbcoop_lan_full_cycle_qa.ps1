@@ -64,8 +64,14 @@ try{
     $port=$socket.Client.LocalEndPoint.Port
     $socket.Dispose()
     $role=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
-    $a=ReadRoleRun @(& $role -Role A -WorldImage $world -WorldSha256 $worldHash -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' -Port $port -JourneyAgreementDemo)
-    $b=ReadRoleRun @(& $role -Role B -WorldImage $guest -WorldSha256 $worldHash -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -Port $port -LocalPartnerRun $a -JourneyAgreementDemo)
+    $a=ReadRoleRun @(& $role -Role A -WorldImage $world -WorldSha256 $worldHash -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' -Port $port -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash)
+    $b=ReadRoleRun @(& $role -Role B -WorldImage $guest -WorldSha256 $worldHash -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -Port $port -LocalPartnerRun $a -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash)
+    foreach($r in $a,$b){
+        $m=Get-Content -Raw -LiteralPath (Join-Path $r 'manifest.json')|ConvertFrom-Json
+        if($m.sessionTag -cne $room -or $m.sessionBuild -cne $buildHash){
+            throw 'Isolated role did not record the same agreed lobby identity.'
+        }
+    }
     $end=(Get-Date).AddSeconds(125)
     do{
         $witness=@()

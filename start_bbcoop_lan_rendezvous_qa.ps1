@@ -130,7 +130,7 @@ if ($Mode -eq 'Host' -or $Mode -eq 'ProbeHost'){
     'BB_LAN_PEER_JOINED'
     $opts=@{
         Role='A';LocalIPv4=$chosen.Local;PeerIPv4=$chosen.Peer;BootstrapPort=$script:BBCoopLanBootstrapPort
-        GamePort=$script:BBCoopLanGamePort;SourceRun=$src;ExpectedBundleFingerprint=$build
+        GamePort=$script:BBCoopLanGamePort;SourceRun=$src;ExpectedBundleFingerprint=$build;SessionTag=$room
         Visible=$true;ManualDemo=$manual;JourneyAgreementDemo=$true
     }
     $env:BBCOOP_BOOTSTRAP_KEY=$boot
@@ -171,7 +171,7 @@ if($probe){'BB_LAN_PROBE_GUEST=PASS matching certificate and protected session s
 'BB_LAN_GUEST_AUTHORIZED'
 $opts=@{
     Role='B';LocalIPv4=$binding.Local.ToString();PeerIPv4=$Peer;BootstrapPort=$script:BBCoopLanBootstrapPort
-    GamePort=$script:BBCoopLanGamePort;WorldSha256=$grant.World;ExpectedBundleFingerprint=$build
+    GamePort=$script:BBCoopLanGamePort;WorldSha256=$grant.World;ExpectedBundleFingerprint=$build;SessionTag=$offer.Room
     Visible=$true;ManualDemo=$manual;JourneyAgreementDemo=$true
 }
 $env:BBCOOP_BOOTSTRAP_KEY=$grant.Bootstrap

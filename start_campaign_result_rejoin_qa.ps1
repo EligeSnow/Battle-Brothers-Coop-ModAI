@@ -208,7 +208,7 @@ try {
         if ($candidates.Count -ne 1) { throw "Could not identify the new $role client" }
         $started += [int]$candidates[0].ProcessId
     }
-    @{ run = $run; pids = $started; testExe = $testExe; port = $port; seed = $seed; sourceRun = $SourceRun; offlinePair = $pair; journeyCheckpoint = [bool]$UseJourneyCheckpoint; latestCheckpoint = [bool]$SelectLatestCheckpoint; guestWireFile = $received; guestWireHash = $wireHash; logicalClock = $logicalClock } |
+    @{ run = $run; pids = $started; testExe = $testExe; port = $port; seed = $seed; sourceRun = $SourceRun; offlinePair = $pair; journeyCheckpoint = [bool]$UseJourneyCheckpoint; latestCheckpoint = [bool]$SelectLatestCheckpoint; guestWireFile = $received; guestWireHash = $wireHash; logicalClock = $logicalClock; sessionTag = $from.sessionTag; sessionBuild = $from.sessionBuild } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
     Write-Output "QA_RUN=$run"
     Write-Output "QA_PIDS=$($started -join ',')"

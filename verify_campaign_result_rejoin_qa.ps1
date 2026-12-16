@@ -8,6 +8,9 @@ $old=(Resolve-Path -LiteralPath $m.sourceRun).ProviderPath
 if (!$old.StartsWith($root,[StringComparison]::OrdinalIgnoreCase) -or $m.run -ne $run -or
     $old -eq $run) { throw 'Result rejoin QA manifest mismatch' }
 $from=Get-Content -LiteralPath (Join-Path $old 'manifest.json') -Raw | ConvertFrom-Json
+if ([string]$m.sessionTag -cne [string]$from.sessionTag -or [string]$m.sessionBuild -cne [string]$from.sessionBuild) {
+    throw 'Cold restart targets a different co-op session or build.'
+}
 if ($from.protectBattleSettlement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $old
     if ($from.trackPeerTravel) { & (Join-Path $PSScriptRoot 'verify_campaign_live_travel_qa.ps1') $old }

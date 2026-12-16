@@ -1,5 +1,11 @@
 # Журнал изменений / Changelog
 
+## Исправление запуска хоста из Setup / Fix hosting from Setup
+
+- RU: Переносимый Setup включает проверенные библиотеки компиляции PowerShell. Без них сетевое лобби завершалось до подготовки мира. Repair добавляет только эти компоненты в среду, на которую указывает ярлык Setup, и не меняет игру, логику сети или сохранения.
+- EN: The portable Setup now includes the verified PowerShell reference assemblies. Without them the lobby stopped before world preparation. Repair adds only those assemblies to the runtime targeted by the Setup shortcut and does not change the game, network protocol, or saves.
+- RU/EN: Проверено на исправленной установке: подготовка мира запускается. Из нового EXE отдельно проверена компиляция сетевого компонента. / The repaired installation reached world preparation; the new EXE's runtime compiled the networking helper. Two-PC joining is not yet confirmed.
+
 ## Разные сборки при запуске со старого ярлыка / Build mismatch with an older shortcut
 
 - RU: Уточнили, как открыть одну и ту же сборку из Setup. Обнаружение комнаты через Radmin на двух ПК наблюдалось; несовпадающий бинарник кооператива заблокировал вход. Первый запуск хоста из чистой копии Setup повторно прошёл на одном ПК.

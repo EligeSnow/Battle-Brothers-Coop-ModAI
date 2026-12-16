@@ -73,6 +73,16 @@ try{
             Add-PayloadFile $f.FullName ('runtime/'+$f.Name)
         }
     }
+    # Add-Type compiles the co-op rendezvous helper using these public reference assemblies.
+    $referenceDir=Get-Item -LiteralPath (Join-Path $runtimeRoot 'ref')
+    if(!$referenceDir.PSIsContainer -or ($referenceDir.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'Missing or redirected reference assembly directory.'
+    }
+    $references=@(Get-ChildItem -LiteralPath $referenceDir.FullName -File -Filter '*.dll')
+    if($references.Count -ne 167){throw 'Reference assembly inventory differs from the Microsoft release.'}
+    foreach($reference in $references){
+        Add-PayloadFile $reference.FullName ('runtime/ref/'+$reference.Name)
+    }
     foreach($module in @('Microsoft.PowerShell.Management','Microsoft.PowerShell.Security','Microsoft.PowerShell.Utility')){
         $folder=Join-Path $runtimeRoot ('Modules/'+$module)
         if((Get-Item -LiteralPath $folder).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected runtime module.'}

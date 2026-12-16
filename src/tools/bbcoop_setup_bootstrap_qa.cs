@@ -114,7 +114,8 @@ internal static class Setup
                 string beside = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
                 string extracted = Extract(Path.Combine(Directory.GetParent(beside).FullName, "setup-verify"));
                 if (!File.Exists(Path.Combine(extracted, "local", Project, "show_bbcoop_setup_qa.ps1")) ||
-                    !File.Exists(Path.Combine(extracted, "runtime", "pwsh.exe")))
+                    !File.Exists(Path.Combine(extracted, "runtime", "pwsh.exe")) ||
+                    !Directory.Exists(Path.Combine(extracted, "runtime", "ref")))
                     throw new IOException("The portable setup payload is incomplete.");
                 return 0;
             }

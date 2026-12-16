@@ -43,9 +43,11 @@ function NewButton([string]$name,[int]$width){
     $b.BackColor=[Drawing.Color]::FromArgb(76,54,33);$b.ForeColor=[Drawing.Color]::FromArgb(250,229,182)
     $b
 }
-$hostButton=NewButton '������� ����' 204
-$joinButton=NewButton '���� ����' 204
-$modes.Controls.Add($hostButton);$modes.Controls.Add($joinButton)
+$hostButton=NewButton '������� ����' 136
+$joinButton=NewButton '���� ����' 136
+$resumeButton=NewButton '�த������' 136
+$resumeButton.Visible=$false
+$modes.Controls.Add($hostButton);$modes.Controls.Add($joinButton);$modes.Controls.Add($resumeButton)
 $status=[Windows.Forms.Label]::new();$status.Dock='Fill';$status.TextAlign='MiddleLeft'
 $status.Text='���������� � ����� �����쭮� ��.'
 $layout.Controls.Add($status,0,2)
@@ -59,9 +61,10 @@ $cancel=NewButton '�⬥��' 204
 $connect.Enabled=$false;$cancel.Enabled=$false
 $footer.Controls.Add($connect);$footer.Controls.Add($cancel)
 
-$state=@{ Child=$null;Out=$null;OutDone=$false;Phase='idle';Err=$null;Socket=$null;Games=@{};Build=$null;Scheduled=$false;Expiry=$null }
+$state=@{ Child=$null;Out=$null;OutDone=$false;Phase='idle';Err=$null;Socket=$null;Games=@{};Build=$null;ResumeAvailable=$false;Scheduled=$false;Expiry=$null }
 function ResetControls {
     $hostButton.Enabled=!$state.Child;$joinButton.Enabled=!$state.Child
+    $resumeButton.Visible=$state.ResumeAvailable;$resumeButton.Enabled=!$state.Child
     $connect.Enabled=(!$state.Child -and $null -ne $rooms.SelectedItem -and $rooms.SelectedItem.Compatible)
     $cancel.Enabled=(($null -ne $state.Child) -or ($null -ne $state.Socket))
 }
@@ -79,6 +82,12 @@ function EnsureBuild {
         if($raw -cnotmatch '^BB_COMPAT_FINGERPRINT=[A-F0-9]{64}$'){throw '�� 㤠���� ��।����� ᮢ���⨬���� ᡮન.'}
         $state.Build=$raw.Substring('BB_COMPAT_FINGERPRINT='.Length)
     }
+}
+function RefreshResumeChoice {
+    EnsureBuild
+    $find=Join-Path $PSScriptRoot 'find_bbcoop_host_checkpoint_qa.ps1'
+    $state.ResumeAvailable=(& $find -Build $state.Build -Available) -eq $true
+    ResetControls
 }
 function StartScan {
     if($state.Child -or $state.Socket){return}
@@ -99,7 +108,8 @@ function GetRoomLabel($entry,$binding) {
     $network=if($binding.Radmin){'Radmin VPN'}else{'LAN'}
     $room=$entry.Room.Substring(0,6)
     $fit=if($entry.Build -ceq $state.Build){''}else{' � ��㣠� ᡮઠ'}
-    "Battle Brothers � $network � $room$fit"
+    $name=if($entry.Resume){'�த�������'}else{'Battle Brothers'}
+    "$name � $network � $room$fit"
 }
 function ListRooms {
     if(!$state.Socket){return}
@@ -145,6 +155,7 @@ function ListRooms {
 function StartRole([string]$mode,$room){
     if($state.Child){return}
     try{
+        if($mode -ceq 'ResumeHost' -and !$state.ResumeAvailable){throw '��� ��⮢��� ��࠭���� ��� �த�������.'}
         if($mode -ceq 'Join'){
             if(!$room -or ([datetime]::UtcNow-$room.Seen).TotalSeconds -gt 4){throw '��࠭��� ��� ����� �� �����.'}
             if(!$room.Compatible){throw '�� ��� �ᯮ���� ����� ᡮ��. ������祭�� �� ����.'}
@@ -165,7 +176,7 @@ function StartRole([string]$mode,$room){
         $state.Phase='preflight';$state.OutDone=$false
         $state.Out=$state.Child.StandardOutput.ReadLineAsync()
         $state.Err=$state.Child.StandardError.ReadToEndAsync()
-        $status.Text=if($mode -ceq 'Host'){'�஢���� ᡮ�� � ��室�� ���:'}else{'���������� � ��࠭��� ���:'}
+        $status.Text=if($mode -ceq 'Host'){'�஢���� ᡮ�� � ��室�� ���:'}elseif($mode -ceq 'ResumeHost'){'��⮢�� ��࠭��� ����:'}else{'���������� � ��࠭��� ���:'}
         ResetControls
     }catch{ $status.Text=$_.Exception.Message;ResetControls }
 }
@@ -179,6 +190,7 @@ function StopWaiting {
 }
 $hostButton.Add_Click({StartRole 'Host' $null})
 $joinButton.Add_Click({StartScan})
+$resumeButton.Add_Click({StartRole 'ResumeHost' $null})
 $connect.Add_Click({StartRole 'Join' $rooms.SelectedItem})
 $rooms.Add_DoubleClick({if($rooms.SelectedItem){StartRole 'Join' $rooms.SelectedItem}})
 $rooms.Add_SelectedIndexChanged({ResetControls})
@@ -197,7 +209,13 @@ $timer.Add_Tick({
             }
         }else{
             $state.Scheduled=$false
-            if($InitialRole -ceq 'A'){StartRole 'Host' $null}else{StartScan}
+            if($InitialRole -ceq 'A'){
+                try {
+                    RefreshResumeChoice
+                    if($state.ResumeAvailable){$status.Text='���� ��࠭񭭠� ���. ����� �த������ �� ��� ᮧ���� �����.'}
+                    else{StartRole 'Host' $null}
+                } catch {$status.Text=$_.Exception.Message}
+            }else{StartScan}
         }
     }
     if($state.Socket){
@@ -212,6 +230,7 @@ $timer.Add_Tick({
                 '^BB_LAN_PEER_JOINED$' {$state.Phase='peer';$status.Text='����୨� ������稫��. ��।�� ��⮢� ���:'}
                 '^BB_LAN_GUEST_AUTHORIZED$' {$state.Phase='peer';$status.Text='���� ���⢥न� ������祭��. ������ ��⮢� ���:'}
                 '^BB_BOOTSTRAP_VERIFIED ' {$state.Phase='world';$status.Text='��� �஢�७. ����᪠� Battle Brothers:'}
+                '^BB_RESUME_ROLE_RUN=' {$state.Phase='world';$status.Text='����㦠� ᮣ��ᮢ����� ��࠭����:'}
             }
             $state.Out=$state.Child.StandardOutput.ReadLineAsync()
         }
@@ -219,7 +238,7 @@ $timer.Add_Tick({
     if($state.Child -and $state.Child.HasExited -and $state.OutDone -and $state.Err.IsCompleted){
         $line=$state.Err.GetAwaiter().GetResult()
         if($state.Child.ExitCode -eq 0){
-            $status.Text='��� ��⮢�. �������� ���뢠���� ��⮬���᪨.'
+            $status.Text='��� ����饭�. �������� ���뢠���� ��⮬���᪨.'
         }elseif($line -match '���砫� ���ன�|already running|Close your running'){
             $status.Text='���砫� ���ன ����⮥ ���� Battle Brothers, ��⥬ ᭮�� ����� <�������> ��� <�����������>.'
         }elseif($line -match '��室�� ���'){
@@ -264,6 +283,7 @@ try{
             $state.Scheduled=$true
             $state.Expiry=(Get-Date).AddSeconds(30)
         }
+        if(!$FromGameMenu){$form.Add_Shown({try{RefreshResumeChoice}catch{$status.Text=$_.Exception.Message}})}
         $timer.Start();$null=$form.ShowDialog()
     }
 }finally{

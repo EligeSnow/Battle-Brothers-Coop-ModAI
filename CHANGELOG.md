@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Продолжить из лобби / Resume from the lobby
+
+- RU: «Продолжить» появляется, когда найдено подходящее сохранение хоста. Гость сверяет свою точку и версию перед запуском. Защищённое согласование проверено локально; отдельный запуск обеих ролей из согласованной пары прошёл. Полный сценарий продолжения из лобби на двух физических ПК ещё не проверен.
+- EN: “Resume” appears when a matching host save exists. The guest checks their checkpoint and version before launch. The protected handshake was tested locally, and both roles restored the agreed pair independently. Full lobby-to-resume play on two physical PCs is not yet verified.
+
 ## Раздельное продолжение / Separate role resume
 
 - RU: Два клиента могут загрузить сохранения одной сессии из раздельных запусков. На одном ПК проверены восстановление позиции, экипировки и патруля для каждого, а также отказ от устаревшей точки в протоколе.

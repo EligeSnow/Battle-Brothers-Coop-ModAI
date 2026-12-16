@@ -8,12 +8,13 @@ function Read-CoopLanBeacon([byte[]]$bytes) {
     if (!$bytes -or $bytes.Length -gt 220) {return}
     if (@($bytes | Where-Object {$_ -lt 32 -or $_ -gt 126}).Count) {return}
     $s=[Text.Encoding]::ASCII.GetString($bytes)
-    if ($s -cmatch '^BBLAN1;room=([A-F0-9]{32});build=([A-F0-9]{64});pin=([A-F0-9]{64});port=54556\z') {
-        [pscustomobject]@{Room=$Matches[1];Build=$Matches[2];Pin=$Matches[3];Wire=$s}
+    if ($s -cmatch '^BBLAN1;room=([A-F0-9]{32});build=([A-F0-9]{64});pin=([A-F0-9]{64});port=54556(;resume=1)?\z') {
+        [pscustomobject]@{Room=$Matches[1];Build=$Matches[2];Pin=$Matches[3];Wire=$s;Resume=$Matches.ContainsKey(4)}
     }
 }
-function New-CoopLanBeacon([string]$Room,[string]$Build,[string]$Pin) {
+function New-CoopLanBeacon([string]$Room,[string]$Build,[string]$Pin,[switch]$Resume) {
     $packet="BBLAN1;room=$Room;build=$Build;pin=$Pin;port=$script:BBCoopLanControlPort"
+    if($Resume){$packet+=';resume=1'}
     $bytes=[Text.Encoding]::ASCII.GetBytes($packet)
     if (!(Read-CoopLanBeacon $bytes)) {throw 'Cannot form a valid LAN listing.'}
     ,$bytes

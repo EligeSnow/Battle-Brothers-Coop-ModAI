@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Resume)
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
 $dir=Join-Path $root ('lan-handshake-'+[guid]::NewGuid().ToString('N'))
@@ -15,7 +15,8 @@ function StartProbe([string[]]$argsForProbe) {
 }
 $hostP=$null;$bad=$null;$good=$null
 try{
-    $hostP=StartProbe @('-Mode','ProbeHost')
+    $hostOptions=@('-Mode','ProbeHost');if($Resume){$hostOptions+='-ProbeResume'}
+    $hostP=StartProbe $hostOptions
     $line=$hostP.StandardOutput.ReadLineAsync()
     if(!$line.Wait(18000)){throw 'Loopback host did not report readiness.'}
     if($line.Result -cnotmatch '^BB_LAN_PROBE_HOST port=(\d+) (BBLAN1;.*)$'){throw 'Invalid loopback host listing.'}
@@ -38,7 +39,7 @@ try{
        $goodOut.Result -notmatch 'BB_LAN_PROBE_GUEST=PASS'){
         throw 'Missing successful and refused TLS handoff proofs.'
     }
-    'BB_LAN_TLS_HANDOFF=PASS verified pin, wrong pin refused, no game or external connection'
+    if($Resume){'BB_LAN_RESUME_TLS=PASS saved frontier verified over pinned TLS; loopback only'}else{'BB_LAN_TLS_HANDOFF=PASS verified pin, wrong pin refused, no game or external connection'}
 }finally{
     foreach($p in @($bad,$good,$hostP)){
         if ($p){if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(5000)};$p.Dispose()}

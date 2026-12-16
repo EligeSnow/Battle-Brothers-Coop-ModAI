@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Самостоятельный маршрут на карте / Independent route choice
+
+- RU: Добавлен отдельный QA-режим выбора клетки на небольшом проверенном участке. Оба клиента приняли по два запроса через общий обработчик маршрута, дошли до разных клеток и увидели напарника. Проверены ограничения на границы, неизвестные клетки и состояния. Штатные встречи в этом режиме не включены, ручные клики и два физических ПК не проверены.
+- EN: A separate QA mode accepts tile choices within a small reviewed area. Each client used the shared route handler twice, arrived at different tiles, and saw its partner. Bounds, undiscovered tiles and busy states are checked. Normal encounters are not enabled in this mode; manual input and two physical PCs remain untested.
+
 ## Выбор локального IPv4 / Local IPv4 selection
 
 - RU: Панель предлагает только подходящие частные IPv4, уже назначенные этому ПК. При единственном варианте подставляет его. Проверка не открывает соединение и не отправляет адреса.

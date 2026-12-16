@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка допуска к отступлению / Retreat admission check
+
+- RU: На двух локальных клиентах проверил запрет отступления из центра поля, за чужого бойца, не в свой ход, во время движения и на арене. На тестовой клетке края оба клиента рассчитали одинаковую отметку. Это проверка допуска; движение, выход и расчёт результата пока не включены.
+- EN: Two local clients rejected an interior tile, the other company’s fighter, a mismatched turn, pending movement and arena retreat. Both produced the same receipt for a test edge tile. This validates admission; movement, withdrawal and settlement are not yet enabled.
+
 ## Единый Setup v3 / Single Setup v3
 
 - RU: Один тестовый установщик для обоих ПК, отдельная папка v3. Две чистые установки совпали, а на установленной сборке проверены свежий мир, общий бой, сохранение и повторная загрузка. EXE и файлы игры не публикуются в репозитории.

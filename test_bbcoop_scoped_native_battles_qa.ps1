@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [Parameter(Mandatory=$true)][string]$SourceRun,
-      [Parameter(Mandatory=$true)][string]$FixtureBridge)
+      [Parameter(Mandatory=$true)][string]$FixtureBridge,
+      [switch]$Reinforcement)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
@@ -50,11 +51,19 @@ try {
     }
     $scenario='src\scripts\scenarios\tactical\coop_scoped_battle_fixture.nut'
     Stage (Join-Path $source 'coop_scoped_battle_fixture.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $scenario)))
+    if($Reinforcement) {
+        StageCopy 'update_campaign_scoped_reinforcement_overlay_qa.ps1'
+        $planner='src\scripts\coop_reinforcement_deployment.nut'
+        Stage (Join-Path $source 'coop_reinforcement_deployment.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $planner)))
+    }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
     $content=[IO.File]::ReadAllText($start)
     $anchor='    & (Join-Path $PSScriptRoot ''update_campaign_journey_agreement_overlay_qa.ps1'') $world'
     if([regex]::Matches($content,[regex]::Escape($anchor)).Count -ne 1){throw 'Fixture launcher seam missing'}
     $extra='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_encounter_overlay_qa.ps1'') $mod'
+    if($Reinforcement) {
+        $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''update_campaign_scoped_reinforcement_overlay_qa.ps1'') $mod'
+    }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
 
     $code=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'verify_bbcoop_lan_full_cycle_qa.ps1'))
@@ -77,9 +86,26 @@ try {
         }
         if($witness.Count -eq 2){break}
 '@
+    if($Reinforcement) {
+        $replacement=@'
+            if($h -match '\bREINFORCE_QA_[A-Z_]+|the index [^<]* does not exist'){
+                throw $Matches[0]
+            }
+            $proof=[regex]::Matches($h, "COOP_REINFORCE_QA_DEPLOYED role=party_$s (RF1;[^<]+)(?=<)")
+            if($proof.Count -eq 1 -and ($s -ceq "B" -or
+                ($h -match "COOP_REINFORCE_QA_ACTIVE encounter=4101 nextOwner=party_A"))){
+                $witness+=$proof[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
     $code=[regex]::Replace($code,$needle,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $replacement})
     $code=$code.Replace('Both isolated games did not reach the same agreed post-battle save.','Independent native battle witnesses were not observed.')
     $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves','BB_SCOPED_NATIVE_BATTLES=PASS')
+    if($Reinforcement) {
+        $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_REINFORCEMENT_NATIVE_EDGE=PASS')
+    }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
     Add-Type -AssemblyName System.Windows.Forms
     $form=[Windows.Forms.Form]::new()

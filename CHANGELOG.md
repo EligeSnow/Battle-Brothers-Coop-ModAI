@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подкрепление на краю поля / Reinforcements on the battlefield edge
+
+- RU: В подготовленном бою оба игровых клиента разместили двух бойцов на согласованном краю, пропустив занятую клетку. Текущий ход и состояние остальных бойцов не изменились. Подключение к произвольному уже идущему бою в кампании пока не готово.
+- EN: In a prepared battle, both game clients placed two reinforcements on the assigned edge and skipped an occupied tile. The active turn and existing combatants were unchanged. Joining an arbitrary battle already in progress in the campaign is not ready yet.
+
 ## Сетевое назначение подкрепления / Reinforcement assignment over the network
 
 - RU: Гость получает согласованный край входа. После выхода ведущего управление боем остаётся у второго отряда, даже если прежний ведущий возвращается как подкрепление. Проверено сетевым тестом; появление бойцов на поле пока не подключено.

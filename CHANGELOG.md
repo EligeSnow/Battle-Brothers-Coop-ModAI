@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Одинаковые смешанные отряды противника / Matching mixed enemy rosters
+
+- RU: В тесте два громилы и налётчик из одного настоящего отряда появились у обоих игроков с одинаковыми типами, клетками и здоровьем. Разновидности с одинаковым числовым типом различаются по записи локального каталога. Сценарий не покрывает всех противников кампании.
+- EN: Two thugs and a raider from one native world company spawned with matching types, positions, and health on both clients. Local catalogue entries distinguish variants sharing a numeric type. The scenario does not cover every campaign enemy.
+
 ## Перезапуск после раздельной оплаты / Cold restart after separate payouts
 
 - RU: Два свежих клиента открыли свои сохранения из динамического боя. У каждого сохранились деньги, количество бойцов и отметка о полученной награде. Повторная выплата после загрузки заблокирована.

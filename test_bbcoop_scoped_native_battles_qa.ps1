@@ -1,0 +1,101 @@
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,
+      [Parameter(Mandatory=$true)][string]$SourceRun,
+      [Parameter(Mandatory=$true)][string]$FixtureBridge)
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
+if((Split-Path -Leaf $root) -notmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
+   ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
+    throw 'Provide a disposable GUI regression installation, not the normal game.'
+}
+if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){throw 'Existing game: skip local test'}
+$source=Join-Path $root 'local\coop-campaign-1.5.0.15'
+$build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
+$sourceRunPath=(Resolve-Path -LiteralPath $SourceRun).ProviderPath
+if((Split-Path -Parent $sourceRunPath) -cne (Join-Path $build 'qa-runs')){
+    throw 'The seed run must be in the isolated QA installation.'
+}
+foreach($d in @($source,$build)){
+    $record=Get-Item -LiteralPath $d
+    if(!$record.PSIsContainer -or ($record.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'An isolated fixture directory was redirected.'
+    }
+}
+$changed=@{}
+function Stage([string]$File,[byte[]]$New) {
+    if($changed.ContainsKey($File)){throw 'A test file was staged twice'}
+    $existing=Get-Item -LiteralPath $File -ErrorAction SilentlyContinue
+    if($existing -and ($existing.PSIsContainer -or ($existing.Attributes -band [IO.FileAttributes]::ReparsePoint))){
+        throw 'A staged path must be a regular file.'
+    }
+    $changed[$File]=if($existing){,[IO.File]::ReadAllBytes($File)}else{$null}
+    [IO.File]::WriteAllBytes($File,$New)
+}
+function StageCopy([string]$Relative) {
+    Stage (Join-Path $source $Relative) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $Relative)))
+}
+function StageText([string]$File,[string]$Text) {
+    Stage $File ([Text.UTF8Encoding]::new($false).GetBytes($Text))
+}
+$form=$null
+try {
+    $bridge=Join-Path $build 'bb-coop-bridge.dll'
+    Stage $bridge ([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $FixtureBridge).ProviderPath))
+    if((Get-FileHash -LiteralPath $bridge).Hash -cne (Get-FileHash -LiteralPath $FixtureBridge).Hash){
+        throw 'Fixture bridge staging mismatch'
+    }
+    foreach($file in @('update_campaign_encounter_cancel_overlay_qa.ps1','update_campaign_tactical_ownership_ui_qa.ps1','update_campaign_retreat_guard_qa.ps1','update_campaign_shared_pause_ui_qa.ps1','update_campaign_harbor_sync_qa.ps1','get_bbcoop_build_fingerprint.ps1','update_campaign_scoped_encounter_overlay_qa.ps1')){
+        StageCopy $file
+    }
+    $scenario='src\scripts\scenarios\tactical\coop_scoped_battle_fixture.nut'
+    Stage (Join-Path $source 'coop_scoped_battle_fixture.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $scenario)))
+    $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
+    $content=[IO.File]::ReadAllText($start)
+    $anchor='    & (Join-Path $PSScriptRoot ''update_campaign_journey_agreement_overlay_qa.ps1'') $world'
+    if([regex]::Matches($content,[regex]::Escape($anchor)).Count -ne 1){throw 'Fixture launcher seam missing'}
+    $extra='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_encounter_overlay_qa.ps1'') $mod'
+    StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
+
+    $code=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'verify_bbcoop_lan_full_cycle_qa.ps1'))
+    $needle='(?s)            \$return=\[regex\]::Matches.*?        if\(\$witness\.Count -eq 2\)\{break\}'
+    if([regex]::Matches($code,$needle).Count -ne 1){throw 'Fixture verifier seam missing'}
+    $replacement=@'
+            if($h -match '\bSCOPED_QA_[A-Z_]+|the index [^<]* does not exist'){
+                throw $Matches[0]
+            }
+            $both="COOP_SCOPED_QA_LIVE role=party_$s "
+            if($s -ceq "A" -and $h -match ($both+"encounter=4101 opponent=5101") -and
+               $h -match "COOP_SCOPED_QA_NATIVE_VICTORY encounter=4101 opponent=5101" -and
+               $h -match "COOP_SCOPED_QA_HOST_WORLD other=4102 opponent=5102"){
+                $witness+="separate"
+            }
+            if($s -ceq "B" -and $h -match ($both+"encounter=4102 opponent=5102") -and
+               $h -match "COOP_SCOPED_QA_GUEST_REMAINED encounter=4102 opponent=5102 hp=37"){
+                $witness+="separate"
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    $code=[regex]::Replace($code,$needle,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $replacement})
+    $code=$code.Replace('Both isolated games did not reach the same agreed post-battle save.','Independent native battle witnesses were not observed.')
+    $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves','BB_SCOPED_NATIVE_BATTLES=PASS')
+    StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
+    Add-Type -AssemblyName System.Windows.Forms
+    $form=[Windows.Forms.Form]::new()
+    $form.Text='Battle Brothers isolated test'
+    $form.ShowInTaskbar=$false
+    $form.Opacity=0
+    $form.Show()
+    [Windows.Forms.Application]::DoEvents()
+    $hwnd=[string]$form.Handle
+    & (Join-Path $build 'bb-coop-desktop-check.exe') $hwnd
+    if($LASTEXITCODE -ne 0){throw 'The isolated test window did not validate'}
+    & (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') -SourceRun $sourceRunPath -AnchorHwnd $hwnd
+} finally {
+    if($form){$form.Close();$form.Dispose()}
+    foreach($file in $changed.Keys) {
+        if($null -eq $changed[$file]){Remove-Item -LiteralPath $file -ErrorAction SilentlyContinue}
+        else{[IO.File]::WriteAllBytes($file,[byte[]]$changed[$file])}
+    }
+}

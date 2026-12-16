@@ -1015,6 +1015,61 @@ int __cdecl coopNativeWorldSnapshot(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeEncounterSnapshot(void* vm)
+{
+    std::string reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::transport::WorldMapSnapshot state;
+        std::uint64_t revision = 0;
+        if (currentWorldSnapshotLocked(state, revision)) {
+            std::ostringstream receipt;
+            receipt << "E1;seq=" << revision;
+            const auto append = [&receipt](char party, const auto& encounter) {
+                receipt << ';' << party << '=' << encounter.id << ',' << encounter.opponentId
+                        << ',' << static_cast<unsigned>(encounter.entry) << ','
+                        << static_cast<unsigned>(encounter.edge) << ','
+                        << (encounter.authority == bbcoop::protocol::PartyId::A ? 'A' : 'B');
+            };
+            append('A', state.aEncounter);
+            append('B', state.bEncounter);
+            reply = receipt.str();
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+#ifdef BBCOOP_SCOPED_LOOPBACK_QA
+// Synthetic admissions belong only to the fixture, never the normal bridge.
+// Both endpoints are exact loopback addresses and only local A can seed them.
+int __cdecl coopNativeScopedLoopbackFixture(void* vm)
+{
+    using bbcoop::protocol::PartyId;
+    std::string command;
+    const char* reply = "REJECT";
+    if (readNativeStringArgument(vm, command, 8)) {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && gLocalParty == PartyId::A &&
+            gSettings.bindIPv4 == "127.0.0.2" && gSettings.peerIPv4 == "127.0.0.1") {
+            pollNetworkLocked();
+            const bool accepted =
+                (command == "beginA" && gNetworkHost->admitVerifiedEncounter(4101, 5101, PartyId::A, false)) ||
+                (command == "beginB" && gNetworkHost->admitVerifiedEncounter(4102, 5102, PartyId::B, false)) ||
+                (command == "endA" && gNetworkHost->settleVerifiedEncounter(4101, PartyId::A)) ||
+                (command == "endB" && gNetworkHost->settleVerifiedEncounter(4102, PartyId::B));
+            if (accepted) {
+                pollNetworkLocked();
+                reply = "ACK";
+            }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+#endif
+
 int __cdecl coopNativeCheckpointTransportStamp(void* vm)
 {
     std::string reply = "UNAVAILABLE";
@@ -1235,7 +1290,15 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeSnapshot", &coopNativeSnapshot);
     const bool worldSnapshotReady = snapshotReady && registerCoopNative(
         vm, "coopNativeWorldSnapshot", &coopNativeWorldSnapshot);
-    const bool stateReady = worldSnapshotReady && registerCoopNative(
+    const bool encountersReady = worldSnapshotReady && registerCoopNative(
+        vm, "coopNativeEncounterSnapshot", &coopNativeEncounterSnapshot);
+#ifdef BBCOOP_SCOPED_LOOPBACK_QA
+    const bool scopedFixtureReady = encountersReady && registerCoopNative(
+        vm, "coopNativeScopedLoopbackFixture", &coopNativeScopedLoopbackFixture);
+#else
+    const bool scopedFixtureReady = encountersReady;
+#endif
+    const bool stateReady = scopedFixtureReady && registerCoopNative(
         vm, "coopNativeSessionState", &coopNativeSessionState);
     const bool assetsReady = stateReady && registerCoopNative(
         vm, "coopNativePublishCompanyAssets", &coopNativePublishCompanyAssets);

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Две тактические сцены одновременно / Two simultaneous tactical scenes
+
+- RU: В изолированном тесте хост и гость вошли в разные бои. Хост победил своего противника реальной атакой и вернулся на карту; гость остался в бою, а здоровье его противника не изменилось. Отдельный сетевой тест подтвердил движение освободившегося отряда. Тестовый режим не входит в обычную сборку моста, запуск из обычной кампании ещё не подключён.
+- EN: In an isolated test, the host and guest entered different battles. The host won with a real attack and returned to the map; the guest stayed in combat with unchanged enemy health. A separate network test confirmed the freed company could move. The test driver is excluded from the default bridge build, and regular campaign entry is not wired yet.
+
 ## Сетевое состояние раздельных боёв / Separate encounters in network snapshots
 
 - RU: Подписанный снимок мира различает назначения отрядов. В локальном сетевом тесте гость получил два разных назначения, после завершения одного другое сохранилось. Запуск второго боя в игре пока не подключён.

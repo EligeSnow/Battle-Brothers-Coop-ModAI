@@ -748,6 +748,21 @@ void checkIndependentEncounterSnapshots() {
     assert(!host.settleVerifiedEncounter(42, PartyId::B));
     observe();
     assert(guest.snapshot().aEncounter.id == 41 && guest.snapshot().bEncounter.id == 0);
+
+    Event moveA{EventKind::MoveCompany, PartyId::A, PartyId::A};
+    moveA.x = 100;
+    assert(!host.publishHostEvent(1, moveA, reason));
+    Event moveB{EventKind::MoveCompany, PartyId::B, PartyId::B};
+    moveB.x = 21;
+    moveB.y = -7;
+    assert(guest.sendEvent(1, moveB, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // ACK
+    assert(guest.poll(1000, reason) == PollResult::Handled); // snapshot
+    assert(guest.lastAcknowledgedRequest() == 1 && guest.snapshot().bx == 21 &&
+           guest.snapshot().by == -7 && guest.snapshot().aEncounter.id == 41 &&
+           guest.snapshot().bEncounter.id == 0);
+
     assert(host.settleVerifiedEncounter(41, PartyId::A));
     observe();
     assert(!guest.snapshot().hasScopedEncounter());

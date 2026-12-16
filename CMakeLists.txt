@@ -22,6 +22,10 @@ add_library(bb-coop-bridge SHARED
 )
 target_compile_features(bb-coop-bridge PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+option(BBCOOP_SCOPED_LOOPBACK_QA "Include encounter fixture driver for isolated split-loopback QA" OFF)
+if (BBCOOP_SCOPED_LOOPBACK_QA)
+  target_compile_definitions(bb-coop-bridge PRIVATE BBCOOP_SCOPED_LOOPBACK_QA)
+endif()
 target_link_libraries(bb-coop-bridge PRIVATE bcrypt ws2_32 iphlpapi)
 set_target_properties(bb-coop-bridge PROPERTIES OUTPUT_NAME "bb-coop-bridge")
 if(MSVC)
@@ -161,7 +165,6 @@ target_compile_features(bb-coop-arena-lineup-test PRIVATE cxx_std_20)
 set(BBCOOP_TEST_TARGETS
   bb-coop-arena-lineup-test
   bb-coop-battle-assignments-test
-
   bb-coop-protocol-test
   bb-coop-transport-test
   bb-coop-host-test

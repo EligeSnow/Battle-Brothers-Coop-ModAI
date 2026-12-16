@@ -12,6 +12,11 @@ One '	// Bounded map-travel QA. No production clock or encounter policy is impli
     {
         if (!("FreeMap" in _s)) return false;
         local t = _s.FreeMap;
+        if (t.Lost)
+        {
+            this.logInfo("COOP_QA_FREE_MAP_REJECT role=" + _s.Role + " target=" + _x + "," + _y + " reason=FROZEN");
+            return false;
+        }
         local player = this.getPlayer();
         local here = player == null ? null : player.getTile();
         if (here == null) return false;
@@ -49,6 +54,23 @@ One '	// Bounded map-travel QA. No production clock or encounter policy is impli
         return true;
     }
 
+    function coopQAFreeMapHandleLoss( _root, _s )
+    {
+        if (!("FreeMap" in _s) || _s.FreeMap.Lost) return;
+        _s.FreeMap.Lost=true;
+        local player=this.getPlayer();
+        if (player == null || player.getTile() == null) return;
+        player.setPath(null);
+        this.setPause(true);
+        local here=player.getTile();
+        this.logInfo("COOP_QA_FREE_MAP_STOPPED role=" + _s.Role + " reason=peer-lost at=" + here.Coords.X + "," + here.Coords.Y);
+        if ("CoopQAFreeMapProbeAfterLoss" in _root && _root.CoopQAFreeMapProbeAfterLoss)
+        {
+            local accepted=this.coopQAChooseFreeMapTile(_root,_s,here.Coords.X-1,here.Coords.Y);
+            this.logInfo("COOP_QA_FREE_MAP_LOST_INPUT role=" + _s.Role + " accepted=" + accepted + " pathCleared=" + (player.getPath() == null));
+        }
+    }
+
     function coopQAFreeMapStep( _root, _s )
     {
         if (!("RosterReceived" in _s) || !_s.RosterReceived) return;
@@ -72,10 +94,7 @@ One '	// Bounded map-travel QA. No production clock or encounter policy is impli
         if (t.Lost) return;
         if (_root.coopNativePeerLink() == "LOST")
         {
-            t.Lost=true;
-            player.setPath(null);
-            this.setPause(true);
-            this.logInfo("COOP_QA_FREE_MAP_STOPPED role=" + _s.Role + " reason=peer-lost");
+            this.coopQAFreeMapHandleLoss(_root,_s);
             return;
         }
         if (_root.coopNativeWorldPhase() != "WORLD") return;
@@ -146,4 +165,9 @@ One '				local destTile = this.World.worldToTile(dest);' @'
                     return true; // do not pass to the uncoordinated native encounter branches
                 }
 '@
+One 'this.logWarning("COOP_QA_CAMPAIGN_PEER_LOST role=" + role + " phase=WORLD");' @"
+this.logWarning("COOP_QA_CAMPAIGN_PEER_LOST role=" + role + " phase=WORLD");
+                if ("CoopQAFreeMapTravel" in root && root.CoopQAFreeMapTravel && "CoopQABootstrap" in root)
+                    this.coopQAFreeMapHandleLoss(root,root.CoopQABootstrap);
+"@
 [IO.File]::WriteAllText($World,$s)

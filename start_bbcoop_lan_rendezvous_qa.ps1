@@ -168,6 +168,7 @@ try{
     $tcp.Dispose()
 }
 if($probe){'BB_LAN_PROBE_GUEST=PASS matching certificate and protected session settings';return}
+'BB_LAN_GUEST_AUTHORIZED'
 $opts=@{
     Role='B';LocalIPv4=$binding.Local.ToString();PeerIPv4=$Peer;BootstrapPort=$script:BBCoopLanBootstrapPort
     GamePort=$script:BBCoopLanGamePort;WorldSha256=$grant.World;ExpectedBundleFingerprint=$build

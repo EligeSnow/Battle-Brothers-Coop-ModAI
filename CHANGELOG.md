@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Видимый этап подключения / Show connection progress
+
+- RU: Лобби различает объявление игры, подключение напарника, получение мира и запуск. При ошибке можно понять, где остановилась попытка, без открытия служебных логов.
+- EN: The lobby distinguishes listing a game, accepting a peer, receiving the world and launching. If something fails, players can see where it stopped without opening debug logs.
+
 ## Проверка входа, боя, сохранения и перезапуска / Join, battle, save and restart regression
 
 - RU: Один локальный тест соединяет защищённый вход, общий бой, перенос отдельного файла гостя и повторную загрузку обеих копий. Изменённый файл отклонён. После перезапуска у обоих восстановились свои отряды, позиции и экипировка. Это регрессия на одном ПК.

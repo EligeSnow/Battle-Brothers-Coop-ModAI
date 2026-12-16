@@ -59,7 +59,7 @@ $cancel=NewButton '�⬥��' 204
 $connect.Enabled=$false;$cancel.Enabled=$false
 $footer.Controls.Add($connect);$footer.Controls.Add($cancel)
 
-$state=@{ Child=$null;Out=$null;Err=$null;Socket=$null;Games=@{};Build=$null;Scheduled=$false;Expiry=$null }
+$state=@{ Child=$null;Out=$null;OutDone=$false;Phase='idle';Err=$null;Socket=$null;Games=@{};Build=$null;Scheduled=$false;Expiry=$null }
 function ResetControls {
     $hostButton.Enabled=!$state.Child;$joinButton.Enabled=!$state.Child
     $connect.Enabled=(!$state.Child -and $null -ne $rooms.SelectedItem -and $rooms.SelectedItem.Compatible)
@@ -95,6 +95,12 @@ function StartScan {
         ResetControls
     } catch { $status.Text=$_.Exception.Message; ResetControls }
 }
+function GetRoomLabel($entry,$binding) {
+    $network=if($binding.Radmin){'Radmin VPN'}else{'LAN'}
+    $room=$entry.Room.Substring(0,6)
+    $fit=if($entry.Build -ceq $state.Build){''}else{' � ��㣠� ᡮઠ'}
+    "Battle Brothers � $network � $room$fit"
+}
 function ListRooms {
     if(!$state.Socket){return}
     $now=[datetime]::UtcNow
@@ -102,14 +108,16 @@ function ListRooms {
         $ep=[Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
         $packet=$state.Socket.Receive([ref]$ep)
         $entry=Read-CoopLanBeacon $packet
-        if(!$entry -or !(Find-CoopLanBinding $ep.Address)){continue}
+        if(!$entry){continue}
+        $binding=Find-CoopLanBinding $ep.Address
+        if(!$binding){continue}
         $key=$ep.Address.ToString()+':'+$entry.Room
         if($state.Games.ContainsKey($key)){
             $item=$state.Games[$key]
             if($item.Beacon -ceq $entry.Wire){$item.Seen=$now}
         } elseif($state.Games.Count -lt 24) {
             $item=[pscustomobject]@{
-                Label=if($entry.Build -ceq $state.Build){"Battle Brothers � $($ep.Address)"}else{"Battle Brothers � $($ep.Address) � ��㣠� ᡮઠ"}
+                Label=GetRoomLabel $entry $binding
                 Peer=$ep.Address.ToString(); Beacon=$entry.Wire; Seen=$now
                 Compatible=$entry.Build -ceq $state.Build
             }
@@ -154,9 +162,10 @@ function StartRole([string]$mode,$room){
         $null=$psi.Environment.Remove('BBCOOP_BOOTSTRAP_KEY')
         $null=$psi.Environment.Remove('BBCOOP_SESSION_KEY')
         $state.Child=[Diagnostics.Process]::Start($psi)
-        $state.Out=$state.Child.StandardOutput.ReadToEndAsync()
+        $state.Phase='preflight';$state.OutDone=$false
+        $state.Out=$state.Child.StandardOutput.ReadLineAsync()
         $state.Err=$state.Child.StandardError.ReadToEndAsync()
-        $status.Text=if($mode -ceq 'Host'){'��� ����୨��. ����� ������ Join.'}else{'���������� � ��࠭��� ���:'}
+        $status.Text=if($mode -ceq 'Host'){'�஢���� ᡮ�� � ��室�� ���:'}else{'���������� � ��࠭��� ���:'}
         ResetControls
     }catch{ $status.Text=$_.Exception.Message;ResetControls }
 }
@@ -194,7 +203,20 @@ $timer.Add_Tick({
     if($state.Socket){
         try{ListRooms}catch{StopScan;$status.Text='���� ��⠭�����. ����� <���� ����>, �⮡� �������.'}
     }
-    if($state.Child -and $state.Child.HasExited -and $state.Out.IsCompleted -and $state.Err.IsCompleted){
+    if($state.Child -and !$state.OutDone){
+        for($i=0;$i -lt 24 -and !$state.OutDone -and $state.Out.IsCompleted;$i++){
+            $next=$state.Out.GetAwaiter().GetResult()
+            if($null -eq $next){$state.OutDone=$true;break}
+            switch -Regex ($next){
+                '^BB_LAN_HOST_READY$' {$state.Phase='listed';$status.Text='��� ������. ����୨� ����� ���� �� �१ Join.'}
+                '^BB_LAN_PEER_JOINED$' {$state.Phase='peer';$status.Text='����୨� ������稫��. ��।�� ��⮢� ���:'}
+                '^BB_LAN_GUEST_AUTHORIZED$' {$state.Phase='peer';$status.Text='���� ���⢥न� ������祭��. ������ ��⮢� ���:'}
+                '^BB_BOOTSTRAP_VERIFIED ' {$state.Phase='world';$status.Text='��� �஢�७. ����᪠� Battle Brothers:'}
+            }
+            $state.Out=$state.Child.StandardOutput.ReadLineAsync()
+        }
+    }
+    if($state.Child -and $state.Child.HasExited -and $state.OutDone -and $state.Err.IsCompleted){
         $line=$state.Err.GetAwaiter().GetResult()
         if($state.Child.ExitCode -eq 0){
             $status.Text='��� ��⮢�. �������� ���뢠���� ��⮬���᪨.'
@@ -210,6 +232,10 @@ $timer.Add_Tick({
             $status.Text='��� ������� � ����. �஢���, �� ��� �� � ����� LAN ��� � ����� �� Radmin.'
         }elseif($line -match '��ᮢ���⨬|fingerprint|exact build|match the reviewed'){
             $status.Text='���ઠ ���� ��� ���� �� ᮢ������. ������� ����� �� ����� ��.'
+        }elseif($state.Phase -ceq 'peer'){
+            $status.Text='����୨� ������, �� ��।�� ��� ��ࢠ����. �஢���� ��� � ������.'
+        }elseif($state.Phase -ceq 'world'){
+            $status.Text='��� ����祭, �� ��⮢�� ����� ���� �� �����⨫���.'
         }else{$status.Text='������祭�� ��ࢠ����. �஢����, �� ��� ������ � ��� �� � ����� ��.'}
         $state.Child.Dispose();$state.Child=$null;$state.Out=$null;$state.Err=$null
         ResetControls
@@ -221,6 +247,10 @@ try{
         if($layout.Controls.Count -ne 5 -or $hostButton.Text -cne '������� ����' -or
            $joinButton.Text -cne '���� ����' -or $rooms.DisplayMember -cne 'Label' -or
            $connect.Enabled -or $state.Socket -or $state.Child) {throw 'Unexpected simple LAN form controls.'}
+        $state.Build='B'*64
+        $candidate=[pscustomobject]@{ Room='ABCDEF'+'0'*26;Build='B'*64 }
+        $label=GetRoomLabel $candidate @{Radmin=$true}
+        if($label -cne 'Battle Brothers � Radmin VPN � ABCDEF'){throw 'Radmin game row does not show adapter and short game code.'}
         $example=[pscustomobject]@{Label='Different build';Compatible=$false;Seen=[datetime]::UtcNow}
         $null=$rooms.Items.Add($example);$rooms.SelectedIndex=0
         if($connect.Enabled){throw 'Incompatible room could be joined.'}
@@ -241,4 +271,3 @@ try{
     if($focus){$focus.Dispose()}
     if($single){$single.ReleaseMutex();$single.Dispose()}
 }
-

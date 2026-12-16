@@ -1,16 +1,18 @@
-param([Parameter(Mandatory = $true)][string]$SourceRun,[switch]$SplitLoopback,[switch]$GuestResult)
+param([Parameter(Mandatory = $true)][string]$SourceRun,[switch]$SplitLoopback,[switch]$GuestResult,[switch]$JourneyGuestResult)
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $qaRoot=(Join-Path $build 'qa-runs')+'\'
 $source=(Resolve-Path -LiteralPath $SourceRun).ProviderPath
 if (!$source.StartsWith($qaRoot,[StringComparison]::OrdinalIgnoreCase)) { throw 'Source is not a disposable BB QA run' }
+if ($JourneyGuestResult -and !$GuestResult) {throw 'JourneyGuestResult requires GuestResult.'}
 if ($GuestResult) {
     if ($SplitLoopback) {throw 'Guest checkpoint QA currently uses loopback only.'}
     $m=Get-Content -LiteralPath (Join-Path $source 'manifest.json') -Raw | ConvertFrom-Json
     if ($m.run -cne $source -or $m.testExe -cne (Join-Path $root 'win32\BattleBrothers.exe') -or
         (Split-Path -Parent $source) -cne $qaRoot.TrimEnd('\')) {throw 'Guest result QA source did not match its isolated manifest.'}
-    $stem=if($m.twoBattles){'bbcoop_qa_campaign_result2'}else{'bbcoop_qa_campaign_result'}
+    if ($JourneyGuestResult -and !$m.journeyCheckpoint) {throw 'Expected an isolated completed journey checkpoint.'}
+    $stem=if($JourneyGuestResult){'bbcoop_qa_campaign_journey'}elseif($m.twoBattles){'bbcoop_qa_campaign_result2'}else{'bbcoop_qa_campaign_result'}
     $inputFile=Join-Path $source "B\profile\Documents\Battle Brothers\savegames\$($stem)_B.sav"
     if (!(Test-Path -LiteralPath $inputFile -PathType Leaf)) {throw 'No completed private guest result in this QA run.'}
     $entry=$inputFile

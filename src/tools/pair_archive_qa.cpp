@@ -77,13 +77,15 @@ bool directReceivedFixture(const fs::path& input) {
 
 int wmain(int argc, wchar_t** argv) try {
    if (argc < 3 || argc > 5) {
-        std::cerr << "usage: bb-coop-pair-archive-qa (commit|verify|commit-received|commit-journey|verify-journey) <finished-QA-run> [0|1|2] [verified-guest-wire-file]\n";
+        std::cerr << "usage: bb-coop-pair-archive-qa (commit|verify|commit-received|commit-journey|verify-journey|commit-journey-received) <finished-QA-run> [0|1|2] [verified-guest-wire-file]\n";
         return 2;
     }
     const std::wstring_view action = argv[1];
-    const bool journey = action == L"commit-journey" || action == L"verify-journey";
-    if ((action != L"commit" && action != L"verify" && action != L"commit-received" && !journey) ||
-            ((action == L"commit-received") != (argc == 5)) || (journey && argc != 4)) {
+    const bool journey = action == L"commit-journey" || action == L"verify-journey" ||
+                         action == L"commit-journey-received";
+    const bool usesWire = action == L"commit-received" || action == L"commit-journey-received";
+    if ((action != L"commit" && action != L"verify" && !usesWire && !journey) ||
+            (usesWire != (argc == 5)) || (journey && argc < 4)) {
         std::cerr << "invalid offline pair action\n";
         return 2;
     }
@@ -119,7 +121,7 @@ int wmain(int argc, wchar_t** argv) try {
         }
         identity.sequence = 2;  // A distinct offline generation; it never replaces the earlier pair.
     }
-    if (action == L"commit" || action == L"commit-received" || action == L"commit-journey") {
+    if (action == L"commit" || usesWire || action == L"commit-journey") {
         const fs::path hostRelative = journey ? LR"(A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_campaign_journey_A.sav)" :
             clock == 2 ? LR"(A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_campaign_result2_A.sav)" : kHost;
         const fs::path guestRelative = journey ? LR"(B\profile\Documents\Battle Brothers\savegames\bbcoop_qa_campaign_journey_B.sav)" :
@@ -131,7 +133,7 @@ int wmain(int argc, wchar_t** argv) try {
             return 1;
         }
         auto guestInput = guest;
-        if (action == L"commit-received") {
+        if (usesWire) {
             const fs::path requested = argv[4];
             if (!directReceivedFixture(requested) || !sameFileBytes(guest, requested)) {
                 std::cerr << "received guest bytes do not match the reviewed isolated save\n";
@@ -152,7 +154,7 @@ int wmain(int argc, wchar_t** argv) try {
     }
     std::cout << "BB_QA_OFFLINE_PAIR_VERIFIED hostBytes=" << c.hostSize
               << " guestBytes=" << c.guestSize << " clock=" << c.identity.worldTick
-              << " generation=" << c.identity.sequence << (action == L"commit-received" ? " guestSource=network" : "") << '\n';
+              << " generation=" << c.identity.sequence << (usesWire ? " guestSource=network" : "") << '\n';
     return 0;
 } catch (const std::exception& e) {
     std::cerr << "offline pair archive refused: " << e.what() << '\n';

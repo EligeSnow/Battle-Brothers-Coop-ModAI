@@ -54,7 +54,7 @@ $pair=Join-Path $SourceRun 'offline-checkpoint\checkpoint-1'
 $received=$null; $wireHash=$null
 if ($ProveDamagedGuestIsRejected -and !$TransferGuestSave) {throw 'Damage check requires -TransferGuestSave.'}
 if ($UseJourneyCheckpoint) {
-    if (!$from.journeyCheckpoint -or $TransferGuestSave -or $from.twoBattles -or $logicalClock -ne 1) {
+    if (!$from.journeyCheckpoint -or $from.twoBattles -or $logicalClock -ne 1) {
         throw 'Journey restore requires the dedicated two-checkpoint local fixture.'
     }
     foreach ($role in @('A','B')) {
@@ -71,17 +71,16 @@ if ($UseJourneyCheckpoint) {
     & $pairTool $firstMode $SourceRun "$logicalClock"
     if ($LASTEXITCODE -ne 0) {throw 'Original battle checkpoint could not be verified.'}
     $pair=Join-Path $SourceRun 'offline-checkpoint\checkpoint-2'
-    $journeyMode=if (Test-Path -LiteralPath $pair) {'verify-journey'}else{'commit-journey'}
-    & $pairTool $journeyMode $SourceRun "$logicalClock"
-    if ($LASTEXITCODE -ne 0) {throw 'The complete journey pair could not be verified.'}
     $stem='bbcoop_qa_campaign_journey'
-} elseif ($TransferGuestSave) {
+}
+if ($TransferGuestSave) {
     if (Test-Path -LiteralPath $pair) {throw 'Network checkpoint QA requires a fresh, unarchived completed run.'}
-    $out=@(& (Join-Path $PSScriptRoot 'start_bootstrap_transfer_qa.ps1') -SourceRun $SourceRun -GuestResult)
+    $out=@(& (Join-Path $PSScriptRoot 'start_bootstrap_transfer_qa.ps1') -SourceRun $SourceRun -GuestResult -JourneyGuestResult:$UseJourneyCheckpoint)
     $out | Write-Output
     $paths=@($out | Where-Object { $_ -is [string] -and $_.StartsWith('BB_GUEST_RESULT_RECEIVED=',[StringComparison]::Ordinal) })
     if ($paths.Count -ne 1) {throw 'Expected one authenticated guest save file.'}
     $received=$paths[0].Substring('BB_GUEST_RESULT_RECEIVED='.Length)
+    $wireMode=if($UseJourneyCheckpoint){'commit-journey-received'}else{'commit-received'}
     if ($ProveDamagedGuestIsRejected) {
         $damagedDir=Join-Path $build ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $damagedDir | Out-Null
@@ -90,16 +89,20 @@ if ($UseJourneyCheckpoint) {
         if ($bytes.Length -lt 4096) {throw 'Received test file smaller than expected.'}
         $bytes[4095]=$bytes[4095] -bxor 1
         [IO.File]::WriteAllBytes($damaged,$bytes)
-        $result=@(& $pairTool commit-received $SourceRun "$logicalClock" $damaged 2>&1)
+        $result=@(& $pairTool $wireMode $SourceRun "$logicalClock" $damaged 2>&1)
         if ($LASTEXITCODE -eq 0 -or ($result -join ' ') -notmatch 'received guest bytes do not match' -or
             (Test-Path -LiteralPath $pair)) {throw 'A damaged guest file was not cleanly refused.'}
         'BB_GUEST_RESULT_DAMAGED_REJECTED'
     }
     $wireHash=(Get-FileHash -LiteralPath $received).Hash
-    & $pairTool commit-received $SourceRun "$logicalClock" $received
+    & $pairTool $wireMode $SourceRun "$logicalClock" $received
     if ($LASTEXITCODE -ne 0) {throw 'Network-delivered guest result did not form an exact pair.'}
 } else {
-    $pairMode=if (Test-Path -LiteralPath $pair) {'verify'} else {'commit'}
+    $pairMode=if ($UseJourneyCheckpoint) {
+        if (Test-Path -LiteralPath $pair) {'verify-journey'} else {'commit-journey'}
+    } else {
+        if (Test-Path -LiteralPath $pair) {'verify'} else {'commit'}
+    }
     & $pairTool $pairMode $SourceRun "$logicalClock"
     if ($LASTEXITCODE -ne 0) { throw 'Post-battle pair is incomplete or invalid' }
 }

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевая копия второй точки / Network copy of the second checkpoint
+
+- RU: Во втором архиве теперь можно использовать сохранение гостя, переданное по локальному шифрованному каналу. Изменённый байт отклоняется до записи архива. Оба клиента загрузили вторую пару, первая осталась нетронутой.
+- EN: The second archive can use the guest's save delivered over the encrypted local connection. A one-byte modification is rejected before publication. Both clients restored the second pair while the first remained intact.
+
 ## Вторая точка сохранения / Second checkpoint
 
 - RU: Поздняя пара после продолжения пути хранится отдельно от пары после боя. Исправлен тестовый запуск: при выборе второй точки меню теперь запрашивает правильные файлы. Оба клиента восстановили новые позиции, отряды и припасы; первая пара по-прежнему проходит проверку.

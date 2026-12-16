@@ -31,7 +31,6 @@ if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$Tra
     throw 'Select only one test scenario.'
 }
 if (($HostDeclinesOffer -or $DeclineSharedPatrol) -and $TransferGuestSave) {throw 'No post-battle save is expected in the host-decline scenario.'}
-if ($JourneyCheckpoint -and $TransferGuestSave) {throw 'Journey checkpoint currently uses the local pair archive.'}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $docs=Join-Path $build 'qa-runs'

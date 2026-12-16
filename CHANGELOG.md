@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подкрепление у реального отряда на карте / Reinforcement at a native world party
+
+- RU: На двух локальных клиентах хост начал бой с настоящим вражеским отрядом на карте. Гость остался на карте, выбрал того же противника, и все четыре его бойца с родной экипировкой вошли с края на одинаковые клетки. Текущий ход и состояние бойцов хоста не изменились. Проверена ранняя безопасная точка, не вход в произвольный момент боя; это не функция выпущенного Setup.
+- EN: With two local clients, the host entered combat against a native hostile company. The guest stayed on the world map, selected that opponent, and all four guest fighters entered on matching edge tiles with their own equipment. The host's active turn and existing fighters were unchanged. This covers an early safe boundary, not arbitrary mid-battle join, and is not in the released Setup.
+
 ## Подсказка при смене хода / Clear stale targeting on turn handoff
 
 - RU: Когда ход перестаёт принадлежать игроку, старая подсказка цели и указатель атаки сбрасываются. Оба локальных клиента прошли проверку состояния интерфейса; внешний вид вручную не проверялся.

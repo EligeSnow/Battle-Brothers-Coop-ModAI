@@ -6,7 +6,7 @@ $a=@(& $f @base -Role A -WorldSource $world -ValidateOnly)
 $b=@(& $f @base -Role B -WorldSource ('12'*32) -ManualDemo)
 if ($a[3] -cne '-File' -or $a[5] -cne '-Role' -or $a[6] -cne 'A' -or
     $a[$a.IndexOf('-SourceRun')+1] -cne $world -or '-WorldSha256' -in $a -or
-    '-ValidateOnly' -cnotin $a -or '-CheckLocalInterface' -cnotin $a -or '-ManualDemo' -cin $a) {
+    '-CoopMenuDemo' -cnotin $a -or '-CoopMenuDemo' -cnotin $b -or '-ValidateOnly' -cnotin $a -or '-CheckLocalInterface' -cnotin $a -or '-ManualDemo' -cin $a) {
     throw 'Host dry-run arguments are incorrect.'
 }
 if ($b[6] -cne 'B' -or '-SourceRun' -in $b -or '-ValidateOnly' -in $b -or

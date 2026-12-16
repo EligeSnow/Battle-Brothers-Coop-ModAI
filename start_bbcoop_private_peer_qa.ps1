@@ -14,12 +14,15 @@ param(
     [switch]$ManualDemo,
     [switch]$SharedPatrolDemo,
     [switch]$JourneyAgreementDemo,
+    [switch]$CoopMenuDemo,
     [switch]$CheckLocalInterface
 )
 
 $ErrorActionPreference='Stop'
+if ($CoopMenuDemo) { $JourneyAgreementDemo=$true }
 if ($JourneyAgreementDemo) { $SharedPatrolDemo=$true }
 if ($SharedPatrolDemo) { $ReviewedScenario=$true }
+if ($CoopMenuDemo -and !$Visible) {throw 'The prepared LAN menu requires a visible window.'}
 if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
@@ -49,7 +52,7 @@ if ($Role -eq 'A') {
     $WorldSha256=(Get-FileHash -LiteralPath $world).Hash
 } elseif ($SourceRun -or !$WorldSha256) { throw 'Guest must pass the reviewed host hash, never a SourceRun.' }
 
-$reported=@(& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo)
+$reported=@(& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo)
 if ($reported.Count -ne 1 -or $reported[0] -cnotmatch '^BB_COMPAT_FINGERPRINT=[0-9A-F]{64}$') {
     throw 'Could not derive the exact local game-and-mod fingerprint.'
 }
@@ -96,7 +99,7 @@ try {
             throw 'Received world did not match the reviewed host image; the game was not started.'
         }
     }
-    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo
+    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo
 } finally {
     $env:BBCOOP_BOOTSTRAP_KEY=$originalBootstrap
     $env:BBCOOP_SESSION_KEY=$originalSession

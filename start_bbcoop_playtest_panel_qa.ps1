@@ -135,7 +135,7 @@ function RunLauncher([bool]$check) {
         if (!$check) {$bootstrapKey.Clear();$sessionKey.Clear()}
         $state.Out=$state.Process.StandardOutput.ReadToEndAsync()
         $state.Err=$state.Process.StandardError.ReadToEndAsync()
-        ShowResult $(if($check){'�஢���� ��ࠬ���� ��� ������祭��.'}else{'������ ����୨�� � ��।��� ���. ��� ��஥��� ��᫥ �஢�ન.'})
+        ShowResult $(if($check){'�஢���� ��ࠬ���� ��� ������祭��.'}else{'������ ����୨�� � ��।��� ���. ��᫥ �஢�ન � ��� �롥�� LAN Co-op (test).'})
         SetBusy $true
     } catch {
         if (!$state.Process) {$state.Redact=@();SetBusy $false}
@@ -147,7 +147,7 @@ $launch.Add_Click({RunLauncher $false})
 $localFingerprint.Add_Click({
     try {
         $build=Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1'
-        $value=& $build -JourneyAgreementDemo -ManualDemo:$manual.Checked
+        $value=& $build -JourneyAgreementDemo -CoopMenuDemo -ManualDemo:$manual.Checked
         if ($value -cnotmatch '^BB_COMPAT_FINGERPRINT=[A-F0-9]{64}$') {throw '�� 㤠���� ������� �⯥�⮪.'}
         $fingerprint.Text=$value.Substring('BB_COMPAT_FINGERPRINT='.Length)
         ShowResult "�ࠢ��� ��� �⯥�⮪ � �⯥�⪮� ����୨��: $($fingerprint.Text)"
@@ -189,7 +189,7 @@ try {
             $localFingerprint.PerformClick()
             # PerformClick may skip an invisible form; call the same read-only report if so.
             if (!$fingerprint.Text) {
-                $value=& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -JourneyAgreementDemo
+                $value=& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -JourneyAgreementDemo -CoopMenuDemo
                 $fingerprint.Text=$value.Substring('BB_COMPAT_FINGERPRINT='.Length)
             }
             $hostSave=Join-Path $SelfTestSourceRun 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav'

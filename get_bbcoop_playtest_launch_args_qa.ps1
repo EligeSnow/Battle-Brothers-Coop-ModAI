@@ -29,7 +29,7 @@ $argsForChild=[Collections.Generic.List[string]]::new()
 foreach ($item in @('-NoLogo','-NoProfile','-NonInteractive','-File',$script,
     '-Role',$Role,'-LocalIPv4',$LocalIPv4,'-PeerIPv4',$PeerIPv4,
     '-BootstrapPort',"$BootstrapPort",'-GamePort',"$GamePort",
-    '-ExpectedBundleFingerprint',$Fingerprint.ToUpperInvariant(),'-JourneyAgreementDemo','-Visible')) {
+    '-ExpectedBundleFingerprint',$Fingerprint.ToUpperInvariant(),'-JourneyAgreementDemo','-CoopMenuDemo','-Visible')) {
     $argsForChild.Add($item)
 }
 if ($Role -eq 'A') {

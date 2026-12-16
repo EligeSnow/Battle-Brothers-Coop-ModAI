@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Кнопка локальной игры в тестовом меню / LAN button in the test menu
+
+- RU: В подготовленной тестовой копии появилась кнопка «LAN Co-op (test)». Без нажатия обе копии остаются в меню. Отдельно запущенные хост и гость прошли от автоматической проверки обработчика кнопки до боя и согласованной записи сохранений на одном ПК. Два физических ПК и Radmin VPN ещё не проверены.
+- EN: The prepared test copy now shows a “LAN Co-op (test)” button. Both clients stay in the menu without an action. Separately launched host and guest roles passed the automated button-handler test through battle and agreed save writes on one PC. Two physical PCs and Radmin VPN have not been tested.
+
 ## Панель закрытого теста / Private playtest panel
 
 - RU: Добавлено отдельное Windows-окно с кнопками создания и подключения к тестовой игре. Обе роли прошли проверку параметров из панели без сети и без запуска игры. Это не кнопка в главном меню Battle Brothers; подключение на двух ПК пока не проверено.

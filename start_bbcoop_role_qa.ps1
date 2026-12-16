@@ -12,12 +12,17 @@ param(
     [switch]$ReviewedScenario,
     [switch]$ManualDemo,
     [switch]$SharedPatrolDemo,
-    [switch]$JourneyAgreementDemo
+    [switch]$JourneyAgreementDemo,
+    [switch]$CoopMenuDemo,
+    [switch]$CoopMenuAutoPress
 )
 
 $ErrorActionPreference='Stop'
+if ($CoopMenuDemo) { $JourneyAgreementDemo=$true }
 if ($JourneyAgreementDemo) { $SharedPatrolDemo=$true }
 if ($SharedPatrolDemo) { $ReviewedScenario=$true }
+if ($CoopMenuAutoPress -and (!$CoopMenuDemo -or $Private)) {throw 'Automatic menu input is limited to loopback QA.'}
+if ($CoopMenuDemo -and $Private -and !$Visible) {throw 'LAN co-op menu checking requires visible game windows.'}
 if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
@@ -60,6 +65,8 @@ if ($LocalPartnerRun) {
         [bool]$m.reviewedScenario -ne [bool]$ReviewedScenario -or [bool]$m.manualDemo -ne [bool]$ManualDemo -or
         [bool]$m.sharedPatrolDemo -ne [bool]$SharedPatrolDemo -or
         [bool]$m.journeyAgreementDemo -ne [bool]$JourneyAgreementDemo -or
+        [bool]$m.coopMenuDemo -ne [bool]$CoopMenuDemo -or
+        [bool]$m.coopMenuAutoPress -ne [bool]$CoopMenuAutoPress -or
         $existing.Count -ne 1 -or $existing[0].ProcessId -ne $m.pid -or
         $existing[0].ExecutablePath -cne $testExe) { throw 'The existing game is not the matching isolated host.' }
 } elseif ($existing.Count -ne 0) {
@@ -123,6 +130,15 @@ if ($JourneyAgreementDemo) {
     & (Join-Path $PSScriptRoot 'update_campaign_journey_checkpoint_overlay_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_journey_agreement_overlay_qa.ps1') $world
 }
+if ($CoopMenuDemo) {
+    $menuSource=Join-Path $root 'local\vanilla-1.5.0.15\scripts\ui\screens\menu\modules\main_menu_module.nut'
+    & (Join-Path $PSScriptRoot 'update_bbcoop_main_menu_qa.ps1') $mod (Join-Path $root 'data\data_001.dat') $menuSource
+    $menuFlags=Join-Path $mod 'scripts\config\coop_qa_autostart.nut'
+    Add-Content -LiteralPath $menuFlags -Value 'this.getroottable().CoopQAMenuStart <- true;' -Encoding utf8
+    if ($CoopMenuAutoPress) {
+        Add-Content -LiteralPath $menuFlags -Value 'this.getroottable().CoopQAMenuAutoPress <- true;' -Encoding utf8
+    }
+}
 if ($ManualDemo) {
     Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQACampaignManualAttack <- true;' -Encoding utf8
 }
@@ -146,7 +162,7 @@ for($i=0;$i -lt 12 -and $started.Count -eq 0;$i++){
     if ($started.Count -eq 0) { Start-Sleep -Milliseconds 250 }
 }
 if ($started.Count -ne 1) { throw 'Could not identify exactly one new isolated role process.' }
-@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;
+@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;coopMenuDemo=[bool]$CoopMenuDemo;coopMenuAutoPress=[bool]$CoopMenuAutoPress;
     port=$Port;local=$LocalIPv4;peer=$PeerIPv4;worldHash=$WorldSha256.ToUpperInvariant()} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
 "BB_ROLE_RUN=$run"

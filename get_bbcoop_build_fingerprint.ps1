@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param([switch]$ReviewedScenario,[switch]$ManualDemo,[switch]$SharedPatrolDemo,[switch]$JourneyAgreementDemo)
+param([switch]$ReviewedScenario,[switch]$ManualDemo,[switch]$SharedPatrolDemo,[switch]$JourneyAgreementDemo,[switch]$CoopMenuDemo)
 
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST'
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $data=Join-Path $root 'data\data_001.dat'
+if ($CoopMenuDemo) { $JourneyAgreementDemo=$true }
 if ($JourneyAgreementDemo) { $SharedPatrolDemo=$true }
 if ($SharedPatrolDemo) { $ReviewedScenario=$true }
 $mod=Join-Path $b $(if($ReviewedScenario){'campaign-variable-roster-mod'}else{'campaign-peer-watch-mod'})
@@ -53,6 +54,21 @@ if ($JourneyAgreementDemo) {
         }
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $scriptPath -Algorithm SHA256).Hash)
     }
+}
+if ($CoopMenuDemo) {
+    $update=Join-Path $PSScriptRoot 'update_bbcoop_main_menu_qa.ps1'
+    $baseModule=Join-Path $root 'local\vanilla-1.5.0.15\scripts\ui\screens\menu\modules\main_menu_module.nut'
+    foreach ($path in @($update,$baseModule)) {
+        if ((Get-Item -LiteralPath $path).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Menu source must not be redirected.'
+        }
+    }
+    $baseModuleHash=(Get-FileHash -LiteralPath $baseModule -Algorithm SHA256).Hash
+    if ($baseModuleHash -cne '191D11D0511D816C15D7AC8EC2B5A31D5D2C8E4CF7E5B47B0EDCB47550D413DB') {
+        throw 'The extracted menu module does not match the reviewed build.'
+    }
+    $rows.Add('co-op.menu-transform:'+(Get-FileHash -LiteralPath $update -Algorithm SHA256).Hash)
+    $rows.Add('game.menu-module-text:'+$baseModuleHash)
 }
 $manifestReader=Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1'
 $rows.Add('co-op.runtime-manifest:'+(Get-FileHash -LiteralPath $manifestReader -Algorithm SHA256).Hash)

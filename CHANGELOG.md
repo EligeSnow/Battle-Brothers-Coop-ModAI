@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Единый Setup v2 / Single Setup v2
+
+- RU: Все проверенные правки включены в один установщик. Он ставит кооператив в отдельную папку `Battle Brothers Co-op v2`, без файлов игры в самом EXE. Две независимые установки дали 182 побайтово одинаковых файла кооператива; запускатор и регрессионный тест работают в переносимой среде.
+- EN: One installer now includes the verified fixes and installs into a separate `Battle Brothers Co-op v2` folder, without bundling the base game. Two independent installs yielded 182 byte-identical co-op files; the launcher and regression path work in the portable runtime.
+
 ## Последнее подтверждение передачи и журнал хоста / Final transfer acknowledgement and host diagnostics
 
 - RU: Получатель сохраняет проверенный мир и ещё кратко отвечает на повторы подтверждения. Хост пишет безопасный код этапа даже до создания игровой папки. Локальная передача с поздним хостом и проверкой SHA-256 прошла; отказ хоста на двух ПК ещё диагностируется.

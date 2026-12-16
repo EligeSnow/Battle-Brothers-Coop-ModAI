@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$SourceRun,[switch]$WithoutGame)
+param([Parameter(Mandatory=$true)][string]$SourceRun,[switch]$WithoutGame,[ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
 Add-Type -Path (Join-Path $PSScriptRoot 'src\session\lan_rendezvous_qa.cs')
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $src=(Resolve-Path -LiteralPath $SourceRun).ProviderPath
 if ((Split-Path -Parent $src) -cne (Join-Path $build 'qa-runs') -or
@@ -64,8 +64,9 @@ try{
     $port=$socket.Client.LocalEndPoint.Port
     $socket.Dispose()
     $role=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
-    $a=ReadRoleRun @(& $role -Role A -WorldImage $world -WorldSha256 $worldHash -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' -Port $port -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash)
-    $b=ReadRoleRun @(& $role -Role B -WorldImage $guest -WorldSha256 $worldHash -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -Port $port -LocalPartnerRun $a -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash)
+    $anchor=@{};if($AnchorHwnd){$anchor.AnchorHwnd=$AnchorHwnd}
+    $a=ReadRoleRun @(& $role -Role A -WorldImage $world -WorldSha256 $worldHash -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' -Port $port -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash @anchor)
+    $b=ReadRoleRun @(& $role -Role B -WorldImage $guest -WorldSha256 $worldHash -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -Port $port -LocalPartnerRun $a -JourneyAgreementDemo -SessionTag $room -SessionBuild $buildHash @anchor)
     foreach($r in $a,$b){
         $m=Get-Content -Raw -LiteralPath (Join-Path $r 'manifest.json')|ConvertFrom-Json
         if($m.sessionTag -cne $room -or $m.sessionBuild -cne $buildHash){

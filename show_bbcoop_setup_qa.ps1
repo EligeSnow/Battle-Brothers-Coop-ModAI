@@ -23,26 +23,26 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw 'Use PowerShell with -STA for setup.'}
 $window=[Windows.Forms.Form]::new()
-$window.Text='Battle Brothers � ��⠭���� ������⨢�'
+$window.Text='Battle Brothers · Установка кооператива'
 $window.StartPosition='CenterScreen'
 $window.ClientSize=[Drawing.Size]::new(560,226)
 $window.FormBorderStyle='FixedDialog';$window.MaximizeBox=$false;$window.MinimizeBox=$false
 $window.Font=[Drawing.Font]::new('Segoe UI',10)
 $title=[Windows.Forms.Label]::new();$title.SetBounds(18,16,524,30)
-$title.Text='��⠭����� Battle Brothers Co-op'
+$title.Text='Установить Battle Brothers Co-op'
 $title.Font=[Drawing.Font]::new('Segoe UI',16,[Drawing.FontStyle]::Bold)
 $label=[Windows.Forms.Label]::new();$label.SetBounds(18,58,524,22)
-$label.Text='���� ����� Battle Brothers (GOG 1.5.0.15)'
+$label.Text='Твоя папка Battle Brothers (GOG 1.5.0.15)'
 $path=[Windows.Forms.TextBox]::new();$path.SetBounds(18,86,396,28);$path.Text=$GameDirectory
-$browse=[Windows.Forms.Button]::new();$browse.SetBounds(428,84,114,30);$browse.Text='�����:'
-$start=[Windows.Forms.Button]::new();$start.SetBounds(428,171,114,32);$start.Text='��⠭�����'
+$browse=[Windows.Forms.Button]::new();$browse.SetBounds(428,84,114,30);$browse.Text='Выбрать…'
+$start=[Windows.Forms.Button]::new();$start.SetBounds(428,171,114,32);$start.Text='Установить'
 $status=[Windows.Forms.Label]::new();$status.SetBounds(18,123,524,44)
-$status.Text='������� �⤥���� �����. �ਣ����쭠� ��� � ��࠭���� ��⠭���� ��� ����.'
+$status.Text='Создаст отдельную папку. Оригинальная игра и сохранения останутся как есть.'
 $window.Controls.AddRange(@($title,$label,$path,$browse,$start,$status))
 $browse.Add_Click({
     $dlg=[Windows.Forms.FolderBrowserDialog]::new()
     try{
-        $dlg.Description='�롥� ����� ��⠭�������� Battle Brothers'
+        $dlg.Description='Выбери папку установленной Battle Brothers'
         if([IO.Directory]::Exists($path.Text)){$dlg.SelectedPath=$path.Text}
         if($dlg.ShowDialog($window) -eq 'OK'){$path.Text=$dlg.SelectedPath}
     }finally{$dlg.Dispose()}
@@ -50,7 +50,7 @@ $browse.Add_Click({
 $install=[pscustomobject]@{Process=$null;Stdout=$null;Stderr=$null}
 $timer=[Windows.Forms.Timer]::new()
 $timer.Interval=500
-$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op'
+$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v2'
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory
     if($before.Name -cne 'Battle Brothers - COOP TEST') {throw 'Use only the dedicated local game for the setup self-test.'}
@@ -65,24 +65,24 @@ $timer.Add_Tick({
     $errorText=$install.Stderr.GetAwaiter().GetResult()
     $install.Process.Dispose();$install.Process=$null
     if($code -eq 0 -and $standard -match '(?m)^BB_SETUP_COOP_STAGED='){
-        $status.Text='��⮢�. ��� <Battle Brothers - Co-op> ��室���� � ����� �����.'
-        $start.Enabled=$true;$start.Text='������ �����'
+        $status.Text='Готово. Ярлык «Battle Brothers - Co-op» находится в новой папке.'
+        $start.Enabled=$true;$start.Text='Открыть папку'
     }else{
-        $status.Text='��⠭���� ��⠭�������. �஢��� ����� ���� ��� �롥� ����� �����.'
+        $status.Text='Установка остановилась. Проверь версию игры или выбери другую папку.'
         if($errorText -match 'reviewed Battle Brothers|pinned dependency'){
-            $status.Text='�㦭� �஢�७��� ����� GOG 1.5.0.15; ���筠� ��� �� ���﫠��.'
+            $status.Text='Нужна проверенная версия GOG 1.5.0.15; обычная игра не менялась.'
         }
         $browse.Enabled=$true;$path.Enabled=$true;$start.Enabled=$true
     }
 })
 $start.Add_Click({
-    if($start.Text -ceq '������ �����'){
+    if($start.Text -ceq 'Открыть папку'){
         Invoke-Item -LiteralPath $defaultDestination
         return
     }
     try{
-        if(![IO.Directory]::Exists($path.Text)){throw '�롥� ����� ��⠭�������� ����.'}
-        if(Test-Path -LiteralPath $defaultDestination){throw '����� ������⨢� 㦥 �������. Setup �� �� ��१�����.'}
+        if(![IO.Directory]::Exists($path.Text)){throw 'Выбери папку установленной игры.'}
+        if(Test-Path -LiteralPath $defaultDestination){throw 'Папка кооператива уже существует. Setup её не перезапишет.'}
         $psi=[Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
         $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
         $psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
@@ -95,7 +95,7 @@ $start.Add_Click({
         $install.Process=[Diagnostics.Process]::Start($psi)
         $install.Stdout=$install.Process.StandardOutput.ReadToEndAsync()
         $install.Stderr=$install.Process.StandardError.ReadToEndAsync()
-        $status.Text='�஢���� �����, ������� ���� � �������� ������⨢:'
+        $status.Text='Проверяю версию, копирую игру и подключаю кооператив…'
         $browse.Enabled=$false;$path.Enabled=$false;$start.Enabled=$false
         $timer.Start()
     }catch{$status.Text=$_.Exception.Message}
@@ -110,7 +110,7 @@ try{
         $deadline=[DateTime]::UtcNow.AddMinutes(4)
         do{[Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100}
         while($install.Process -and [DateTime]::UtcNow -lt $deadline)
-        if($start.Text -cne '������ �����' -or !(Test-Path -LiteralPath (Join-Path $defaultDestination 'Battle Brothers - Co-op.lnk') -PathType Leaf)){
+        if($start.Text -cne 'Открыть папку' -or !(Test-Path -LiteralPath (Join-Path $defaultDestination 'Battle Brothers - Co-op.lnk') -PathType Leaf)){
             throw ('Setup UI self-test did not complete: '+$status.Text)
         }
         'BB_SETUP_GUI_CLICK=PASS'

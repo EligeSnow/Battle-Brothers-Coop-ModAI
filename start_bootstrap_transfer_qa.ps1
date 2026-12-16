@@ -1,6 +1,6 @@
 param([Parameter(Mandatory = $true)][string]$SourceRun,[switch]$SplitLoopback,[switch]$GuestResult,[switch]$JourneyGuestResult,[switch]$UseExistingBootstrapKey)
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $qaRoot=(Join-Path $build 'qa-runs')+'\'
 $source=(Resolve-Path -LiteralPath $SourceRun).ProviderPath

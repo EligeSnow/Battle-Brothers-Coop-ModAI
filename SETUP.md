@@ -2,6 +2,8 @@
 
 ## Русский
 
+**Для обоих ПК используйте один Setup v2.** Он устанавливает отдельную папку `Battle Brothers Co-op v2`. Старые ручные исправления в неё копировать не нужно. Откройте ярлык из папки v2, а не ярлык старой установки.
+
 В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
 
 ### Первый тест на двух ПК через Radmin
@@ -18,6 +20,8 @@
 **На одном ПК** проверены установка, первый запуск хоста, защищённое подключение, общий бой и раздельное сохранение. **Через Radmin на двух ПК** подтверждено обнаружение комнаты. Подключение и бой на двух ПК пока не подтверждены.
 
 ## English
+
+**Use the same Setup v2 on both PCs.** It creates a separate `Battle Brothers Co-op v2` folder. Do not copy older manual patches into it. Use the shortcut from v2, not the older installation.
 
 This repository contains source code, not the finished EXE. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
 

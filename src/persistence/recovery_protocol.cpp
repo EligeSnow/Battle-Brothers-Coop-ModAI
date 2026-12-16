@@ -52,6 +52,13 @@ bool SaveBarrier::begin(const HostReady& host, std::string& reason) {
         reason = "save frontier lacks seed, sequence, exact-build hash or guest roster";
         return false;
     }
+    if (lastStarted_.sequence != 0 &&
+        (host.identity.seed != lastStarted_.seed ||
+         host.identity.executableHash != lastStarted_.executableHash ||
+         host.identity.sequence <= lastStarted_.sequence ||
+         host.identity.worldTick < lastStarted_.worldTick)) {
+        reason = "save frontier must advance in the same live campaign"; return false;
+    }
     if (!host.guestJoined || !host.paused || host.battleActive || host.uiBusy ||
         host.pendingRequest) {
         reason = "host and guest must be joined, paused and quiescent outside battle";
@@ -64,6 +71,7 @@ bool SaveBarrier::begin(const HostReady& host, std::string& reason) {
         return false;
     }
     identity_ = host.identity;
+    lastStarted_ = host.identity;
     committed_ = {};
     phase_ = SavePhase::WaitingForGuest;
     return true;

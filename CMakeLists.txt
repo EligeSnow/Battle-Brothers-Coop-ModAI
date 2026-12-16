@@ -111,6 +111,21 @@ if(MSVC)
 endif()
 
 
+# Exercised with synthetic saves; always keep the assertions enabled.
+add_executable(bb-coop-recovery-test
+  src/persistence/recovery_protocol_test.cpp
+  src/persistence/recovery_protocol.cpp
+  src/persistence/checkpoint.cpp
+)
+target_compile_features(bb-coop-recovery-test PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-recovery-test PRIVATE UNICODE _UNICODE NOMINMAX)
+target_link_libraries(bb-coop-recovery-test PRIVATE bcrypt)
+if(MSVC)
+  target_compile_options(bb-coop-recovery-test PRIVATE /W4 /permissive- /utf-8 /UNDEBUG)
+else()
+  target_compile_options(bb-coop-recovery-test PRIVATE -UNDEBUG)
+endif()
+
 # Fixed synthetic two-peer connectivity check. No game files or launch.
 add_executable(bb-coop-peer-probe-qa
   src/tools/peer_probe_qa.cpp

@@ -92,6 +92,10 @@ int main() {
     assert(barrier.acknowledgeDurable(42, committed.hostHash, committed.guestHash, reason));
     assert(barrier.acknowledgeDurable(42, committed.hostHash, committed.guestHash, reason));
     assert(barrier.mayApplyWorldMutation());
+    // Failed begin does not displace the last durable checkpoint.
+    assert(!barrier.begin(host, reason));
+    assert(barrier.checkpoint().identity == committed.identity);
+    assert(barrier.acknowledgeDurable(42, committed.hostHash, committed.guestHash, reason));
 
     Checkpoint latest{};
     assert(findLatestCommitted(root, host.identity.seed, host.identity.executableHash,
@@ -119,6 +123,23 @@ int main() {
     assert(abandoned.begin(host, reason));
     assert(abandoned.abandonUncommitted(reason));
     assert(abandoned.mayApplyWorldMutation());
+    assert(!abandoned.begin(host, reason));
+    auto next = host;
+    ++next.identity.sequence;
+    --next.identity.worldTick;
+    assert(!abandoned.begin(next, reason));
+    ++next.identity.worldTick;
+    ++next.identity.seed;
+    assert(!abandoned.begin(next, reason));
+    --next.identity.seed;
+    next.identity.executableHash[0] ^= 1;
+    assert(!abandoned.begin(next, reason));
+    next.identity.executableHash = host.identity.executableHash;
+    assert(abandoned.begin(next, reason)); // A new save may share the same world tick.
+    assert(!abandoned.acknowledgeGuest(guest, reason)); // Delayed consent for the cancelled attempt.
+    guest.sequence = next.identity.sequence;
+    assert(abandoned.acknowledgeGuest(guest, reason));
+    assert(!abandoned.acknowledgeDurable(42, committed.hostHash, committed.guestHash, reason));
     std::error_code ec;
     std::filesystem::remove_all(root, ec);
     assert(!ec);

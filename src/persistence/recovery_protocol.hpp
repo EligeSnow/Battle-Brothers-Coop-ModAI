@@ -63,6 +63,8 @@ private:
     SavePhase phase_{SavePhase::Idle};
     Identity identity_{};
     Checkpoint committed_{};
+    // Retained across cancellation so delayed consent cannot match a new attempt.
+    Identity lastStarted_{};
 };
 
 // Crash recovery is a full PAIR restart from one host-owned checkpoint. A

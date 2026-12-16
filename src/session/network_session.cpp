@@ -151,7 +151,9 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
     constexpr std::string_view company = ";company=party_B;slot=";
     constexpr std::string_view nonce = ";nonce=";
     const bool isPreview = text.starts_with("QC1;seed=");
-    const auto head = std::string(isPreview ? "QC1;seed=" : "TA1;seed=") + std::to_string(seed);
+    const bool isCheckpoint = text.starts_with("QS1;seed=");
+    const auto head = std::string(isCheckpoint ? "QS1;seed=" :
+                                  isPreview ? "QC1;seed=" : "TA1;seed=") + std::to_string(seed);
     if (text.size() > 200 || !text.starts_with(head)) return false;
     text.remove_prefix(head.size());
     const auto take = [&text](std::string_view prefix, std::uint64_t max,
@@ -170,6 +172,9 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
         return true;
     };
     constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+    if (isCheckpoint)
+        return take(";generation=", 100000) && take(";snapshot=", max) &&
+               take(";nonce=", max, false, true);
     // Read-only quest previews share the already authenticated and sequenced
     // guest lane. They are never decoded as tactical/world action events.
     if (isPreview)
@@ -485,10 +490,15 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
             reason = "invalid guest tactical command";
             return PollResult::Error;
         }
-        if (frame.sequence > guestTacticalDocument_.revision &&
-            text.starts_with("QC1;") && host_->state().world().battleActive) {
-            reason = "contract previews are world-phase only";
-            return PollResult::Error;
+        if (frame.sequence > guestTacticalDocument_.revision && host_->state().world().battleActive) {
+            if (text.starts_with("QC1;")) {
+                reason = "contract previews are world-phase only";
+                return PollResult::Error;
+            }
+            if (text.starts_with("QS1;")) {
+                reason = "checkpoint consent is world-phase only";
+                return PollResult::Error;
+            }
         }
         if (frame.sequence < guestTacticalDocument_.revision) {
             reason.clear();

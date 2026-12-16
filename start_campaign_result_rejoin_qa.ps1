@@ -36,7 +36,9 @@ if ($from.protectBattleSettlement) {
 } else {
     & (Join-Path $PSScriptRoot 'verify_campaign_result_receipt_qa.ps1') $SourceRun
 }
-if ($from.postPatrolTravel) {
+if ($from.agreeJourneyCheckpoint -and !$from.rejectJourneyAgreement) {
+    & (Join-Path $PSScriptRoot 'verify_campaign_journey_agreement_qa.ps1') $SourceRun
+} elseif ($from.postPatrolTravel -and !$from.rejectJourneyAgreement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_post_patrol_travel_qa.ps1') $SourceRun
 } elseif ($from.sharedPatrol) {
     & (Join-Path $PSScriptRoot 'verify_campaign_shared_patrol_qa.ps1') $SourceRun

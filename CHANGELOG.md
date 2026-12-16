@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Согласование точки сохранения / Checkpoint agreement
+
+- RU: В локальном QA-сценарии оба клиента подтверждают одну и ту же версию состояния карты до записи следующего сохранения. Совпадающая пара загрузилась после перезапуска; при несовпадении обе копии отказались писать новое сохранение, а предыдущая пара загрузилась. Сохранение на двух ПК и сбой диска в момент записи ещё не проверены.
+- EN: In local QA, both clients confirm the same world snapshot before writing the next saves. The matching pair reloaded after a restart; a mismatch prevented both writes and the previous pair remained loadable. Two-PC saves and disk failure during writes are not yet tested.
+
 ## Проверка с неверным временным ключом / Wrong-key probe test
 
 - RU: При разных временных ключах обе роли завершили проверку отказом. Неверный ключ не выдаётся за рабочее соединение.

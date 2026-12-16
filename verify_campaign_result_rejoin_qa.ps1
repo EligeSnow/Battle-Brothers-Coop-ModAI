@@ -125,7 +125,13 @@ foreach ($role in 'A','B') {
     if ($from.postPatrolTravel -and !$m.journeyCheckpoint) {
         $afterBattle=if($role -eq 'A'){125}else{121}
         $unsaved=[regex]::Matches($before,"COOP_QA_CAMPAIGN_POST_PATROL_ARRIVED role=party_$role local=$afterBattle,-4")
-        if ($unsaved.Count -ne 1 -or [int]$cold[0].Groups[3].Value -eq $afterBattle) {
+        $expectedUnsaved=1
+        if ($from.rejectJourneyAgreement) {
+            $expectedUnsaved=0
+            $rejected=[regex]::Matches($before,"COOP_QA_CAMPAIGN_JOURNEY_AGREEMENT_REJECT role=party_$role seq=\d+(?=<)")
+            if ($rejected.Count -ne 1) {throw "$role did not explicitly reject the mismatched journey checkpoint."}
+        }
+        if ($unsaved.Count -ne $expectedUnsaved -or [int]$cold[0].Groups[3].Value -eq $afterBattle) {
             throw "$role replaced the previous agreed checkpoint with unsaved travel."
         }
         "$role returned to the agreed checkpoint, not the later unsaved tile"

@@ -277,6 +277,15 @@ void checkGuestTacticalDelivery() {
     assert(guest.publishGuestTactical(preview, reason));
     assert(!awaitAck(13, 4));
     assert(!host.takeGuestTactical(received));
+    const std::string checkpoint = "QS1;seed=123456;generation=2;snapshot=18;nonce=13";
+    assert(!guest.publishGuestTactical("QS1;seed=123457;generation=2;snapshot=18;nonce=13", reason));
+    assert(!guest.publishGuestTactical("QS1;seed=123456;generation=100001;snapshot=18;nonce=13", reason));
+    assert(!guest.publishGuestTactical("QS1;seed=123456;generation=2;snapshot=0;nonce=13", reason));
+    assert(!guest.publishGuestTactical("QS1;seed=123456;generation=2;snapshot=018;nonce=13", reason));
+    assert(guest.publishGuestTactical(checkpoint, reason));
+    assert(awaitAck(13, 120));
+    assert(host.takeGuestTactical(received) && received == checkpoint);
+    assert(!host.takeGuestTactical(received));
     Event battle;
     battle.kind = EventKind::BeginBattle;
     battle.actor = PartyId::A;
@@ -294,7 +303,7 @@ void checkGuestTacticalDelivery() {
         }
     }
     assert(blockedDuringBattle && !host.takeGuestTactical(received));
-    std::cout << "authenticated tactics, encounter receipts, and world-only read-only previews passed\n";
+    std::cout << "authenticated tactics, encounter receipts, and world-only previews and checkpoint consent passed\n";
 }
 
 void checkNpcPayloadSetNetwork() {

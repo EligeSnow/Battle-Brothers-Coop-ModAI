@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Состояние отступивших бойцов / Withdrawn company settlement
+
+- RU: В отдельной сцене проверил применение подтверждённого здоровья отступивших к отряду гостя. Чужой состав, деньги и противник не меняются; неполный состав, изменённая квитанция и повтор отклоняются. Обычная кнопка и выход на карту не входят в этот тест.
+- EN: An isolated game fixture applied verified survivor health to the withdrawing guest company only. The other roster, money, and opponent stayed unchanged; incomplete, altered, and replayed results were rejected. This test does not enable the normal button or world-map return.
+
 ## Выход одного бойца по сетевому подтверждению / Confirmed single-fighter retreat
 
 - RU: В отдельной двухклиентной сцене боец гостя прошёл к краю с расходом очков действия. Хост подтвердил выход, боец сохранился живым, бой не завершился, ход перешёл к бойцу хоста на обоих клиентах. Кнопка обычной кампании и выход целого отряда пока не включены.

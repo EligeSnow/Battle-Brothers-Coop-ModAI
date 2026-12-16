@@ -135,6 +135,11 @@ struct WorldMapSnapshot {
     [[nodiscard]] bool hasScopedEncounter() const noexcept {
         return aEncounter.id != 0 || bEncounter.id != 0;
     }
+    [[nodiscard]] bool sharedScopedEncounter() const noexcept {
+        return aEncounter.id != 0 && aEncounter.id == bEncounter.id &&
+               aEncounter.opponentId != 0 && aEncounter.opponentId == bEncounter.opponentId &&
+               aEncounter.authority == bEncounter.authority;
+    }
 };
 
 std::vector<std::uint8_t> encodeFrame(const Frame& frame);

@@ -922,6 +922,26 @@ void checkScopedGuestVictory() {
     ++altered.rosterDigest;
     assert(!host.settleVerifiedGuestVictory(altered));
     assert(host.snapshot().aEncounter.id == 81 && host.snapshot().bEncounter.id == 82);
+    const auto sendScopedRetreat = [&](std::uint64_t battle, unsigned nonce, bool accepted) {
+        const auto next = guest.guestTacticalAckedRevision() + 1;
+        const auto retreat = std::string("TA1;seed=") + std::to_string(seed) +
+            ";battle=" + std::to_string(battle) + ";epoch=4;company=party_B;slot=1;nonce=" +
+            std::to_string(nonce) + ";kind=retreat-edge;x=0;y=2;edge=west";
+        assert(guest.publishGuestTactical(retreat, reason));
+        for (int i = 0; guest.guestTacticalAckedRevision() < next && i < 120; ++i) {
+            assert(host.poll(10, reason) != PollResult::Error);
+            assert(guest.poll(10, reason) != PollResult::Error);
+        }
+        assert(guest.guestTacticalAckedRevision() == next);
+        assert(!host.takeGuestTactical(unrelated));
+        assert(host.takeGuestRetreat(unrelated) == accepted);
+        if (accepted) assert(unrelated == retreat);
+        assert(!host.takeGuestRetreat(unrelated));
+    };
+    host.enableRetreatInbox();
+    assert(!host.snapshot().sharedScopedEncounter());
+    assert(!guest.publishGuestTactical("TA1;seed=58821;battle=82;epoch=4;company=party_B;slot=1;"
+        "nonce=41;kind=retreat-edge;x=0;y=2;edge=west", reason)); // Separate battles.
     assert(host.settleVerifiedGuestVictory(win));
     assert(!host.settleVerifiedGuestVictory(win)); // one result, no global mutation
     assert(host.poll(0, reason) == PollResult::NoPacket);
@@ -934,6 +954,11 @@ void checkScopedGuestVictory() {
     assert(host.poll(0, reason) == PollResult::NoPacket);
     assert(guest.poll(1000, reason) == PollResult::Handled);
     assert(!guest.publishGuestScopedVictory(ScopedVictory{83, 803, 1, 50, 2}, reason));
+    assert(host.snapshot().sharedScopedEncounter());
+    sendScopedRetreat(82, 42, false); // Authenticated, but no longer the current encounter.
+    sendScopedRetreat(83, 43, true);
+    assert(host.snapshot().aEncounter.id == 83 && host.snapshot().bEncounter.id == 83);
+    std::cout << "BB_SCOPED_RETREAT_INBOX=PASS\n";
     std::cout << "BB_SCOPED_GUEST_VICTORY=PASS\n";
 }
 

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевой допуск к отступлению / Scoped retreat transport
+
+- RU: Сеть пропускает запрос гостя на отступление только в общем активном бою. Запрос от другого или уже закрытого боя отклоняется и сам по себе не завершает бой. Это сетевой шаг; кнопка пока не выполняет отступление.
+- EN: The guest retreat lane accepts orders only for the current shared battle. Wrong or closed encounter orders are refused, and delivery alone does not finish combat. This transport stage does not yet activate the retreat button.
+
 ## Общий обработчик итогов боя / Shared battle outcome handler
 
 - RU: Подтверждение победы и применение личных итогов вынесены в один модуль. Повторный двухклиентский прогон подтвердил путь от преследования до раздельных сохранений через этот модуль.

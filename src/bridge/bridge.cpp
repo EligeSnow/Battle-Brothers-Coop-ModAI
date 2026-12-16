@@ -899,9 +899,12 @@ int __cdecl coopNativeArmRetreatInbox(void* vm)
     const char* reply = "UNAVAILABLE";
     {
         std::lock_guard lock(gHostMutex);
-        if (gNetworkHost && gNetworkHost->snapshot().battleActive) {
-            gNetworkHost->enableRetreatInbox();
-            reply = "READY";
+        if (gNetworkHost) {
+            const auto view = gNetworkHost->snapshot();
+            if (view.battleActive || view.sharedScopedEncounter()) {
+                gNetworkHost->enableRetreatInbox();
+                reply = "READY";
+            }
         }
     }
     sqPushString(vm, reply);

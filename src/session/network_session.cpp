@@ -603,7 +603,7 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
             return PollResult::Error;
         }
         if (frame.sequence > guestTacticalDocument_.revision && isRetreatTacticalText(text) &&
-            (!retreatInboxEnabled_ || !host_->state().world().battleActive)) {
+            (!retreatInboxEnabled_ || (!host_->state().world().battleActive && !snapshot().sharedScopedEncounter()))) {
             reason = "retreat orders require an active battle with a configured retreat consumer";
             return PollResult::Error;
         }
@@ -960,9 +960,16 @@ bool GuestSession::popNpcEntityStream(std::string& text) {
 }
 
 bool HostSession::takeGuestRetreat(std::string& text) {
-    if (!retreatInboxEnabled_ || !guestTacticalPending_ ||
+    if (!host_ || !retreatInboxEnabled_ || !guestTacticalPending_ ||
         !isRetreatTacticalText(guestTacticalDocument_.text)) return false;
     guestTacticalPending_ = false;
+    const auto view = snapshot();
+    if (view.hasScopedEncounter()) {
+        if (!view.sharedScopedEncounter()) return false;
+        const auto prefix = std::string("TA1;seed=") + std::to_string(view.seed) +
+                            ";battle=" + std::to_string(view.bEncounter.id) + ";epoch=";
+        if (!guestTacticalDocument_.text.starts_with(prefix)) return false;
+    }
     text = guestTacticalDocument_.text;
     return true;
 }
@@ -1052,7 +1059,7 @@ bool GuestSession::publishGuestScopedVictory(const ScopedVictory& victory, std::
 bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {
     reason.clear();
     if (!joined_ || pulse_.state() == PeerLink::Lost || !validGuestTacticalText(text, seed_) ||
-        (isRetreatTacticalText(text) && !snapshot_.battleActive)) {
+        (isRetreatTacticalText(text) && !snapshot_.battleActive && !snapshot_.sharedScopedEncounter())) {
         reason = "guest not joined or invalid TA1 tactical command";
         return false;
     }

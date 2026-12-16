@@ -2,7 +2,7 @@
 
 ## Русский
 
-**Для обоих ПК используйте один Setup v2.** Он устанавливает отдельную папку `Battle Brothers Co-op v2`. Старые ручные исправления в неё копировать не нужно. Откройте ярлык из папки v2, а не ярлык старой установки.
+**Для обоих ПК используйте один Setup v3.** Он устанавливает отдельную папку `Battle Brothers Co-op v3`. Старые ручные исправления в неё копировать не нужно. Откройте ярлык из папки v3, а не ярлык старой установки.
 
 В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
 
@@ -17,11 +17,11 @@
 
 Если комната помечена «другая сборка», проверьте, что оба запускают **новый ярлык, созданный одним и тем же Setup**. Старый тестовый ярлык может запустить другую сборку кооператива, даже если версия самой игры совпадает.
 
-**На одном ПК** проверены установка, первый запуск хоста, защищённое подключение, общий бой и раздельное сохранение. **Через Radmin на двух ПК** подтверждено обнаружение комнаты. Подключение и бой на двух ПК пока не подтверждены.
+**Setup v3 на одном ПК:** установка, защищённое подключение, общий бой, отдельные сохранения и повторная загрузка прошли. На v2 два ПК через Radmin уже вошли в один мир, но в бою были ошибки. Полный цикл v3 на двух ПК ещё не проверен. Согласованного отступления и боёв на арене пока нет.
 
 ## English
 
-**Use the same Setup v2 on both PCs.** It creates a separate `Battle Brothers Co-op v2` folder. Do not copy older manual patches into it. Use the shortcut from v2, not the older installation.
+**Use the same Setup v3 on both PCs.** It creates a separate `Battle Brothers Co-op v3` folder. Do not copy older manual patches into it. Use the shortcut from v3, not the older installation.
 
 This repository contains source code, not the finished EXE. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
 
@@ -36,4 +36,4 @@ If the test stops, report the **step, role (host or guest), and exact error text
 
 If a room is marked as a different build, check that both players use **the new shortcut created by the same Setup**. An older development shortcut may launch a different co-op build even when the base game version matches.
 
-**On one PC**, installation, first-time hosting, protected connection, a shared battle, and separate saves passed. **On two PCs over Radmin**, room discovery was observed. Joining and fighting across two PCs are not yet confirmed.
+**Setup v3 on one PC:** installation, protected connection, shared combat, separate saves, and cold restart passed. Two PCs reached one world with v2 over Radmin, but combat had issues. The full two-PC v3 cycle is not yet verified. Coordinated retreat and arena combat are not yet available.

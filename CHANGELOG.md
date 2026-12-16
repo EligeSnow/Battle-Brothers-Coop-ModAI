@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Единый Setup v3 / Single Setup v3
+
+- RU: Один тестовый установщик для обоих ПК, отдельная папка v3. Две чистые установки совпали, а на установленной сборке проверены свежий мир, общий бой, сохранение и повторная загрузка. EXE и файлы игры не публикуются в репозитории.
+- EN: One playtest installer for both PCs, in a separate v3 folder. Two clean installs matched, and the installed build passed fresh-world setup, combat, saving, and restart. The EXE and base game files are not posted to the repository.
+
 ## Мгновенная поездка из порта / Instant harbor transfer
 
 - RU: После штатного мгновенного переезда другая сторона получает новую позицию. В подготовленной кампании с двумя тестовыми портами отдельно проверены хост и гость: без денег поездка не началась, при успехе платил только путешественник, у напарника обновился маркер. Реальный маршрут на двух ПК ещё не проверен.

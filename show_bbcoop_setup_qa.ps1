@@ -50,7 +50,7 @@ $browse.Add_Click({
 $install=[pscustomobject]@{Process=$null;Stdout=$null;Stderr=$null}
 $timer=[Windows.Forms.Timer]::new()
 $timer.Interval=500
-$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v2'
+$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v3'
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory
     if($before.Name -cne 'Battle Brothers - COOP TEST') {throw 'Use only the dedicated local game for the setup self-test.'}

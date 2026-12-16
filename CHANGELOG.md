@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Setup без Python / Setup without Python
+
+- RU: Setup скачивает проверенный архив инструментов автора, сверяет хэши архива и обоих нужных файлов и восстанавливает 140 скриптов без Python. Автотест нажал «Установить» без заранее заданной папки инструментов и получил отдельную копию и ярлык.
+- EN: Setup downloads the pinned upstream tool archive, verifies its hash and the hashes of both needed files, and reconstructs 140 scripts without Python. An automated Install click produced a separate copy and shortcut without an existing tools directory.
+
 ## Проверка содержимого патча / Patch content audit
 
 - RU: Строки, совпадающие с оригиналом с точностью до отступов, теперь берутся из установленной копии. Все 140 файлов восстановились побайтово; дополнительная проверка не нашла в добавлениях трёх подряд содержательных строк из проверенных оригиналов. Публикуются только инструменты проверки, не созданный рецепт.

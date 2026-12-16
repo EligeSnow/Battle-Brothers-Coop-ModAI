@@ -18,7 +18,7 @@ if($DetectOnly){
     if($GameDirectory){'BB_SETUP_DETECT=FOUND'}else{'BB_SETUP_DETECT=NOT_FOUND'}
     return
 }
-if(!$NativeDirectory -or !$Recipe -or !$ToolDirectory){throw 'Start Setup from its reviewed mod staging package.'}
+if(!$NativeDirectory -or !$Recipe){throw 'Start Setup from its reviewed mod staging package.'}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw 'Use PowerShell with -STA for setup.'}
@@ -83,14 +83,15 @@ $start.Add_Click({
     try{
         if(![IO.Directory]::Exists($path.Text)){throw '�롥� ����� ��⠭�������� ����.'}
         if(Test-Path -LiteralPath $defaultDestination){throw '����� ������⨢� 㦥 �������. Setup �� �� ��१�����.'}
-        $psi=[Diagnostics.ProcessStartInfo]::new((Get-Command pwsh -CommandType Application | Select-Object -First 1).Source)
+        $psi=[Diagnostics.ProcessStartInfo]::new([Environment]::ProcessPath)
         $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
         $psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
         foreach($argument in @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot 'run_bbcoop_setup_qa.ps1'),
                  '-GameDirectory',$path.Text,'-OutputDirectory',$defaultDestination,
-                 '-NativeDirectory',$NativeDirectory,'-Recipe',$Recipe,'-ToolDirectory',$ToolDirectory)){
+                 '-NativeDirectory',$NativeDirectory,'-Recipe',$Recipe)){
             $psi.ArgumentList.Add($argument)
         }
+        if($ToolDirectory){$psi.ArgumentList.Add('-ToolDirectory');$psi.ArgumentList.Add($ToolDirectory)}
         $install.Process=[Diagnostics.Process]::Start($psi)
         $install.Stdout=$install.Process.StandardOutput.ReadToEndAsync()
         $install.Stderr=$install.Process.StandardError.ReadToEndAsync()

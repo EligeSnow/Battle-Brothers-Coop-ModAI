@@ -767,6 +767,20 @@ int __cdecl coopNativePublishContractSet(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeContractSetAckedRevision(void* vm)
+{
+    std::string reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost)
+            reply = std::to_string(gNetworkHost->worldDataAckedRevision(
+                bbcoop::transport::WorldDataKind::Contract));
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativeRemoteContractSet(void* vm)
 {
     const auto reply = remoteWorldData(bbcoop::transport::WorldDataKind::Contract);
@@ -1170,7 +1184,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativePublishContractSet", &coopNativePublishContractSet);
     const bool contractRemoteReady = contractPublishReady && registerCoopNative(
         vm, "coopNativeRemoteContractSet", &coopNativeRemoteContractSet);
-    const bool rosterPublishReady = contractRemoteReady && registerCoopNative(
+    const bool contractAckReady = contractRemoteReady && registerCoopNative(
+        vm, "coopNativeContractSetAckedRevision", &coopNativeContractSetAckedRevision);
+    const bool rosterPublishReady = contractAckReady && registerCoopNative(
         vm, "coopNativePublishRosterManifest", &coopNativePublishRosterManifest);
     const bool rosterRemoteReady = rosterPublishReady && registerCoopNative(
         vm, "coopNativeRemoteRosterManifest", &coopNativeRemoteRosterManifest);

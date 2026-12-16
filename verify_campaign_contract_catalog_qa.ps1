@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $m=Get-Content -LiteralPath (Join-Path $RunDirectory 'manifest.json') -Raw | ConvertFrom-Json
 if (!$m.contractCatalog) {throw 'Expected authenticated read-only contract catalog test.'}
 & (Join-Path $PSScriptRoot 'verify_campaign_variable_roster_qa.ps1') $RunDirectory
-$facts=@{}
+$facts=@{}; $refresh=@{}
 foreach ($role in @('A','B')) {
     $base=Join-Path $RunDirectory "$role\profile\Documents\Battle Brothers"
     $text=Get-Content -LiteralPath (Join-Path $base 'log.html') -Raw
@@ -28,7 +28,22 @@ foreach ($role in @('A','B')) {
             throw 'The guest did not open and close its read-only catalog before travelling.'
         }
     }
+    if ($m.contractRefresh) {
+        $tail=if ($role -eq 'A') {'ack=true'} else {'stale=REJECTED nativeUnchanged=true'}
+        $changed=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_REFRESH role=party_$role rev=2 count=(\d+) removed=(\d+) digest=(\d+) $tail")
+        if ($changed.Count -ne 1 -or $changed[0].Index -le $row[0].Index -or
+            $changed[0].Index -ge $travel[0].Index -or
+            [int]$changed[0].Groups[1].Value -ne ([int]$row[0].Groups[1].Value-1)) {
+            throw "$role did not settle the second catalog before travelling."
+        }
+        $refresh[$role]=($changed[0].Groups.Value | Select-Object -Skip 1) -join ','
+    }
     $facts[$role]=($row[0].Groups.Value | Select-Object -Skip 1) -join ','
 }
 if ($facts.A -cne $facts.B) {throw 'The two clients did not see the same offer set.'}
 "BB_CONTRACT_CATALOG=PASS offers,bytes,digest=$($facts.A)"; if ($m.contractCatalogUI) { "BB_CONTRACT_CATALOG_UI=PASS" }
+
+if ($m.contractRefresh) {
+    if ($refresh.A -cne $refresh.B) {throw 'The two clients did not agree on the second catalog.'}
+    "BB_CONTRACT_CATALOG_REFRESH=PASS offers,removed,digest=$($refresh.A)"
+}

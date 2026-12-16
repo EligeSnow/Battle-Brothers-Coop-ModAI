@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Обновление каталога / Contract catalog refresh
+
+- RU: В сетевом тесте гость принял новую версию списка с 22 предложениями вместо 23. Снятое предложение исчезло из сетевой копии, остальные совпали, повтор старой версии отклонён. Штатные контракты не менялись.
+- EN: In the network test, the guest accepted a new catalog of 22 offers instead of 23. The withdrawn item disappeared from the replica, the remaining offers matched, and replaying the old revision was rejected. Native contracts were not modified.
+
 ## Гостевой экран предложений / Guest contract catalog screen
 
 - RU: В тестовом сценарии гость увидел 23 предложения в десяти категориях на отдельном экране и закрыл его штатной кнопкой. После закрытия оба клиента прошли общий бой. Принятие контрактов ещё не подключено.

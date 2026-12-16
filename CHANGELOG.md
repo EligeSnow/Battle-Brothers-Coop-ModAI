@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Раздельная награда и сохранения / Private payouts and saves
+
+- RU: В динамическом тесте каждый отряд получил свою долю денег и припасов, а повторное начисление было отклонено. Создались два отдельных сохранения. Повторное открытие этих конкретных сохранений проверяется отдельно.
+- EN: In the scoped scenario, each company received its own share of money and supplies. Duplicate credit was rejected, and both clients created their own saves. Reloading these specific saves is verified separately.
+
 ## Победа и возврат из динамического боя / Victory and return from a scoped fight
 
 - RU: Оба тестовых клиента повторили один согласованный удар, сверили результат только этого боя и вернулись на карту. Удалён именно побеждённый отряд. Повторный результат не принят. На этом этапе награды в этом маршруте ещё не начисляются.

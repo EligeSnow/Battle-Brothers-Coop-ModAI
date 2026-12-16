@@ -8,10 +8,12 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$WorldGate,
       [switch]$Intent,
       [switch]$Dynamic,
-      [switch]$ScopedWin)
+      [switch]$ScopedWin,
+      [switch]$Payout)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
+if($Payout){$ScopedWin=$true}
 if($ScopedWin){$Dynamic=$true}
 if($Dynamic){$Intent=$true}
 if($Intent){$WorldGate=$true}
@@ -81,6 +83,10 @@ try {
         if($Intent){StageCopy 'test_bbcoop_world_encounter_intent_overlay_qa.ps1'}
         if($Dynamic){StageCopy 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1'}
         if($ScopedWin){StageCopy 'test_bbcoop_scoped_victory_overlay_qa.ps1'}
+        if($Payout){
+            StageCopy 'test_bbcoop_scoped_payout_overlay_qa.ps1'
+            Stage (Join-Path $source 'coop_scoped_campaign_payout.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_scoped_campaign_payout.nut')))
+        }
         Stage (Join-Path $source 'coop_world_combat_admission.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_combat_admission.nut')))
     }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
@@ -105,6 +111,9 @@ try {
         }
         if($ScopedWin){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_victory_overlay_qa.ps1'') $mod'
+        }
+        if($Payout){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_payout_overlay_qa.ps1'') $mod'
         }
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
@@ -185,6 +194,24 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($Payout){
+        $replacement=@'
+            if($h -match '\bSCOPED_PAYOUT_QA_[A-Z_]+|\bSCOPED_END_QA_[A-Z_]+|the index [^<]* does not exist'){throw $Matches[0]}
+            $share=if($s -ceq "A"){"11,2,2,1"}else{"17,2,1,1"}
+            $paidMoney=if($s -ceq "A"){11}else{17}
+            $won=[regex]::Matches($h,"COOP_SCOPED_END_QA_VICTORY role=party_$s (WV1;[^<]+)(?=<)")
+            $paid=[regex]::Matches($h,"COOP_SCOPED_PAYOUT_QA_WORLD role=party_$s share=$share money=(\d+):(\d+) (WV1;[^<]+)(?=<)")
+            $save=Join-Path $folder "savegames\bbcoop_qa_scoped_result_$s.sav"
+            if($won.Count -eq 1 -and $paid.Count -eq 1 -and $paid[0].Index -gt $won[0].Index -and
+               $won[0].Groups[1].Value -ceq $paid[0].Groups[3].Value -and
+               ([int]$paid[0].Groups[2].Value - [int]$paid[0].Groups[1].Value) -eq $paidMoney -and
+               (Test-Path -LiteralPath $save -PathType Leaf)){
+                $witness+=$won[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
     if($WorldGate -and !$Dynamic){
         $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
         $before=@'
@@ -214,7 +241,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

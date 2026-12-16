@@ -281,7 +281,7 @@ try{
             $form.ShowInTaskbar=$false;$form.Opacity=0
             $form.Show()
             [Windows.Forms.Application]::DoEvents()
-            $tool='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build\bb-coop-desktop-check.exe'
+            $tool=(Join-Path (& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build 'bb-coop-desktop-check.exe')
             $desktop=@(& $tool ([string]$form.Handle.ToInt64()))
             if($LASTEXITCODE -ne 0 -or ($desktop -join ' ') -notmatch 'REFERENCE_DESKTOP_ACTIVE=YES'){
                 throw 'The lobby window cannot provide a verified active desktop.'

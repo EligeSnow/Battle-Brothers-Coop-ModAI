@@ -13,7 +13,7 @@ param(
     [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $roleRoot=Join-Path $b 'role-qa'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'

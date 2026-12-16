@@ -6,7 +6,7 @@ param(
     [switch]$AllowLoopbackFixture
 )
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $roles=Join-Path $root 'local\coop-campaign-1.5.0.15-build\role-qa'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $found=@()

@@ -1,5 +1,12 @@
 # Журнал изменений / Changelog
 
+## Локальная сборка Setup и исправление вылета / Local Setup staging and startup crash fix
+
+- RU: Setup проверяет GOG 1.5.0.15, собирает отдельную папку из установленной копии и создаёт ярлык кооператива. Прогон проверил 91 игровой файл, 140 восстановленных локальных скриптов и запуск лобби. Файлы игры, сгенерированный рецепт и готовые бинарники не публикуются.
+- EN: Setup validates GOG 1.5.0.15, assembles a separate copy from an existing installation, and creates a co-op shortcut. A local run verified 91 game files, 140 locally reproduced scripts, and lobby startup. Game assets, the generated recipe, and binaries are not published.
+- RU: Сборка больше не зависит от пути разработчика. Исправлен вылет обеих ролей при загрузке мода: библиотека мода не полагается на старую C++-библиотеку игры. Оба клиента в папке Setup создали мир, сохранились и загрузились; защищённая передача мира прошла. Прогон на двух ПК остаётся открытым.
+- EN: The build no longer depends on the developer's install path. The mod DLL avoids the game's older C++ runtime, fixing the startup crash in both roles. Both clients in the Setup folder created, saved, and reloaded a world; the protected world handoff passed. Two-PC testing remains open.
+
 ## Первый запуск хоста и проверка комплекта / First host startup and playtest staging
 
 - RU: Первый хост автоматически готовит мир без заранее созданного сохранения. Лобби передаёт своё окно лаунчеру, не требуя открытого ChatGPT. На одном ПК повторно проверены общий бой, раздельные сейвы, отказ повреждённой копии и продолжение после перезапуска.

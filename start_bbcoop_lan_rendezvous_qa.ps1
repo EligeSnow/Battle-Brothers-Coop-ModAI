@@ -11,7 +11,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
 $probe=$Mode -like 'Probe*'
 if (($ProbePort -or $RejectTestPin -or $ProbeResume) -and !$probe){throw 'Loopback test options are only available in probe mode.'}
-$buildRoot='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$buildRoot=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build
 $manual=!$probe
 $resumeMode=$Mode -ceq 'ResumeHost' -or $ProbeResume
 function Get-CoopBuildIdentity {

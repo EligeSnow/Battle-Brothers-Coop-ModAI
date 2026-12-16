@@ -6,7 +6,7 @@ param(
     [ValidateSet('ValidateOnly','Stage','InstallFresh')][string]$Action='ValidateOnly'
 )
 $ErrorActionPreference='Stop'
-$b='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$b=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build
 $base=Get-Item -LiteralPath $b
 if($base.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected build folder.'}
 function Inside([string]$Path) {

@@ -52,7 +52,7 @@ if ($VerifyOnly) {
 
 # The generated ZIP contains part of the player's own game and stays local.
 # Do not put it in GitHub or overwrite an installed mod from this builder.
-$root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build
 $existing=Get-Item -LiteralPath $root
 if (($existing.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {throw 'Redirected build directory.'}
 $output=Join-Path $root ('normal-menu-'+[guid]::NewGuid().ToString('N'))

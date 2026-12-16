@@ -24,6 +24,11 @@ target_compile_features(bb-coop-bridge PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_link_libraries(bb-coop-bridge PRIVATE bcrypt ws2_32 iphlpapi)
 set_target_properties(bb-coop-bridge PROPERTIES OUTPUT_NAME "bb-coop-bridge")
+if(MSVC)
+  # This DLL runs inside the pinned game, whose local 2015 MSVC DLLs
+  # predate the current mutex layout. Do not bind the bridge to those DLLs.
+  set_property(TARGET bb-coop-bridge PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
 
 add_executable(bb-coop-protocol-test
   src/protocol/coop_protocol.cpp
@@ -165,4 +170,3 @@ foreach(target IN LISTS BBCOOP_TEST_TARGETS)
     set_tests_properties(${target} PROPERTIES TIMEOUT 65)
   endif()
 endforeach()
-

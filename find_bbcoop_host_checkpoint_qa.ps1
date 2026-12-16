@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{64}$')][string]$Build,
       [switch]$Available)
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build\role-qa'
+$root=(Join-Path (& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build 'role-qa')
 $get=Join-Path $PSScriptRoot 'get_bbcoop_role_checkpoint_qa.ps1'
 $seen=@{}
 foreach($d in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)){

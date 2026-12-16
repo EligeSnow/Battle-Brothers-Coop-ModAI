@@ -2,7 +2,7 @@
 param([switch]$ReviewedScenario,[switch]$ManualDemo,[switch]$SharedPatrolDemo,[switch]$JourneyAgreementDemo,[switch]$CoopMenuDemo)
 
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $data=Join-Path $root 'data\data_001.dat'

@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$SourceRun)
 
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $src=(Resolve-Path -LiteralPath $SourceRun).ProviderPath
 if ((Split-Path -Parent $src) -cne (Join-Path $build 'qa-runs') -or

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$OverlayRoot,[Parameter(Mandatory=$true)][string]$Destination)
 $ErrorActionPreference='Stop'
-$b='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$b=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build
 $dest=[IO.Path]::GetFullPath($Destination)
 if($dest -cnotmatch ('^'+[regex]::Escape($b)+'\\(?:qa-runs\\\d{8}-\d{6}-\d{4}\\[AB]|role-qa\\\d{8}-\d{6}-[AB]-[0-9a-f]{8})\\mod\z')){
     throw 'Runtime scripts must be staged inside a new isolated role.'

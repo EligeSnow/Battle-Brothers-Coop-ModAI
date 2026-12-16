@@ -273,7 +273,18 @@ void sendDocument(HostSession& host, std::string text) {
 }
 
 namespace fs = std::filesystem;
-constexpr wchar_t kPrivateQARoot[] = LR"(C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build)";
+fs::path privateQaRoot() {
+    wchar_t file[32768]{};
+    const DWORD n = GetModuleFileNameW(nullptr, file, static_cast<DWORD>(std::size(file)));
+    require(n > 0 && n < std::size(file), "bootstrap executable path unavailable");
+    const auto own = fs::path(file).parent_path();
+    const auto root = fs::canonical(own);
+    require(root == own && root.filename() == L"coop-campaign-1.5.0.15-build" &&
+            root.parent_path().filename() == L"local" &&
+            fs::is_regular_file(root.parent_path().parent_path() / L"win32" / L"BattleBrothers.exe"),
+            "bootstrap must be run from an installed co-op build directory");
+    return root;
+}
 constexpr wchar_t kPrivateSourceTail[] = LR"(A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav)";
 
 std::string requireIpText(std::wstring_view raw) {
@@ -294,7 +305,7 @@ void validatePrivatePair(std::string_view local, std::string_view remote) {
 
 std::filesystem::path approvedPrivateSource(const std::filesystem::path& run) {
     const auto exact = fs::canonical(run);
-    const auto root = fs::canonical(fs::path(kPrivateQARoot) / "qa-runs");
+    const auto root = fs::canonical(privateQaRoot() / "qa-runs");
     require(exact.parent_path() == root && fs::is_regular_file(exact / "manifest.json"),
             "private bootstrap source must be a directly verified isolated QA run");
     const auto source = exact / kPrivateSourceTail;
@@ -305,7 +316,7 @@ std::filesystem::path approvedPrivateSource(const std::filesystem::path& run) {
 
 std::filesystem::path approvedPrivateDestination(const std::filesystem::path& stage) {
     const auto exact = fs::canonical(stage);
-    const auto root = fs::canonical(kPrivateQARoot);
+    const auto root = privateQaRoot();
     require(exact.parent_path() == root && exact.filename().wstring().starts_with(L"bootstrap-transfer-") &&
             fs::is_directory(exact), "private bootstrap destination must be a fresh isolated staging folder");
     require(!fs::exists(exact / "received-host.sav"),
@@ -348,8 +359,7 @@ void hostProcess(const std::filesystem::path& source, std::uint16_t port = 0,
 }
 
 void stageReceived(const std::filesystem::path& requested, const Bytes& bytes) {
-    const auto safeRoot=std::filesystem::canonical(
-        L"C:\\Games\\Battle Brothers - COOP TEST\\local\\coop-campaign-1.5.0.15-build");
+    const auto safeRoot=privateQaRoot();
     const auto parent=std::filesystem::canonical(requested.parent_path());
     require(parent.parent_path()==safeRoot &&
             parent.filename().wstring().starts_with(L"bootstrap-transfer-") &&

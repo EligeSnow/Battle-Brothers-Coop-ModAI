@@ -28,7 +28,7 @@ if ($SharedPatrolDemo) { $ReviewedScenario=$true }
 if ($CoopMenuAutoPress -and (!$CoopMenuDemo -or $Private)) {throw 'Automatic menu input is limited to loopback QA.'}
 if ($CoopMenuDemo -and $Private -and !$Visible) {throw 'LAN co-op menu checking requires visible game windows.'}
 if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $roleRoot=Join-Path $build 'role-qa'
 $testExe=Join-Path $root 'win32\BattleBrothers.exe'

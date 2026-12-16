@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd)
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $start=Join-Path $PSScriptRoot 'start_campaign_save_roundtrip_qa.ps1'
@@ -22,7 +22,7 @@ try{
             $f=Join-Path $run "$role\profile\Documents\Battle Brothers\log.html"
             if(!(Test-Path -LiteralPath $f)){continue}
             $h=Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue
-            if($h -match 'COOP_QA_SAVE_FAILED|Script Error'){throw 'Initial world failed its isolated save check.'}
+            if($h -match 'COOP_QA_SAVE_FAILED|Script Error|A critical exception occurr?ed'){throw 'Initial world failed its isolated save check.'}
             if($h -match "COOP_QA_SAVE_RESTORED role=party_$role "){$loaded++}
         }
         if($loaded -eq 2){break}

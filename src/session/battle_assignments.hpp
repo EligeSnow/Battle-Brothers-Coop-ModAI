@@ -19,6 +19,7 @@ struct CombatAssignment {
     CombatEntry entry;
     std::optional<CombatEdge> edge;
     protocol::PartyId tacticalAuthority;
+    std::uint32_t opponentId;
 };
 
 class BattleAssignments {
@@ -47,13 +48,23 @@ public:
         return knownParty(party) && tacticalAuthority(id) == party;
     }
 
-    [[nodiscard]] bool begin(std::uint64_t id, Party starter, bool consentingAllyNearby) noexcept {
-        if (id <= newestId_ || !mayTravel(starter)) return false;
+    [[nodiscard]] std::optional<std::uint64_t> encounterForOpponent(std::uint32_t opponent) const noexcept {
+        if (opponent == 0) return std::nullopt;
+        for (const auto& entry : assignments_) {
+            if (entry && entry->opponentId == opponent) return entry->id;
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] bool begin(std::uint64_t id, Party starter, bool consentingAllyNearby,
+                             std::uint32_t opponent) noexcept {
+        if (opponent == 0 || encounterForOpponent(opponent) ||
+            id <= newestId_ || !mayTravel(starter)) return false;
         const Party ally = starter == Party::A ? Party::B : Party::A;
         if (consentingAllyNearby && !mayTravel(ally)) return false;
-        assignments_[index(starter)] = CombatAssignment{id, CombatEntry::Initial, std::nullopt, starter};
+        assignments_[index(starter)] = CombatAssignment{id, CombatEntry::Initial, std::nullopt, starter, opponent};
         if (consentingAllyNearby) {
-            assignments_[index(ally)] = CombatAssignment{id, CombatEntry::NearbyAlly, std::nullopt, starter};
+            assignments_[index(ally)] = CombatAssignment{id, CombatEntry::NearbyAlly, std::nullopt, starter, opponent};
         }
         newestId_ = id;
         return true;
@@ -64,7 +75,9 @@ public:
         const auto authority = tacticalAuthority(id);
         if (!authoritativeApproach || !safeTurnBoundary || !knownEdge(edge) || !mayTravel(party) ||
             !authority) return false;
-        assignments_[index(party)] = CombatAssignment{id, CombatEntry::Reinforcement, edge, *authority};
+        const auto current = assignment(*authority);
+        if (!current || current->id != id) return false;
+        assignments_[index(party)] = CombatAssignment{id, CombatEntry::Reinforcement, edge, *authority, current->opponentId};
         return true;
     }
 

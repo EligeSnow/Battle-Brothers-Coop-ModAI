@@ -27,7 +27,7 @@ public:
 
     // Only the campaign host applies verified encounter admissions. The
     // game adapter supplies native approach, edge and consent evidence.
-    bool approveBattle(protocol::PartyId authority, std::uint64_t id,
+    bool approveBattle(protocol::PartyId authority, std::uint64_t id, std::uint32_t opponent,
                        protocol::PartyId startingParty, bool approachVerified,
                        bool consentingAllyNearby) noexcept;
     bool approveReinforcement(protocol::PartyId authority, std::uint64_t id,

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Один противник, одна стычка / One opponent, one encounter
+
+- RU: Один и тот же противник больше не может получить два назначения боя в модели хоста. Второй отряд входит в уже открытую стычку как подкрепление; разные противники по-прежнему допускают отдельные бои. Проверены три Release-теста.
+- EN: One opponent cannot be assigned to two battles in the host model. A second company reinforces the existing encounter; different opponents still permit independent battles. Three Release tests passed.
+
 ## Контроль отдельных боёв у хоста / Host validation of separate encounters
 
 - RU: На стороне хоста проверены два независимых назначения в бой: свободному отряду разрешено движение по карте, занятому нет. Завершение одного боя не закрывает другой. Игровое подключение второго боя пока не включено.

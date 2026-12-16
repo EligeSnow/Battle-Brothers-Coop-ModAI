@@ -4,11 +4,11 @@
 
 namespace bbcoop::session {
 
-bool HostAuthority::approveBattle(protocol::PartyId authority, std::uint64_t id,
+bool HostAuthority::approveBattle(protocol::PartyId authority, std::uint64_t id, std::uint32_t opponent,
                                   protocol::PartyId startingParty, bool approachVerified,
                                   bool consentingAllyNearby) noexcept {
     return authority == protocol::PartyId::A && approachVerified && !session_.world().battleActive &&
-        battles_.begin(id, startingParty, consentingAllyNearby);
+        battles_.begin(id, startingParty, consentingAllyNearby, opponent);
 }
 
 bool HostAuthority::approveReinforcement(protocol::PartyId authority, std::uint64_t id,

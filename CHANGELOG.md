@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Чек-лист теста на двух ПК / Two-PC playtest checklist
+
+- RU: Исправлено отображение русской инструкции Setup. Добавлены шаги проверки входа, общего боя и продолжения на двух ПК, а также список безопасных данных для отчёта об ошибке. Проверка на двух ПК пока не заявлена.
+- EN: Restored readable Russian Setup instructions. Added a checklist for joining, fighting, and resuming on two PCs, plus guidance on reporting errors without private data. This does not claim a two-PC pass.
+
 ## Переносимый Setup.exe / Portable Setup.exe
 
 - RU: Один локальный EXE распаковывает собственную среду на базе проверенного PowerShell Microsoft. Проверены распаковка без ошибки длинного пути и установка по кнопке. Пакет мода не содержит Battle Brothers, сейвы, логи и ключи. Для установки требуется собственная GOG 1.5.0.15; прогон на двух ПК остаётся открытым.

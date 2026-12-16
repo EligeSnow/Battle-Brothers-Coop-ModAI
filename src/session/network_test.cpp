@@ -795,6 +795,73 @@ void checkIndependentEncounterSnapshots() {
     std::cout << "BB_SCOPED_REINFORCEMENT_NETWORK=PASS\n";
 }
 
+void checkGuestWorldEncounterIntent() {
+    using bbcoop::session::WorldEncounterRequest;
+    using bbcoop::session::decodeWorldEncounterRequest;
+    using bbcoop::session::encodeWorldEncounterRequest;
+    constexpr std::uint64_t seed = 28714;
+    const std::string secret(32, 'w');
+    HostSession host;
+    GuestSession guest;
+    std::string reason, unrelated;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    host.enableWorldEncounterInbox();
+    assert(host.admitVerifiedEncounter(77, 701, PartyId::A, false));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    const WorldEncounterRequest q{guest.snapshotSequence(), 701, -123, 0, 77, 1};
+    const auto text = encodeWorldEncounterRequest(seed,q);
+    WorldEncounterRequest observed{};
+    assert(decodeWorldEncounterRequest(text, seed, observed) && observed == q);
+    assert(!decodeWorldEncounterRequest(text, seed + 1, observed));
+    assert(!decodeWorldEncounterRequest(text + ";company=party_A", seed, observed));
+    auto altered = text;
+    altered.replace(altered.find(";x="), 7, ";x=-0");
+    assert(!decodeWorldEncounterRequest(altered, seed, observed));
+    assert(!decodeWorldEncounterRequest("WQ1;seed=28714;rev=1;opponent=0;x=0;y=0;join=0;nonce=1", seed, observed));
+    assert(!decodeWorldEncounterRequest("WQ1;seed=28714;rev=01;opponent=701;x=0;y=0;join=0;nonce=1", seed, observed));
+    assert(!decodeWorldEncounterRequest("WQ1;seed=28714;rev=1;opponent=701;x=1000000;y=0;join=0;nonce=1", seed, observed));
+    auto stale = q;
+    --stale.observedSnapshot;
+    assert(!guest.publishGuestWorldEncounter(stale, reason));
+    assert(guest.publishGuestWorldEncounter(q, reason));
+    const auto sync = [&](std::uint64_t revision) {
+        for (int i = 0; i < 120; ++i) {
+            assert(guest.poll(10, reason) != PollResult::Error);
+            assert(host.poll(10, reason) != PollResult::Error);
+            if (guest.guestTacticalAckedRevision() == revision) return true;
+        }
+        return false;
+    };
+    assert(sync(1));
+    assert(!host.takeGuestTactical(unrelated) && !host.takeGuestRetreat(unrelated));
+    assert(host.takeGuestWorldEncounter(observed) && observed == q);
+    assert(!host.takeGuestWorldEncounter(observed));
+    assert(guest.publishGuestWorldEncounter(q, reason));
+    assert(!host.takeGuestWorldEncounter(observed));
+    // Delivery cannot start a fight or admit an actor until the host verifies
+    // live game evidence independently.
+    assert(host.snapshot().aEncounter.id == 77 && host.snapshot().bEncounter.id == 0);
+    auto newFight = q;
+    newFight.opponent = 702;
+    newFight.joinEncounter = 0;
+    newFight.nonce = 2;
+    assert(guest.publishGuestWorldEncounter(newFight, reason) && sync(2));
+    assert(host.takeGuestWorldEncounter(observed) && observed == newFight);
+    assert(host.snapshot().bEncounter.id == 0); // still only a proposal
+    assert(host.admitVerifiedEncounter(78, 702, PartyId::B, false));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    newFight.observedSnapshot = guest.snapshotSequence();
+    newFight.nonce = 3;
+    assert(!guest.publishGuestWorldEncounter(newFight, reason));
+    std::cout << "BB_GUEST_WORLD_ENCOUNTER_INTENT=PASS\n";
+}
+
 void checkGuestRetreatDelivery() {
     constexpr std::uint64_t seed = 12123;
     const std::string fixtureSecret(32, 'r');
@@ -847,6 +914,7 @@ int main(int argc, char** argv) {
     checkWorldPauseNetwork();
     if (argc == 2 && std::string_view(argv[1]) == "--pause-only") return 0;
     checkIndependentEncounterSnapshots();
+    checkGuestWorldEncounterIntent();
     checkNpcEntityStreamNetwork();
     checkWorldDataReassembly();
     checkNpcPayloadSetNetwork();

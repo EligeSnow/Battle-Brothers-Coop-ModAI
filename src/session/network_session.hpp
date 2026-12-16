@@ -1,6 +1,7 @@
 #pragma once
 
 #include "coop_host.hpp"
+#include "world_encounter_request.hpp"
 
 #include <array>
 #include <chrono>
@@ -89,6 +90,10 @@ public:
     // The scenario opts in once it has an independent retreat consumer.
     void enableRetreatInbox() noexcept { retreatInboxEnabled_ = true; }
     bool takeGuestRetreat(std::string& text);
+    // A received intent is only an observation; the host still verifies the
+    // actual hostile party, consent and both positions before admission.
+    void enableWorldEncounterInbox() noexcept { worldEncounterInboxEnabled_ = true; }
+    bool takeGuestWorldEncounter(WorldEncounterRequest& request);
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
@@ -135,6 +140,7 @@ private:
     transport::WorldDataDocument guestTacticalDocument_;
     bool guestTacticalPending_{false};
     bool retreatInboxEnabled_{false};
+    bool worldEncounterInboxEnabled_{false};
     std::uint8_t nextWorldDataKind_{0};
     bool clientJoined_{false};
 };
@@ -161,6 +167,7 @@ public:
         return guestRosterOutgoing_.ackedRevision;
     }
     bool publishGuestTactical(std::string text, std::string& reason);
+    bool publishGuestWorldEncounter(const WorldEncounterRequest& request, std::string& reason);
     std::uint64_t guestTacticalAckedRevision() const noexcept {
         return guestTacticalAckedRevision_;
     }

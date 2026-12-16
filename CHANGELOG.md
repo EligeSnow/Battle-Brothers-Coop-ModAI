@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевой запрос боя с карты / World encounter intent over the network
+
+- RU: Гость может передать отдельный проверяемый запрос встречи или подкрепления с карты. Получение не запускает бой и не добавляет бойцов: решение остаётся за хостом. Сетевой тест проверил повтор, неверные координаты и отказ запроса из уже активного боя. Кнопки кампании не изменены.
+- EN: A guest can send a distinct, validated intent to encounter or reinforce from the map. Delivery does not start combat or add fighters; the host still decides. Network tests covered retries, invalid coordinates, and refusal when already in battle. The campaign controls are unchanged.
+
 ## Проверка встречи с отрядом на карте / World encounter admission checks
 
 - RU: На настоящем отряде противника проверены подход обоих игроков, согласие на совместный бой, совпадение противника и его позиции, запрет второго назначения и проверка подкрепления. Общий бой и сохранение прошли повторно. Проверка пока подключена только к подготовленному сценарию.

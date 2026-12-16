@@ -149,7 +149,15 @@ bool isRetreatTacticalText(std::string_view text) {
     return text.starts_with("TA1;") && text.find(";kind=retreat-edge;") != std::string_view::npos;
 }
 
+bool isWorldEncounterText(std::string_view text) {
+    return text.starts_with("WQ1;");
+}
+
 bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
+    if (isWorldEncounterText(text)) {
+        WorldEncounterRequest parsed;
+        return decodeWorldEncounterRequest(text, seed, parsed);
+    }
     constexpr std::string_view battle = ";battle=";
     constexpr std::string_view epoch = ";epoch=";
     constexpr std::string_view company = ";company=party_B;slot=";
@@ -569,6 +577,11 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
             reason = "invalid guest tactical command";
             return PollResult::Error;
         }
+        if (frame.sequence > guestTacticalDocument_.revision && isWorldEncounterText(text) &&
+            !worldEncounterInboxEnabled_) {
+            reason = "world encounter intents require a configured host consumer";
+            return PollResult::Error;
+        }
         if (frame.sequence > guestTacticalDocument_.revision && isRetreatTacticalText(text) &&
             (!retreatInboxEnabled_ || !host_->state().world().battleActive)) {
             reason = "retreat orders require an active battle with a configured retreat consumer";
@@ -934,11 +947,28 @@ bool HostSession::takeGuestRetreat(std::string& text) {
     return true;
 }
 
+bool HostSession::takeGuestWorldEncounter(WorldEncounterRequest& request) {
+    if (!worldEncounterInboxEnabled_ || !host_ || !guestTacticalPending_ ||
+        !isWorldEncounterText(guestTacticalDocument_.text)) return false;
+    guestTacticalPending_ = false;
+    return decodeWorldEncounterRequest(guestTacticalDocument_.text, host_->state().world().seed, request);
+}
+
 bool HostSession::takeGuestTactical(std::string& text) {
-    if (!guestTacticalPending_ || isRetreatTacticalText(guestTacticalDocument_.text)) return false;
+    if (!guestTacticalPending_ || isRetreatTacticalText(guestTacticalDocument_.text) ||
+        isWorldEncounterText(guestTacticalDocument_.text)) return false;
     text = guestTacticalDocument_.text;
     guestTacticalPending_ = false;
     return true;
+}
+
+bool GuestSession::publishGuestWorldEncounter(const WorldEncounterRequest& request, std::string& reason) {
+    if (!joined_ || request.observedSnapshot == 0 || request.observedSnapshot != snapshotSequence_ ||
+        snapshot_.battleActive || snapshot_.bEncounter.id != 0) {
+        reason = "guest is not on the current encounter-free world map";
+        return false;
+    }
+    return publishGuestTactical(encodeWorldEncounterRequest(seed_, request), reason);
 }
 
 bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {

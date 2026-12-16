@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Преследование сместившегося отряда / Pursuit after an enemy moves
+
+- RU: В тесте вражеский отряд сместился уже после начала погони. Гость сохранил выбранную цель, проложил новый путь и вместе с хостом вошёл в бой по её новой позиции.
+- EN: In a local run the selected enemy moved after pursuit started. The guest retained the same target, took a new route and entered the shared battle at the updated position.
+
 ## Обычное управление в проверочном бою / Native input in the scoped battle test
 
 - RU: Общий боевой модуль теперь принимает стандартные игровые команды и сам не выбирает действия за игроков. На двух локальных клиентах проверены перемещение, удары, завершение хода и ответ штатного ИИ. Модуль пока не добавлен в установщик.

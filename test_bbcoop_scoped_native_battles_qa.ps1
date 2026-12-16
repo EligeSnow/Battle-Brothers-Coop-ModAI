@@ -21,7 +21,8 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$ActionChannel,
       [switch]$ScopedAI,
       [switch]$ActionGuestMove,
-      [switch]$RuntimeDriver)
+      [switch]$RuntimeDriver,
+      [switch]$MovingPursuit)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
@@ -38,6 +39,7 @@ if($MixedEnemies -and $Step){throw 'Select the independent step fixture.'}
 if($Step -and $ScopedWin){throw 'The step fixture does not use the one-strike outcome.'}
 if($MixedEnemies -or $Step){$Dynamic=$true}
 if($ScopedWin){$Dynamic=$true}
+if($MovingPursuit){$Pursuit=$true}
 if($Pursuit){$HostileMarkers=$true}
 if($HostileMarkers){$MapClick=$true}
 if($MapClick){$Dynamic=$true}
@@ -160,6 +162,7 @@ try {
         }
         Stage (Join-Path $source 'coop_world_combat_admission.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_combat_admission.nut')))
     }
+    if($MovingPursuit){ StageCopy 'test_bbcoop_world_moving_pursuit_overlay_qa.ps1' }
     if($Pursuit){
         StageCopy 'test_bbcoop_world_pursuit_overlay_qa.ps1'
         Stage (Join-Path $source 'coop_world_pursuit.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_pursuit.nut')))
@@ -222,6 +225,9 @@ try {
         }
         if($ScopedWin){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_victory_overlay_qa.ps1'') $mod'
+        }
+        if($MovingPursuit){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_world_moving_pursuit_overlay_qa.ps1'') $mod'
         }
         if($Payout){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_payout_overlay_qa.ps1'') $mod'
@@ -307,6 +313,7 @@ try {
             if($s -ceq "B" -and $h -notmatch 'COOP_HOSTILE_MAP_QA_GUEST count=2 moved=1 primary=unchanged(?=<)'){continue}
 '@
         $at='            $controller=if($s -ceq "A"){1}else{0}'
+        if($MovingPursuit){$markerProof=$markerProof.Replace('seq=2','seq=3').Replace('primary=unchanged','primary=updated')}
         $replacement=$replacement.Replace($at,$markerProof+[Environment]::NewLine+$at)
     }
     if($Pursuit){
@@ -317,6 +324,13 @@ try {
                $h -notmatch 'COOP_PURSUIT_QA_GUEST_ARRIVED x=-?\d+ y=-?\d+(?=<)')){continue}
 '@
         $at='            $controller=if($s -ceq "A"){1}else{0}'
+        if($MovingPursuit){
+            $pursuitProof+=[Environment]::NewLine+@'
+            if($h -match '\bPURSUIT_MOVE_QA_[A-Z_]+'){throw $Matches[0]}
+            if($s -ceq "A" -and $h -notmatch 'COOP_PURSUIT_MOVE_QA_HOST_CHANGED x=-?\d+ y=-?\d+(?=<)'){continue}
+            if($s -ceq "B" -and $h -notmatch 'COOP_PURSUIT_MOVE_QA_REROUTED from=-?\d+,-?\d+ to=-?\d+,-?\d+(?=<)'){continue}
+'@
+        }
         $replacement=$replacement.Replace($at,$pursuitProof+[Environment]::NewLine+$at)
     }
     if($ScopedWin){
@@ -351,6 +365,7 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($MovingPursuit -and $Payout){throw 'Select the moving pursuit test independently.'}
     if($Pursuit -and $Payout){
         $extraProof=@'
             if($s -ceq "A" -and $h -notmatch 'COOP_PURSUIT_QA_HOST_RESUMED(?=<)'){continue}
@@ -454,7 +469,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

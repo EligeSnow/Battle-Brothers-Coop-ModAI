@@ -970,6 +970,36 @@ int __cdecl coopNativeWorldSnapshot(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeCheckpointTransportStamp(void* vm)
+{
+    std::string reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        std::optional<bbcoop::session::CheckpointTransportStamp> stamp;
+        if (gNetworkHost) stamp = gNetworkHost->checkpointTransportStamp();
+        else if (gNetworkGuest) stamp = gNetworkGuest->checkpointTransportStamp();
+        if (stamp)
+        {
+            std::ostringstream result;
+            result << "F1;seed=" << stamp->seed << ";seq=" << stamp->snapshotSequence
+                   << ";tick=" << stamp->worldTick << ";roster=" << stamp->guestRoster
+                   << ";command=" << stamp->guestCommand << ";host=";
+            // NpcEntityStream carries the agreement itself. It is still checked
+            // for delivery by checkpointTransportStamp, but its revision changes
+            // between the host's proposal and the guest's observation.
+            for (std::size_t i = 0; i + 1 < stamp->hostWorldData.size(); ++i)
+            {
+                if (i != 0) result << ',';
+                result << stamp->hostWorldData[i];
+            }
+            reply = result.str();
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativeSessionState(void* vm)
 {
     std::string state;
@@ -1208,7 +1238,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeNpcEntityStreamAckedRevision", &coopNativeNpcEntityStreamAckedRevision);
     const bool npcEntityStreamNextReady = npcEntityStreamAckReady && registerCoopNative(
         vm, "coopNativeNextNpcEntityStream", &coopNativeNextNpcEntityStream);
-    bridgeLog(pingReady && argumentReady && echoReady && roleReady && seedReady && positionReady && snapshotReady && worldSnapshotReady && stateReady && assetsReady && remoteAssetsReady && setReadyReady && worldReadyReady && worldControllerReady && worldPhaseReady && peerWatchReady && npcPublishReady && npcRemoteReady && contractPublishReady && contractRemoteReady && rosterPublishReady && rosterRemoteReady && guestRosterPublishReady && guestRosterRemoteReady && npcPayloadSetPublishReady && npcPayloadSetRemoteReady && npcEntityStreamPublishReady && npcEntityStreamAckReady && npcEntityStreamNextReady && guestTacticalPublishReady && guestTacticalTakeReady
+    const bool checkpointStampReady = npcEntityStreamNextReady && registerCoopNative(
+        vm, "coopNativeCheckpointTransportStamp", &coopNativeCheckpointTransportStamp);
+    bridgeLog(checkpointStampReady && pingReady && argumentReady && echoReady && roleReady && seedReady && positionReady && snapshotReady && worldSnapshotReady && stateReady && assetsReady && remoteAssetsReady && setReadyReady && worldReadyReady && worldControllerReady && worldPhaseReady && peerWatchReady && npcPublishReady && npcRemoteReady && contractPublishReady && contractRemoteReady && rosterPublishReady && rosterRemoteReady && guestRosterPublishReady && guestRosterRemoteReady && npcPayloadSetPublishReady && npcPayloadSetRemoteReady && npcEntityStreamPublishReady && npcEntityStreamAckReady && npcEntityStreamNextReady && guestTacticalPublishReady && guestTacticalTakeReady
                   ? "Squirrel native bridge functions registered"
                   : "Squirrel native bridge registration failed");
     onScriptBridgeReady();

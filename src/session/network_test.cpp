@@ -286,23 +286,39 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(13, 120));
     assert(host.takeGuestTactical(received) && received == checkpoint);
     assert(!host.takeGuestTactical(received));
-    Event battle;
-    battle.kind = EventKind::BeginBattle;
-    battle.actor = PartyId::A;
-    battle.target = PartyId::A;
-    assert(host.publishHostEvent(1, battle, reason));
-    assert(host.snapshot().battleActive);
-    assert(guest.publishGuestTactical("QC1;seed=123456;rev=2;offer=987;nonce=13", reason));
-    bool blockedDuringBattle = false;
-    for (int i = 0; i < 30 && !blockedDuringBattle; ++i) {
-        assert(guest.poll(10, reason) != PollResult::Error);
-        const auto result = host.poll(10, reason);
-        if (result == PollResult::Error) {
-            assert(reason == "contract previews are world-phase only");
-            blockedDuringBattle = true;
+    const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
+        constexpr std::uint64_t seed = 123456;
+        const std::string secret = "campaign-world-phase-qa-fixture";
+        std::string why, ignored;
+        HostSession server;
+        GuestSession client;
+        assert(server.open(0, seed, secret, false, why));
+        assert(client.open(0, "127.0.0.1", server.port(), seed, secret, why));
+        assert(server.poll(1000, why) == PollResult::Handled);
+        assert(client.poll(1000, why) == PollResult::Handled);
+        assert(client.poll(1000, why) == PollResult::Handled);
+        Event battle;
+        battle.kind = EventKind::BeginBattle;
+        battle.actor = PartyId::A;
+        battle.target = PartyId::A;
+        assert(server.publishHostEvent(1, battle, why));
+        assert(server.snapshot().battleActive);
+        assert(client.publishGuestTactical(command, why));
+        bool blocked = false;
+        for (int i = 0; i < 30 && !blocked; ++i) {
+            assert(client.poll(10, why) != PollResult::Error);
+            if (server.poll(10, why) == PollResult::Error) {
+                assert(why == expected);
+                blocked = true;
+            }
         }
-    }
-    assert(blockedDuringBattle && !host.takeGuestTactical(received));
+        assert(blocked && client.guestTacticalAckedRevision() == 0 &&
+               !server.takeGuestTactical(ignored));
+    };
+    rejectsDuringBattle("QC1;seed=123456;rev=2;offer=987;nonce=1",
+                        "contract previews are world-phase only");
+    rejectsDuringBattle("QS1;seed=123456;generation=3;snapshot=19;nonce=1",
+                        "checkpoint consent is world-phase only");
     std::cout << "authenticated tactics, encounter receipts, and world-only previews and checkpoint consent passed\n";
 }
 

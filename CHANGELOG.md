@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Согласование сетевого состояния в игре / In-game network-state agreement
+
+- RU: Перед следующим сохранением тестовые клиенты сверяют также список бойцов гостя и версии доставленных сетевых данных. На одном ПК проверены запись и перезагрузка после передачи файла гостя, отказ при изменённой копии и возврат к предыдущей паре при несовпадении состояния. Сетевой тест дополнительно подтвердил, что в бою согласие на сохранение не принимается.
+- EN: Before the next save, the QA clients also compare the guest roster and delivered data versions. Single-PC tests verified saving and reloading following guest-save transfer, rejection of a modified copy, and recovery of the previous pair after a disagreement. A network test also verified that consent is not accepted during battle.
+
 ## Сетевое состояние перед сохранением / Network state before saving
 
 - RU: Сетевая часть мода теперь может сверить версию карты, список бойцов гостя и доставленные сетевые данные. Локальный тест проверил отказ при неподтверждённых данных и совпадение после доставки. Это проверка транспорта, ещё не проверка записи на диск.

@@ -19,14 +19,16 @@ param(
     [switch]$ContractPreview,
     [switch]$ContractPreviewUI,
     [switch]$ContractPreviewDetails,
+    [switch]$SharedPatrol,
+    [switch]$DeclineSharedPatrol,
     [switch]$TransferGuestSave
 )
 
 $ErrorActionPreference='Stop'
-if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog,$ContractCatalogUI,$ContractRefresh,$LatestContractCatalogUI,$ContractPreview,$ContractPreviewUI,$ContractPreviewDetails) | Where-Object { $_ }).Count -gt 1) {
+if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog,$ContractCatalogUI,$ContractRefresh,$LatestContractCatalogUI,$ContractPreview,$ContractPreviewUI,$ContractPreviewDetails,$SharedPatrol,$DeclineSharedPatrol) | Where-Object { $_ }).Count -gt 1) {
     throw 'Select only one test scenario.'
 }
-if ($HostDeclinesOffer -and $TransferGuestSave) {throw 'No post-battle save is expected in the host-decline scenario.'}
+if (($HostDeclinesOffer -or $DeclineSharedPatrol) -and $TransferGuestSave) {throw 'No post-battle save is expected in the host-decline scenario.'}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $docs=Join-Path $build 'qa-runs'
@@ -79,6 +81,9 @@ function Wait-QAProof([string]$run, [string]$stage) {
             if ($stage -eq 'HOST_DECLINE') {
                 $pattern=if ($role -eq 'A') {'COOP_QA_CAMPAIGN_OFFER_DECLINED_LOCAL role=party_A host=\d+ alive=true phase=WORLD'} else {'COOP_QA_CAMPAIGN_OFFER_DECLINED_BY_HOST guest=\d+ phase=WORLD'}
             }
+            if ($stage -eq 'PATROL_DECLINE') {
+                $pattern=if ($role -eq 'A') {'COOP_QA_CAMPAIGN_OFFER_DECLINED_BY_GUEST host=\d+ alive=true'} else {'COOP_QA_CAMPAIGN_OFFER_DECLINE_SENT role=party_B'}
+            }
             if ($log -match $pattern) { $matched++ }
         }
         if ($matched -eq 2) { return }
@@ -98,9 +103,15 @@ try {
     if ($received.Count -ne 1) { throw 'No unique authenticated bootstrap image was returned' }
     $image=$received[0].Substring('BB_BOOTSTRAP_RECEIVED='.Length)
 
-    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog -and !$ContractCatalogUI -and !$ContractRefresh -and !$LatestContractCatalogUI -and !$ContractPreview -and !$ContractPreviewUI -and !$ContractPreviewDetails) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog -ContractCatalogUI:($ContractCatalogUI -or $LatestContractCatalogUI) -ContractRefresh:($ContractRefresh -or $LatestContractCatalogUI) -ContractPreview:$ContractPreview -ContractPreviewUI:$ContractPreviewUI -ContractPreviewDetails:$ContractPreviewDetails)
+    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog -and !$ContractCatalogUI -and !$ContractRefresh -and !$LatestContractCatalogUI -and !$ContractPreview -and !$ContractPreviewUI -and !$ContractPreviewDetails -and !$SharedPatrol -and !$DeclineSharedPatrol) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog -ContractCatalogUI:($ContractCatalogUI -or $LatestContractCatalogUI) -ContractRefresh:($ContractRefresh -or $LatestContractCatalogUI) -ContractPreview:$ContractPreview -ContractPreviewUI:$ContractPreviewUI -ContractPreviewDetails:$ContractPreviewDetails -SharedPatrol:($SharedPatrol -or $DeclineSharedPatrol) -DeclineOffer:$DeclineSharedPatrol)
     $out | Write-Output
     $run1=Read-QARunPath $out
+    if ($DeclineSharedPatrol) {
+        Wait-QAProof $run1 'PATROL_DECLINE'
+        & (Join-Path $PSScriptRoot 'verify_campaign_shared_patrol_declined_qa.ps1') $run1
+        'BB_LOCAL_CAMPAIGN_REGRESSION=PASS'
+        return
+    }
     if ($HostDeclinesOffer) {
         Wait-QAProof $run1 'HOST_DECLINE'
         & (Join-Path $PSScriptRoot 'verify_campaign_host_declines_offer_qa.ps1') $run1
@@ -120,6 +131,8 @@ try {
         & (Join-Path $PSScriptRoot 'verify_campaign_guest_market_qa.ps1') $run1
     } elseif ($ContractCatalog -or $ContractCatalogUI -or $ContractRefresh -or $LatestContractCatalogUI -or $ContractPreview -or $ContractPreviewUI -or $ContractPreviewDetails) {
         & (Join-Path $PSScriptRoot 'verify_campaign_contract_catalog_qa.ps1') $run1
+    } elseif ($SharedPatrol) {
+        & (Join-Path $PSScriptRoot 'verify_campaign_shared_patrol_qa.ps1') $run1
     } elseif ($Series) {
         & (Join-Path $PSScriptRoot 'verify_campaign_two_battles_qa.ps1') $run1
     } elseif ($Offer) {

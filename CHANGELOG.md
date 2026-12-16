@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Пробное совместное задание: патруль / Trial co-op objective: patrol
+
+- RU: Оба игрока приняли один пробный патруль, провели общий бой и после перезапуска восстановили выполненное задание. Отказ гостя отменяет патруль у обоих. Это отдельное задание мода: обычные контракты игры пока не принимаются совместно, дополнительной награды за патруль нет.
+- EN: Both players accepted one trial patrol, fought together, and restored its completed state after restarting. The guest declining canceled the patrol for both players. This is a separate mod objective, not shared acceptance of vanilla contracts, and it grants no extra payout.
+
 ## Карточка предложения хоста / Host offer details
 
 - RU: После выбора гость видит имя, номер и фракцию предложения из ответа хоста. Экран открывается после закрытия предыдущего окна. Проверены открытие, закрытие и последующий общий бой.

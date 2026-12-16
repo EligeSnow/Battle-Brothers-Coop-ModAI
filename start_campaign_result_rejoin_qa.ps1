@@ -36,6 +36,7 @@ if ($from.protectBattleSettlement) {
 } else {
     & (Join-Path $PSScriptRoot 'verify_campaign_result_receipt_qa.ps1') $SourceRun
 }
+if ($from.sharedPatrol) { & (Join-Path $PSScriptRoot 'verify_campaign_shared_patrol_qa.ps1') $SourceRun }
 $marketItem=$null
 if ($from.guestMarket) {
     $proof=@(& (Join-Path $PSScriptRoot 'verify_campaign_guest_market_qa.ps1') $SourceRun)
@@ -117,6 +118,9 @@ foreach ($role in @('A', 'B')) {
     Copy-Item -LiteralPath (Join-Path $build 'bb-coop-bridge.dll') -Destination (Join-Path $dir 'bb-coop-bridge.dll') -Force
     Copy-Item -LiteralPath (Join-Path $build 'campaign-result-rejoin-mod') -Destination (Join-Path $dir 'mod') -Recurse
     if ($logicalClock -gt 0) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value "this.getroottable().CoopQAColdRestoreLogicalHour <- $logicalClock;" -Encoding utf8 }
+    if ($from.sharedPatrol) {
+        & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')
+    }
     if ($marketItem) {
         & (Join-Path $PSScriptRoot 'update_campaign_guest_market_cold_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')
         $setting='this.getroottable().CoopQAColdMarketGood <- "'+$marketItem+'";'

@@ -113,6 +113,16 @@ foreach ($role in 'A','B') {
         }
         "$role restored private resources $($actual[0].Groups[1].Value)"
     }
+    if ($from.sharedPatrol) {
+        $completed=[regex]::Matches($before,"COOP_QA_CAMPAIGN_PATROL_COMPLETE role=party_$role proof=(PATROL1;\d+;\d+;COMPLETED) extraReward=0")
+        $replay=[regex]::Matches($after,"COOP_QA_CAMPAIGN_REJOIN_PATROL role=party_$role proof=(PATROL1;\d+;\d+;COMPLETED)")
+        if ($completed.Count -ne 1 -or $replay.Count -ne 1 -or
+            $completed[0].Groups[1].Value -cne $replay[0].Groups[1].Value -or
+            $replay[0].Index -ge $cold[0].Index) {
+            throw "$role did not restore the accepted and completed patrol."
+        }
+        "$role restored completed co-op patrol without a second payout"
+    }
     if ($from.guestMarket) {
         $guestSource=Get-Content -LiteralPath (Join-Path $old 'B\profile\Documents\Battle Brothers\log.html') -Raw
         $sale=[regex]::Matches($guestSource,'COOP_QA_CAMPAIGN_MARKET_PURCHASE role=party_B town=\d+ item=([a-z0-9_.]+) before=\d+ price=\d+ after=\d+ stash=\d+:(\d+)')

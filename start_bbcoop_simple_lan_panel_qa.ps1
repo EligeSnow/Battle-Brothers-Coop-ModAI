@@ -51,7 +51,7 @@ $footer.Controls.Add($connect);$footer.Controls.Add($cancel)
 $state=@{ Child=$null;Out=$null;Err=$null;Socket=$null;Games=@{};Build=$null;Scheduled=$false;Expiry=$null }
 function ResetControls {
     $hostButton.Enabled=!$state.Child;$joinButton.Enabled=!$state.Child
-    $connect.Enabled=(!$state.Child -and $null -ne $rooms.SelectedItem)
+    $connect.Enabled=(!$state.Child -and $null -ne $rooms.SelectedItem -and $rooms.SelectedItem.Compatible)
     $cancel.Enabled=(($null -ne $state.Child) -or ($null -ne $state.Socket))
 }
 function StopScan {
@@ -91,15 +91,16 @@ function ListRooms {
         $ep=[Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
         $packet=$state.Socket.Receive([ref]$ep)
         $entry=Read-CoopLanBeacon $packet
-        if(!$entry -or $entry.Build -cne $state.Build -or !(Find-CoopLanBinding $ep.Address)){continue}
+        if(!$entry -or !(Find-CoopLanBinding $ep.Address)){continue}
         $key=$ep.Address.ToString()+':'+$entry.Room
         if($state.Games.ContainsKey($key)){
             $item=$state.Games[$key]
             if($item.Beacon -ceq $entry.Wire){$item.Seen=$now}
         } elseif($state.Games.Count -lt 24) {
             $item=[pscustomobject]@{
-                Label="Battle Brothers � $($ep.Address)"
+                Label=if($entry.Build -ceq $state.Build){"Battle Brothers � $($ep.Address)"}else{"Battle Brothers � $($ep.Address) � ��㣠� ᡮઠ"}
                 Peer=$ep.Address.ToString(); Beacon=$entry.Wire; Seen=$now
+                Compatible=$entry.Build -ceq $state.Build
             }
             $state.Games[$key]=$item
             $null=$rooms.Items.Add($item)
@@ -113,8 +114,12 @@ function ListRooms {
         }
     }
     if($rooms.Items.Count -ne 0){
-        if($rooms.SelectedIndex -lt 0){$rooms.SelectedIndex=0}
-        $status.Text='�롥� ���� � ����� <�����������>.'
+        if($rooms.SelectedIndex -lt 0){
+            $preferred=$null
+            foreach($item in $rooms.Items){if($item.Compatible){$preferred=$item;break}}
+            if($preferred){$rooms.SelectedItem=$preferred}else{$rooms.SelectedIndex=0}
+        }
+        $status.Text=if($rooms.SelectedItem.Compatible){'�롥� ���� � ����� <�����������>.'}else{'��� � �� �������, �� ᡮન ࠧ�������. ������� ����� �� ����� ��.'}
     }else{$status.Text='��� ����: ��� ��ப� ������ ���� � ����� ��.'}
     ResetControls
 }
@@ -123,6 +128,7 @@ function StartRole([string]$mode,$room){
     try{
         if($mode -ceq 'Join'){
             if(!$room -or ([datetime]::UtcNow-$room.Seen).TotalSeconds -gt 4){throw '��࠭��� ��� ����� �� �����.'}
+            if(!$room.Compatible){throw '�� ��� �ᯮ���� ����� ᡮ��. ������祭�� �� ����.'}
             $argsForRole=@('-Peer',$room.Peer,'-Beacon',$room.Beacon)
         }else{$argsForRole=@()}
         StopScan
@@ -200,6 +206,11 @@ try{
         if($layout.Controls.Count -ne 5 -or $hostButton.Text -cne '������� ����' -or
            $joinButton.Text -cne '���� ����' -or $rooms.DisplayMember -cne 'Label' -or
            $connect.Enabled -or $state.Socket -or $state.Child) {throw 'Unexpected simple LAN form controls.'}
+        $example=[pscustomobject]@{Label='Different build';Compatible=$false;Seen=[datetime]::UtcNow}
+        $null=$rooms.Items.Add($example);$rooms.SelectedIndex=0
+        if($connect.Enabled){throw 'Incompatible room could be joined.'}
+        $example.Compatible=$true;ResetControls
+        if(!$connect.Enabled){throw 'Compatible listed room could not be selected.'}
         'BB_SIMPLE_LAN_PANEL=PASS role buttons and a server list, no manual fields'
     }else{
         if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw '������� ������ �१ pwsh -STA -File.'}
@@ -211,3 +222,4 @@ try{
         $timer.Start();$null=$form.ShowDialog()
     }
 }finally{$timer.Dispose();$form.Dispose()}
+

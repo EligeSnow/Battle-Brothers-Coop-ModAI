@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Обычная арена на двух клиентах / Standard arena on two clients
+
+- RU: В тестовом матче трое бойцов из двух отрядов вышли на штатную арену. Оба клиента проверили настоящие ошейники, общий лимит трёх участников и запрет отступления, затем подтвердили победу и вернулись на карту. Турнир, контрактные награды и запуск из обычной кампании ещё не проверены.
+- EN: In a prepared match, three fighters from two companies entered the native arena. Both clients verified real collars, the combined limit of three, and the retreat restriction, then confirmed victory and returned to the map. Tournament progression, contract payout, and regular campaign entry remain unverified.
+
 ## Подкрепление на краю поля / Reinforcements on the battlefield edge
 
 - RU: В подготовленном бою оба игровых клиента разместили двух бойцов на согласованном краю, пропустив занятую клетку. Текущий ход и состояние остальных бойцов не изменились. Подключение к произвольному уже идущему бою в кампании пока не готово.

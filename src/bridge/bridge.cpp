@@ -1058,6 +1058,7 @@ int __cdecl coopNativeScopedLoopbackFixture(void* vm)
                 (command == "beginA" && gNetworkHost->admitVerifiedEncounter(4101, 5101, PartyId::A, false)) ||
                 (command == "beginB" && gNetworkHost->admitVerifiedEncounter(4102, 5102, PartyId::B, false)) ||
                 (command == "joinB" && gNetworkHost->reinforceAtVerifiedBoundary(4101, PartyId::B, bbcoop::session::CombatEdge::West)) ||
+                (command == "arena" && gNetworkHost->admitVerifiedEncounter(4101, 5101, PartyId::A, true)) ||
                 (command == "endA" && gNetworkHost->settleVerifiedEncounter(4101, PartyId::A)) ||
                 (command == "endB" && gNetworkHost->settleVerifiedEncounter(4102, PartyId::B));
             if (accepted) {

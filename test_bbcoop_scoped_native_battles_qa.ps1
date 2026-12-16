@@ -2,9 +2,11 @@
 param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [Parameter(Mandatory=$true)][string]$SourceRun,
       [Parameter(Mandatory=$true)][string]$FixtureBridge,
-      [switch]$Reinforcement)
+      [switch]$Reinforcement,
+      [switch]$Arena)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
+if($Reinforcement -and $Arena){throw 'Select a single QA scenario.'}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -notmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -56,6 +58,12 @@ try {
         $planner='src\scripts\coop_reinforcement_deployment.nut'
         Stage (Join-Path $source 'coop_reinforcement_deployment.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot $planner)))
     }
+    if($Arena) {
+        StageCopy 'update_campaign_scoped_arena_overlay_qa.ps1'
+        foreach($leaf in @('coop_arena_native_entry.nut','coop_arena_fixture.nut')){
+            Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
+        }
+    }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
     $content=[IO.File]::ReadAllText($start)
     $anchor='    & (Join-Path $PSScriptRoot ''update_campaign_journey_agreement_overlay_qa.ps1'') $world'
@@ -63,6 +71,9 @@ try {
     $extra='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_encounter_overlay_qa.ps1'') $mod'
     if($Reinforcement) {
         $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''update_campaign_scoped_reinforcement_overlay_qa.ps1'') $mod'
+    }
+    if($Arena) {
+        $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''update_campaign_scoped_arena_overlay_qa.ps1'') $mod'
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
 
@@ -100,11 +111,28 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($Arena) {
+        $replacement=@'
+            if($h -match '\bARENA_QA_[A-Z_]+|the index [^<]* does not exist'){
+                throw $Matches[0]
+            }
+            $proof=[regex]::Matches($h, "COOP_ARENA_QA_ENTERED role=party_$s (AR1;[^<]+)(?=<)")
+            if($proof.Count -eq 1 -and $h -match "COOP_ARENA_QA_VICTORY role=party_$s(?=<)" -and
+                $h -match "COOP_ARENA_QA_WORLD role=party_$s reward=0(?=<)"){
+                $witness+=$proof[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
     $code=[regex]::Replace($code,$needle,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $replacement})
     $code=$code.Replace('Both isolated games did not reach the same agreed post-battle save.','Independent native battle witnesses were not observed.')
     $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves','BB_SCOPED_NATIVE_BATTLES=PASS')
     if($Reinforcement) {
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_REINFORCEMENT_NATIVE_EDGE=PASS')
+    }
+    if($Arena) {
+        $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_STANDARD_ARENA_NATIVE=PASS')
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
     Add-Type -AssemblyName System.Windows.Forms

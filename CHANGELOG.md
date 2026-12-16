@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Воспроизведение тестовых скриптов / Reproduce the local QA overlays
+
+- RU: Инструмент создаёт локальный рецепт из проверенной копии. Он восстановил 140 скриптов побайтово и сверил SHA-256 исходных и новых файлов. В репозитории только инструмент, не рецепт и не файлы игры.
+- EN: A tool creates a local reconstruction recipe from the reviewed copy. It reproduced 140 scripts byte-for-byte and verified input and output SHA-256 hashes. The repository includes only the tool, not the recipe or any game files.
+
 ## Продолжение после защищённого обмена / Resume after the protected handoff
 
 - RU: Один локальный тест провёл защищённую сверку сохранений и затем запустил обе роли отдельно с согласованным ключом. У обоих восстановлены свои позиции, экипировка и завершённый патруль.

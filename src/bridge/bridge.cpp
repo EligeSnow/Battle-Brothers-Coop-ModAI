@@ -651,6 +651,10 @@ int __cdecl coopNativeWorldController(void* vm)
         constexpr std::string_view advance = "advance:";
         if (command == "begin") e.kind = EventKind::BeginBattle;
         else if (command == "end") e.kind = EventKind::EndBattle;
+        else if (command == "pause" || command == "resume") {
+            e.kind = EventKind::SetWorldPaused;
+            e.amount = command == "pause" ? 1 : 0;
+        }
         else if (command.starts_with(advance)) {
             e.kind = EventKind::AdvanceWorld;
             const auto digits = std::string_view(command).substr(advance.size());
@@ -682,6 +686,21 @@ int __cdecl coopNativeWorldPhase(void* vm)
             reply = snapshot.battleActive ? "BATTLE" : "WORLD";
     }
     sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeWorldPauseState(void* vm)
+{
+    const char* reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        bbcoop::transport::WorldMapSnapshot snapshot;
+        std::uint64_t seq = 0;
+        if (currentWorldSnapshotLocked(snapshot, seq))
+            reply = snapshot.paused ? "PAUSED" : "RUNNING";
+    }
+    sqPushString(vm, reply);
     return 1;
 }
 
@@ -1204,7 +1223,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeWorldController", &coopNativeWorldController);
     const bool worldPhaseReady = worldControllerReady && registerCoopNative(
         vm, "coopNativeWorldPhase", &coopNativeWorldPhase);
-    const bool peerWatchReady = worldPhaseReady && registerCoopNative(
+    const bool worldPauseReady = worldPhaseReady && registerCoopNative(
+        vm, "coopNativeWorldPauseState", &coopNativeWorldPauseState);
+    const bool peerWatchReady = worldPauseReady && registerCoopNative(
         vm, "coopNativePeerLink", &coopNativePeerLink);
     const bool npcPublishReady = peerWatchReady && registerCoopNative(
         vm, "coopNativePublishNpcManifest", &coopNativePublishNpcManifest);

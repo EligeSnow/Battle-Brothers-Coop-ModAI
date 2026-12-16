@@ -672,7 +672,49 @@ void checkGuestRosterNetwork() {
     assert(host.guestRoster().text == latest);
 }
 
-int main() {
+void checkWorldPauseNetwork() {
+    constexpr std::uint64_t seed = 127;
+    const std::string fixtureSecret(32, 'p');
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, fixtureSecret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, fixtureSecret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    const Event readyA{EventKind::SetWorldReady, PartyId::A, PartyId::A, 0, 0, 0, 1};
+    const Event readyB{EventKind::SetWorldReady, PartyId::B, PartyId::B, 0, 0, 0, 1};
+    assert(host.publishHostEvent(1, readyA, reason));
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.sendEvent(1, readyB, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(!guest.snapshot().paused && guest.snapshot().readyMask == 3);
+
+    const Event pause{EventKind::SetWorldPaused, PartyId::A, PartyId::A, 0, 0, 0, 1};
+    assert(host.publishHostEvent(2, pause, reason));
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshot().paused && guest.snapshot().readyMask == 3);
+    const Event advance{EventKind::AdvanceWorld, PartyId::A, PartyId::A, 0, 0, 0, 1};
+    assert(!host.publishHostEvent(3, advance, reason));
+    const Event guestUnpause{EventKind::SetWorldPaused, PartyId::B, PartyId::B};
+    assert(guest.sendEvent(2, guestUnpause, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.lastRejectedRequest() == 2 && guest.snapshot().paused);
+    Event unpause = pause;
+    unpause.amount = 0;
+    assert(host.publishHostEvent(4, unpause, reason));
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(!guest.snapshot().paused && guest.snapshot().readyMask == 3);
+    std::cout << "BB_HOST_PAUSE_WIRE=PASS\n";
+}
+
+int main(int argc, char** argv) {
+    checkWorldPauseNetwork();
+    if (argc == 2 && std::string_view(argv[1]) == "--pause-only") return 0;
     checkNpcEntityStreamNetwork();
     checkWorldDataReassembly();
     checkNpcPayloadSetNetwork();

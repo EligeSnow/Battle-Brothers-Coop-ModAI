@@ -297,7 +297,7 @@ bool decodeEvent(std::span<const std::uint8_t> bytes, protocol::Event& event,
         reason = "company status report is truncated";
         return false;
     }
-    if (kind > static_cast<std::uint8_t>(protocol::EventKind::SetWorldReady) || actor > 1 ||
+    if (kind > static_cast<std::uint8_t>(protocol::EventKind::SetWorldPaused) || actor > 1 ||
         target > 1 || role > static_cast<std::uint8_t>(protocol::CompanyRole::Tactician)) {
         reason = "event contains an invalid enum value";
         return false;
@@ -340,6 +340,7 @@ WorldMapSnapshot makeWorldMapSnapshot(const protocol::Session& session) {
     };
     snapshot.aStatus = statusOf(a);
     snapshot.bStatus = statusOf(b);
+    snapshot.paused = world.paused;
     return snapshot;
 }
 
@@ -353,7 +354,8 @@ std::vector<std::uint8_t> encodeWorldMapSnapshot(const WorldMapSnapshot& snapsho
     appendU32(bytes, std::bit_cast<std::uint32_t>(snapshot.bx));
     appendU32(bytes, std::bit_cast<std::uint32_t>(snapshot.by));
     appendU8(bytes, snapshot.battleActive ? 1 : 0);
-    appendU8(bytes, snapshot.readyMask);
+    // Low two bits remain readiness. Bit two is authoritative campaign pause.
+    appendU8(bytes, static_cast<std::uint8_t>(snapshot.readyMask | (snapshot.paused ? 4u : 0u)));
     const auto appendStatus = [&bytes](const WorldMapSnapshot::CompanyStatus& status) {
         appendU64(bytes, status.revision);
         appendU64(bytes, status.money);
@@ -383,12 +385,12 @@ bool decodeWorldMapSnapshot(std::span<const std::uint8_t> bytes,
     std::uint32_t bx = 0;
     std::uint32_t by = 0;
     std::uint8_t battleActive = 0;
-    std::uint8_t readyMask = 0;
+    std::uint8_t worldFlags = 0;
     if (!readU64(bytes, offset, seed) || !readU64(bytes, offset, tick) ||
         !readU32(bytes, offset, ax) || !readU32(bytes, offset, ay) ||
         !readU32(bytes, offset, bx) || !readU32(bytes, offset, by) ||
         !readU8(bytes, offset, battleActive) || battleActive > 1 ||
-        !readU8(bytes, offset, readyMask) || readyMask > 3) {
+        !readU8(bytes, offset, worldFlags) || worldFlags > 7) {
         reason = "invalid world-map snapshot";
         return false;
     }
@@ -422,8 +424,8 @@ bool decodeWorldMapSnapshot(std::span<const std::uint8_t> bytes,
                                 std::bit_cast<std::int32_t>(ay),
                                 std::bit_cast<std::int32_t>(bx),
                                 std::bit_cast<std::int32_t>(by), battleActive != 0,
-                                readyMask,
-                                aStatus, bStatus};
+                                static_cast<std::uint8_t>(worldFlags & 3u),
+                                aStatus, bStatus, (worldFlags & 4u) != 0};
     return true;
 }
 

@@ -31,6 +31,7 @@ enum class EventKind : std::uint8_t {
     SetActiveBrother,
     ReportCompanyStatus,
     SetWorldReady,
+    SetWorldPaused,
 };
 
 struct Brother {
@@ -82,6 +83,7 @@ struct World {
     std::uint32_t activeBrotherId{0};
     PartyId activeBrotherOwner{PartyId::A};
     std::uint8_t readyMask{0};
+    bool paused{false};
 };
 
 struct Event {

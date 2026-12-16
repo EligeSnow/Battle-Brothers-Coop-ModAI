@@ -155,6 +155,16 @@ bool Session::apply(const Event& event, std::string& reason) {
         company(event.target).gold += event.amount;
         return true;
 
+    case EventKind::SetWorldPaused:
+        if (event.actor != PartyId::A || event.target != PartyId::A ||
+            (event.amount != 0 && event.amount != 1) ||
+            event.brotherId != 0 || event.x != 0 || event.y != 0) {
+            reason = "only the host may set a valid authoritative pause state";
+            return false;
+        }
+        world_.paused = event.amount == 1;
+        return true;
+
     case EventKind::AdvanceWorld:
         if (event.actor != PartyId::A || event.target != PartyId::A) {
             reason = "only the host company may advance the authoritative world clock";
@@ -166,6 +176,10 @@ bool Session::apply(const Event& event, std::string& reason) {
         }
         if (world_.battleActive) {
             reason = "world clock cannot advance during a battle";
+            return false;
+        }
+        if (world_.paused) {
+            reason = "world clock cannot advance while paused";
             return false;
         }
         if (world_.tick > std::numeric_limits<std::uint64_t>::max() - static_cast<std::uint64_t>(event.amount)) {

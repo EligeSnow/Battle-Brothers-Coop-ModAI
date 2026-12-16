@@ -216,6 +216,25 @@ int main() {
     assert(!session.apply(order, reason));
     assert(reason == "battle order outside an active encounter");
 
+    // Pausing is an explicit host command, not a local UI side effect.
+    Session pauseTrial(123);
+    const auto setPause = [&](PartyId actor, PartyId target, int state) {
+        return pauseTrial.apply(Event{EventKind::SetWorldPaused, actor, target, 0, 0, 0, state}, reason);
+    };
+    const Event advance{EventKind::AdvanceWorld, PartyId::A, PartyId::A, 0, 0, 0, 1};
+    assert(!pauseTrial.world().paused);
+    assert(!setPause(PartyId::B, PartyId::B, 1));
+    assert(!setPause(PartyId::B, PartyId::A, 1));
+    assert(!setPause(PartyId::A, PartyId::B, 1));
+    assert(!setPause(PartyId::A, PartyId::A, 2));
+    assert(!pauseTrial.world().paused);
+    assert(setPause(PartyId::A, PartyId::A, 1));
+    assert(setPause(PartyId::A, PartyId::A, 1) && pauseTrial.world().paused);
+    assert(!setPause(PartyId::B, PartyId::A, 0));
+    assert(!pauseTrial.apply(advance, reason) && pauseTrial.world().tick == 0);
+    assert(setPause(PartyId::A, PartyId::A, 0) && !pauseTrial.world().paused);
+    assert(pauseTrial.apply(advance, reason) && pauseTrial.world().tick == 1);
+
     std::cout << "two-company protocol checks passed\n";
     return 0;
 }

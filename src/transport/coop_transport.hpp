@@ -121,6 +121,7 @@ struct WorldMapSnapshot {
         std::uint32_t medicine{0};
         std::uint32_t brothers{0};
     } aStatus, bStatus;
+    bool paused{false};
 };
 
 std::vector<std::uint8_t> encodeFrame(const Frame& frame);

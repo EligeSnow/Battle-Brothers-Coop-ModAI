@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевая основа паузы / Network foundation for campaign pause
+
+- RU: Только хост может менять общее состояние паузы. Напарник получает его вместе со снимком мира, не может снять паузу, а часы мира не идут. Проверено в Release на двух локальных сетевых клиентах. Кнопки паузы в игре ещё не подключены.
+- EN: Only the host can set the shared pause state. The guest sees it in the snapshot, cannot resume the world, and clock advancement is rejected while paused. Verified with two local Release network clients. In-game input is not wired yet.
+
 ## Защита от одностороннего выхода / Prevent a unilateral retreat exit
 
 - RU: Временная защита: локальный Retreat больше не должен запускать выход одного клиента из общего боя. Два локальных клиента остались в бою и завершили его. Согласованное отступление пока недоступно.

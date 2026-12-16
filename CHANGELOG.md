@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Одно окно лобби / One lobby window
+
+- RU: Повторное открытие Co-op возвращает к уже открытому лобби, а не запускает второй поиск на том же порту. Сигнал активации и блокировка второго экземпляра проверены в Windows.
+- EN: Reopening Co-op returns to the current lobby instead of starting another search on the same port. Windows single-instance locking and activation signaling were tested.
+
 ## Одинаковая версия моста из разных папок / Reproducible bridge build
 
 - RU: Две сборки Release в разных каталогах дали побайтово одинаковый мост при одинаковых исходниках и компиляторе. Путь к папке сборки больше не меняет отпечаток в этом проверенном варианте.

@@ -6,6 +6,17 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 . (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
 
+$single=$null;$focus=$null
+if(!$SelfTest){
+    $first=$false
+    $single=[Threading.Mutex]::new($true,'Local\BBCoopSimpleLobby-QA-v1',[ref]$first)
+    $focus=[Threading.EventWaitHandle]::new($false,[Threading.EventResetMode]::AutoReset,'Local\BBCoopSimpleLobbyFocus-QA-v1')
+    if(!$first){
+        $null=$focus.Set()
+        $focus.Dispose();$single.Dispose()
+        return
+    }
+}
 $form=[Windows.Forms.Form]::new()
 $form.Text='Battle Brothers � �����쭠� ���'
 $form.StartPosition='CenterScreen'
@@ -165,6 +176,10 @@ $rooms.Add_SelectedIndexChanged({ResetControls})
 $cancel.Add_Click({StopWaiting})
 $timer=[Windows.Forms.Timer]::new();$timer.Interval=230
 $timer.Add_Tick({
+    if($focus -and $focus.WaitOne(0)){
+        if($form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){$form.WindowState='Normal'}
+        $form.Activate()
+    }
     if($state.Scheduled){
         if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){
             if((Get-Date) -ge $state.Expiry){
@@ -221,5 +236,9 @@ try{
         }
         $timer.Start();$null=$form.ShowDialog()
     }
-}finally{$timer.Dispose();$form.Dispose()}
+}finally{
+    $timer.Dispose();$form.Dispose()
+    if($focus){$focus.Dispose()}
+    if($single){$single.ReleaseMutex();$single.Dispose()}
+}
 

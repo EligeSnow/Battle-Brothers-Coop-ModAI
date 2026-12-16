@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Единая очередь команд боя / One queue for tactical orders
+
+- RU: Перемещение хоста, передача хода и удар гостя идут через одну подтверждаемую очередь. Следующая команда ждёт, пока оба клиента сверят итог предыдущей. Проверено в подготовленном локальном бою.
+- EN: Host movement, end-turn and guest melee use one acknowledged action queue. The next action waits until both clients confirm the previous result. Verified in a prepared two-client local battle.
+
 ## Единое управление в бою / Unified tactical input
 
 - RU: Один адаптер проверяет перемещение, передачу хода и удар. В одном прогоне хост передвинул своего бойца и передал ход, а гость атаковал своим. Оба клиента подтвердили одинаковые клетку, смену владельца хода и результат удара. Этот адаптер пока проверен в подготовленном бою.

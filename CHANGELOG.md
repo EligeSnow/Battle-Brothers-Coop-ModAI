@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Гость ждёт позднего старта хоста / Bootstrap tolerates a late host
+
+- RU: Если гость начинает передачу до готовности UDP-порта хоста, начальный запрос повторяется до рукопожатия в пределах штатного таймаута. После рукопожатия ошибки по-прежнему прерывают передачу. В локальном регрессионном тесте хост стартовал позже, и SHA-256 полученного мира совпал. Отпечаток сборки не поменялся.
+- EN: A guest that starts before the host's UDP port is ready retries the initial request within the existing deadline. After the handshake, errors still stop the transfer. In the loopback regression, the host began late and the received world's SHA-256 matched. The build fingerprint is unchanged.
+
 ## Диагностика передачи мира / World transfer diagnostics
 
 - RU: Ошибки получения мира больше не выдаются за несовпадение сборки. Лобби показывает код этапа; локальный журнал содержит только код и статус процесса. Протокол и проверка сборки не изменились.

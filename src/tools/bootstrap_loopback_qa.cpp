@@ -391,8 +391,20 @@ void guestProcess(std::uint16_t port, const std::filesystem::path& destination,
     const auto until=std::chrono::steady_clock::now()+(bbcoop::transport::isPrivateCoopPair(bindIPv4,hostIPv4) ? 240s : 60s);
     Assembler receiver;
     bool started=false;
+    auto retryAt=std::chrono::steady_clock::now()+250ms;
     while (std::chrono::steady_clock::now()<until) {
-        if (guest.poll(5,why)==PollResult::Error) throw std::runtime_error(why);
+        if (guest.poll(5,why)==PollResult::Error) {
+            // The lobby hands control to two processes. On Windows, an early UDP
+            // Hello can receive an ICMP port-unreachable before the host binds.
+            // Ignore only that error before authentication, not during transfer.
+            if (guest.joined() || why!="recvfrom failed (WSA 10054)")
+                throw std::runtime_error(why);
+        }
+        if (!guest.joined() && std::chrono::steady_clock::now()>=retryAt) {
+            if (!guest.retryJoin(why) && why!="sendto failed (WSA 10054)")
+                throw std::runtime_error(why);
+            retryAt=std::chrono::steady_clock::now()+250ms;
+        }
         std::string doc;
         while (guest.popNpcEntityStream(doc)) {
             std::string plain;
@@ -427,12 +439,12 @@ int wmain(int argc, wchar_t** argv) {
             guestProcess(requirePort(argv[4]),approvedPrivateDestination(argv[5]),local,peer);
             return 0;
         }
-        if (argc==5 && std::wstring_view(argv[1])==L"--host-split-loopback-qa") {
+        if ((argc==5 || argc==6) && std::wstring_view(argv[1])==L"--host-split-loopback-qa") {
             const auto local=requireIpText(argv[2]), peer=requireIpText(argv[3]);
             require(local!=peer && bbcoop::transport::isCoopBindAllowed(local,false) &&
                     bbcoop::transport::isCoopBindAllowed(peer,false),
                     "split QA host requires two loopback addresses");
-            hostProcess(approvedPrivateSource(argv[4]),0,local,peer,false);
+            hostProcess(approvedPrivateSource(argv[4]),argc==6 ? requirePort(argv[5]) : 0,local,peer,false);
             return 0;
         }
         if (argc==6 && std::wstring_view(argv[1])==L"--guest-split-loopback-qa") {

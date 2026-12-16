@@ -4,6 +4,21 @@
 
 namespace bbcoop::session {
 
+transport::WorldMapSnapshot HostAuthority::worldMapSnapshot() const {
+    auto snapshot = transport::makeWorldMapSnapshot(session_);
+    const auto convert = [this](protocol::PartyId party) -> transport::WorldMapSnapshot::Encounter {
+        const auto assignment = battles_.assignment(party);
+        if (!assignment) return {};
+        return {assignment->id, assignment->opponentId, static_cast<std::uint8_t>(assignment->entry),
+                static_cast<std::uint8_t>(assignment->edge ? 1 + static_cast<int>(*assignment->edge) : 0),
+                assignment->tacticalAuthority};
+    };
+    snapshot.aEncounter = convert(protocol::PartyId::A);
+    snapshot.bEncounter = convert(protocol::PartyId::B);
+    return snapshot;
+}
+
+
 bool HostAuthority::approveBattle(protocol::PartyId authority, std::uint64_t id, std::uint32_t opponent,
                                   protocol::PartyId startingParty, bool approachVerified,
                                   bool consentingAllyNearby) noexcept {

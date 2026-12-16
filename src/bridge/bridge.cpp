@@ -471,7 +471,7 @@ bool currentWorldSnapshotLocked(bbcoop::transport::WorldMapSnapshot& state,
 {
     if (gHost)
     {
-        state = bbcoop::transport::makeWorldMapSnapshot(gHost->state());
+        state = gHost->worldMapSnapshot();
         sequence = gLocalRequestSequence;
         return true;
     }

@@ -24,6 +24,7 @@ public:
 
     const protocol::Session& state() const noexcept { return session_; }
     const BattleAssignments& battles() const noexcept { return battles_; }
+    transport::WorldMapSnapshot worldMapSnapshot() const;
 
     // Only the campaign host applies verified encounter admissions. The
     // game adapter supplies native approach, edge and consent evidence.

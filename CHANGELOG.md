@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сетевое состояние раздельных боёв / Separate encounters in network snapshots
+
+- RU: Подписанный снимок мира различает назначения отрядов. В локальном сетевом тесте гость получил два разных назначения, после завершения одного другое сохранилось. Запуск второго боя в игре пока не подключён.
+- EN: Authenticated world snapshots carry each company’s encounter separately. In a local network test, the guest received two distinct assignments, and completing one preserved the other. The second battle is not yet wired into the game.
+
 ## Один противник, одна стычка / One opponent, one encounter
 
 - RU: Один и тот же противник больше не может получить два назначения боя в модели хоста. Второй отряд входит в уже открытую стычку как подкрепление; разные противники по-прежнему допускают отдельные бои. Проверены три Release-теста.

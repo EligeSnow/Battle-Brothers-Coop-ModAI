@@ -69,6 +69,36 @@ int main() {
     assert(decodeEvent(encodeEvent(event), decodedEvent, reason));
     assert(decodedEvent.amount == -1);
 
+    WorldMapSnapshot state, decoded;
+    state.paused = true;
+    assert(encodeWorldMapSnapshot(state).size() == 106);
+    assert(decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    assert(decoded.paused && !decoded.hasScopedEncounter());
+    state.aEncounter = {100, 440, 0, 0, PartyId::A};
+    state.bEncounter = {101, 441, 0, 0, PartyId::B};
+    auto scoped = encodeWorldMapSnapshot(state);
+    assert(scoped.size() == 136);
+    assert(decodeWorldMapSnapshot(scoped, decoded, reason));
+    assert(decoded.paused && !decoded.battleActive && decoded.aEncounter == state.aEncounter &&
+           decoded.bEncounter == state.bEncounter);
+    scoped.pop_back();
+    assert(!decodeWorldMapSnapshot(scoped, decoded, reason));
+    assert(decoded.aEncounter == state.aEncounter && decoded.bEncounter == state.bEncounter);
+    state.bEncounter.opponentId = 440;
+    assert(!decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    state.bEncounter = {100, 440, 2, 4, PartyId::A};
+    assert(decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    state.bEncounter.edge = 0;
+    assert(!decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    state.bEncounter = {};
+    state.aEncounter = {102, 442, 2, 1, PartyId::A}; // surviving reinforcement after lead withdrew
+    assert(decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    state.aEncounter.authority = PartyId::B;
+    assert(!decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+    state.aEncounter.authority = PartyId::A;
+    state.battleActive = true;
+    assert(!decodeWorldMapSnapshot(encodeWorldMapSnapshot(state), decoded, reason));
+
     UdpPeer host;
     UdpPeer client;
     assert(host.open(0, reason, false));

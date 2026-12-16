@@ -122,6 +122,17 @@ struct WorldMapSnapshot {
         std::uint32_t brothers{0};
     } aStatus, bStatus;
     bool paused{false};
+    struct Encounter {
+        std::uint64_t id{0};
+        std::uint32_t opponentId{0};
+        std::uint8_t entry{0}; // 0 initial, 1 nearby, 2 reinforcement
+        std::uint8_t edge{0};  // 0 absent, 1 north, 2 east, 3 south, 4 west
+        protocol::PartyId authority{protocol::PartyId::A};
+        bool operator==(const Encounter&) const = default;
+    } aEncounter{}, bEncounter{};
+    [[nodiscard]] bool hasScopedEncounter() const noexcept {
+        return aEncounter.id != 0 || bEncounter.id != 0;
+    }
 };
 
 std::vector<std::uint8_t> encodeFrame(const Frame& frame);

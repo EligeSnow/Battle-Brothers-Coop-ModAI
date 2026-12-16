@@ -92,6 +92,11 @@ public:
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
+    // Host-local adapter only. Caller verifies native encounter evidence.
+    // Accepted changes update the next authenticated snapshot.
+    bool admitVerifiedEncounter(std::uint64_t id, std::uint32_t opponent,
+                                protocol::PartyId starter, bool consentingAllyNearby);
+    bool settleVerifiedEncounter(std::uint64_t id, protocol::PartyId reporter);
     std::uint64_t snapshotSequence() const noexcept { return snapshotSequence_; }
     std::optional<CheckpointTransportStamp> checkpointTransportStamp() const;
     const protocol::Session& state() const { return host_->state(); }

@@ -309,14 +309,31 @@ bool HostSession::open(std::uint16_t port, std::uint64_t seed,
 }
 
 transport::WorldMapSnapshot HostSession::snapshot() const {
-    return transport::makeWorldMapSnapshot(host_->state());
+    return host_->worldMapSnapshot();
+}
+
+bool HostSession::admitVerifiedEncounter(std::uint64_t id, std::uint32_t opponent,
+                                        protocol::PartyId starter, bool consentingAllyNearby) {
+    if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
+        !host_->approveBattle(protocol::PartyId::A, id, opponent, starter, true, consentingAllyNearby))
+        return false;
+    ++snapshotSequence_;
+    lastSnapshotSent_ = {};
+    return true;
+}
+
+bool HostSession::settleVerifiedEncounter(std::uint64_t id, protocol::PartyId reporter) {
+    if (!host_ || !host_->resolveAssignedBattle(reporter, id)) return false;
+    ++snapshotSequence_;
+    lastSnapshotSent_ = {};
+    return true;
 }
 
 std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() const {
     if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
         guestTacticalPending_ || guestRosterDocument_.revision == 0) return std::nullopt;
     const auto world = snapshot();
-    if (world.battleActive) return std::nullopt;
+    if (world.battleActive || world.hasScopedEncounter()) return std::nullopt;
     CheckpointTransportStamp stamp{world.seed, snapshotSequence_, world.tick, {},
                                   guestRosterDocument_.revision, guestTacticalDocument_.revision};
     for (std::size_t i = 0; i < stamp.hostWorldData.size(); ++i) {
@@ -329,7 +346,7 @@ std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() 
 
 std::optional<CheckpointTransportStamp> GuestSession::checkpointTransportStamp() const {
     if (!joined_ || peerLink() == PeerLink::Lost || snapshotSequence_ == 0 ||
-        snapshot_.battleActive || !npcEntityStreamQueue_.empty() ||
+        snapshot_.battleActive || snapshot_.hasScopedEncounter() || !npcEntityStreamQueue_.empty() ||
         guestRosterOutgoing_.document.revision == 0 ||
         guestRosterOutgoing_.document.revision != guestRosterOutgoing_.ackedRevision ||
         guestTacticalOutgoing_.revision != guestTacticalAckedRevision_) return std::nullopt;

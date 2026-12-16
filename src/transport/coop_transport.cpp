@@ -346,7 +346,7 @@ WorldMapSnapshot makeWorldMapSnapshot(const protocol::Session& session) {
 
 std::vector<std::uint8_t> encodeWorldMapSnapshot(const WorldMapSnapshot& snapshot) {
     std::vector<std::uint8_t> bytes;
-    bytes.reserve(106);
+    bytes.reserve(snapshot.hasScopedEncounter() ? 136 : 106);
     appendU64(bytes, snapshot.seed);
     appendU64(bytes, snapshot.tick);
     appendU32(bytes, std::bit_cast<std::uint32_t>(snapshot.ax));
@@ -367,14 +367,26 @@ std::vector<std::uint8_t> encodeWorldMapSnapshot(const WorldMapSnapshot& snapsho
     };
     appendStatus(snapshot.aStatus);
     appendStatus(snapshot.bStatus);
+    // Keep the original payload for worlds with no scoped assignment.
+    if (snapshot.hasScopedEncounter()) {
+        const auto appendEncounter = [&bytes](const WorldMapSnapshot::Encounter& item) {
+            appendU64(bytes, item.id);
+            appendU32(bytes, item.opponentId);
+            appendU8(bytes, item.entry);
+            appendU8(bytes, item.edge);
+            appendU8(bytes, static_cast<std::uint8_t>(item.authority));
+        };
+        appendEncounter(snapshot.aEncounter);
+        appendEncounter(snapshot.bEncounter);
+    }
     return bytes;
 }
 
 bool decodeWorldMapSnapshot(std::span<const std::uint8_t> bytes,
                             WorldMapSnapshot& snapshot, std::string& reason) {
     reason.clear();
-    if (bytes.size() != 106) {
-        reason = "world-map snapshot must be exactly 106 bytes";
+    if (bytes.size() != 106 && bytes.size() != 136) {
+        reason = "unexpected world-map snapshot length";
         return false;
     }
     std::size_t offset = 0;
@@ -420,12 +432,46 @@ bool decodeWorldMapSnapshot(std::span<const std::uint8_t> bytes,
         reason = "invalid company status in snapshot";
         return false;
     }
+    using Party = protocol::PartyId;
+    WorldMapSnapshot::Encounter aEncounter, bEncounter;
+    if (bytes.size() == 136) {
+        const auto readEncounter = [&bytes, &offset](WorldMapSnapshot::Encounter& item) {
+            std::uint8_t authority = 0;
+            if (!readU64(bytes, offset, item.id) || !readU32(bytes, offset, item.opponentId) ||
+                !readU8(bytes, offset, item.entry) || !readU8(bytes, offset, item.edge) ||
+                !readU8(bytes, offset, authority) || authority > 1) return false;
+            item.authority = static_cast<Party>(authority);
+            if (item.id == 0) return item == WorldMapSnapshot::Encounter{};
+            return item.opponentId != 0 && item.entry <= 2 &&
+                (item.entry == 2 ? item.edge >= 1 && item.edge <= 4 : item.edge == 0);
+        };
+        if (battleActive || !readEncounter(aEncounter) || !readEncounter(bEncounter) ||
+            (aEncounter.id == 0 && bEncounter.id == 0)) {
+            reason = "invalid scoped encounter record";
+            return false;
+        }
+        const bool shared = aEncounter.id != 0 && aEncounter.id == bEncounter.id;
+        const bool inconsistent = shared
+            ? aEncounter.opponentId != bEncounter.opponentId ||
+              aEncounter.authority != bEncounter.authority ||
+              (aEncounter.entry == 0 && bEncounter.entry == 0) ||
+              (aEncounter.entry == 0 && aEncounter.authority != Party::A) ||
+              (bEncounter.entry == 0 && bEncounter.authority != Party::B)
+            : (aEncounter.id != 0 && aEncounter.authority != Party::A) ||
+              (bEncounter.id != 0 && bEncounter.authority != Party::B) ||
+              (aEncounter.id != 0 && aEncounter.opponentId == bEncounter.opponentId);
+        if (inconsistent) {
+            reason = "inconsistent scoped encounters";
+            return false;
+        }
+    }
     snapshot = WorldMapSnapshot{seed, tick, std::bit_cast<std::int32_t>(ax),
                                 std::bit_cast<std::int32_t>(ay),
                                 std::bit_cast<std::int32_t>(bx),
                                 std::bit_cast<std::int32_t>(by), battleActive != 0,
                                 static_cast<std::uint8_t>(worldFlags & 3u),
-                                aStatus, bStatus, (worldFlags & 4u) != 0};
+                                aStatus, bStatus, (worldFlags & 4u) != 0,
+                                aEncounter, bEncounter};
     return true;
 }
 

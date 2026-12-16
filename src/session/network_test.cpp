@@ -712,6 +712,48 @@ void checkWorldPauseNetwork() {
     std::cout << "BB_HOST_PAUSE_WIRE=PASS\n";
 }
 
+void checkIndependentEncounterSnapshots() {
+    constexpr std::uint64_t seed = 11389;
+    const std::string fixtureSecret(32, 's');
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, fixtureSecret, false, reason));
+    assert(!host.admitVerifiedEncounter(40, 100, PartyId::A, false));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, fixtureSecret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(!guest.snapshot().hasScopedEncounter());
+
+    const auto observe = [&] {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+        assert(guest.snapshot().aEncounter == host.snapshot().aEncounter);
+        assert(guest.snapshot().bEncounter == host.snapshot().bEncounter);
+        assert(!guest.snapshot().battleActive);
+    };
+
+    assert(host.admitVerifiedEncounter(41, 501, PartyId::A, false));
+    assert(!host.admitVerifiedEncounter(42, 501, PartyId::B, false));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 41 && guest.snapshot().bEncounter.id == 0);
+    assert(host.admitVerifiedEncounter(42, 502, PartyId::B, false));
+    observe();
+    assert(guest.snapshot().bEncounter.id == 42 && guest.snapshot().bEncounter.opponentId == 502 &&
+           guest.snapshot().bEncounter.authority == PartyId::B);
+
+    assert(!host.settleVerifiedEncounter(41, PartyId::B));
+    assert(host.settleVerifiedEncounter(42, PartyId::B));
+    assert(!host.settleVerifiedEncounter(42, PartyId::B));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 41 && guest.snapshot().bEncounter.id == 0);
+    assert(host.settleVerifiedEncounter(41, PartyId::A));
+    observe();
+    assert(!guest.snapshot().hasScopedEncounter());
+    std::cout << "BB_SCOPED_ENCOUNTER_SNAPSHOTS=PASS\n";
+}
+
 void checkGuestRetreatDelivery() {
     constexpr std::uint64_t seed = 12123;
     const std::string fixtureSecret(32, 'r');
@@ -763,6 +805,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--retreat-only") return 0;
     checkWorldPauseNetwork();
     if (argc == 2 && std::string_view(argv[1]) == "--pause-only") return 0;
+    checkIndependentEncounterSnapshots();
     checkNpcEntityStreamNetwork();
     checkWorldDataReassembly();
     checkNpcPayloadSetNetwork();

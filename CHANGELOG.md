@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Движение на карте во время чужого боя / Map movement during the other company’s battle
+
+- RU: В подготовленном двухклиентном тесте гость прошёл один участок карты после отступления. Хост получил новую позицию, оставаясь в бою. Свободное движение и запуск второго боя ещё не подключены в обычной кампании.
+- EN: In a prepared two-client test, the withdrawn guest traveled one map leg. The host received the position while staying in combat. Regular free roaming and independent battle entry are not yet wired into the campaign.
+
 ## Возврат на карту без остановки чужого боя / Map return while the other company stays in battle
 
 - RU: В подготовленном сетевом сценарии отступивший отряд гостя вернулся на карту без награды, а хост остался в бою с живым противником. Это проверка раздельных состояний, ещё не обычный путь кнопки Retreat в кампании.

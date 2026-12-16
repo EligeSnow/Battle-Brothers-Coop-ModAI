@@ -1,0 +1,117 @@
+[CmdletBinding()]
+param([string]$GameDirectory,[string]$NativeDirectory,[string]$Recipe,[string]$ToolDirectory,[switch]$DetectOnly,[switch]$SelfTestInstall)
+$ErrorActionPreference='Stop'
+function Locate-Game {
+    $id='1590012242'; $p=@()
+    foreach($key in @("HKLM:\SOFTWARE\WOW6432Node\GOG.com\Games\$id","HKLM:\SOFTWARE\GOG.com\Games\$id","HKCU:\SOFTWARE\GOG.com\Games\$id")){
+        $v=Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue
+        if($v){$p+=@($v.path,$v.installPath)}
+    }
+    $p+=@((Join-Path $env:ProgramFiles 'GOG Galaxy\Games\Battle Brothers'),(Join-Path $env:ProgramFiles 'GOG Games\Battle Brothers'))
+    foreach($candidate in ($p|Where-Object {$_}|Select-Object -Unique)){
+        if((Test-Path -LiteralPath (Join-Path $candidate 'win32\BattleBrothers.exe') -PathType Leaf) -and
+           (Test-Path -LiteralPath (Join-Path $candidate 'data\data_001.dat') -PathType Leaf)){return $candidate}
+    }
+}
+if(!$GameDirectory){$GameDirectory=Locate-Game}
+if($DetectOnly){
+    if($GameDirectory){'BB_SETUP_DETECT=FOUND'}else{'BB_SETUP_DETECT=NOT_FOUND'}
+    return
+}
+if(!$NativeDirectory -or !$Recipe -or !$ToolDirectory){throw 'Start Setup from its reviewed mod staging package.'}
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -AssemblyName System.Drawing
+if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw 'Use PowerShell with -STA for setup.'}
+$window=[Windows.Forms.Form]::new()
+$window.Text='Battle Brothers � ��⠭���� ������⨢�'
+$window.StartPosition='CenterScreen'
+$window.ClientSize=[Drawing.Size]::new(560,226)
+$window.FormBorderStyle='FixedDialog';$window.MaximizeBox=$false;$window.MinimizeBox=$false
+$window.Font=[Drawing.Font]::new('Segoe UI',10)
+$title=[Windows.Forms.Label]::new();$title.SetBounds(18,16,524,30)
+$title.Text='��⠭����� Battle Brothers Co-op'
+$title.Font=[Drawing.Font]::new('Segoe UI',16,[Drawing.FontStyle]::Bold)
+$label=[Windows.Forms.Label]::new();$label.SetBounds(18,58,524,22)
+$label.Text='���� ����� Battle Brothers (GOG 1.5.0.15)'
+$path=[Windows.Forms.TextBox]::new();$path.SetBounds(18,86,396,28);$path.Text=$GameDirectory
+$browse=[Windows.Forms.Button]::new();$browse.SetBounds(428,84,114,30);$browse.Text='�����:'
+$start=[Windows.Forms.Button]::new();$start.SetBounds(428,171,114,32);$start.Text='��⠭�����'
+$status=[Windows.Forms.Label]::new();$status.SetBounds(18,123,524,44)
+$status.Text='������� �⤥���� �����. �ਣ����쭠� ��� � ��࠭���� ��⠭���� ��� ����.'
+$window.Controls.AddRange(@($title,$label,$path,$browse,$start,$status))
+$browse.Add_Click({
+    $dlg=[Windows.Forms.FolderBrowserDialog]::new()
+    try{
+        $dlg.Description='�롥� ����� ��⠭�������� Battle Brothers'
+        if([IO.Directory]::Exists($path.Text)){$dlg.SelectedPath=$path.Text}
+        if($dlg.ShowDialog($window) -eq 'OK'){$path.Text=$dlg.SelectedPath}
+    }finally{$dlg.Dispose()}
+})
+$install=[pscustomobject]@{Process=$null;Stdout=$null;Stderr=$null}
+$timer=[Windows.Forms.Timer]::new()
+$timer.Interval=500
+$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op'
+if($SelfTestInstall){
+    $before=Get-Item -LiteralPath $GameDirectory
+    if($before.Name -cne 'Battle Brothers - COOP TEST') {throw 'Use only the dedicated local game for the setup self-test.'}
+    $defaultDestination=Join-Path $before.Parent.FullName ('Battle Brothers Co-op GUI regression '+[guid]::NewGuid().ToString('N'))
+    $window.ShowInTaskbar=$false;$window.Opacity=0
+}
+$timer.Add_Tick({
+    if(!$install.Process -or !$install.Process.HasExited){return}
+    $timer.Stop()
+    $code=$install.Process.ExitCode
+    $standard=$install.Stdout.GetAwaiter().GetResult()
+    $errorText=$install.Stderr.GetAwaiter().GetResult()
+    $install.Process.Dispose();$install.Process=$null
+    if($code -eq 0 -and $standard -match '(?m)^BB_SETUP_COOP_STAGED='){
+        $status.Text='��⮢�. ��� <Battle Brothers - Co-op> ��室���� � ����� �����.'
+        $start.Enabled=$true;$start.Text='������ �����'
+    }else{
+        $status.Text='��⠭���� ��⠭�������. �஢��� ����� ���� ��� �롥� ����� �����.'
+        if($errorText -match 'reviewed Battle Brothers|pinned dependency'){
+            $status.Text='�㦭� �஢�७��� ����� GOG 1.5.0.15; ���筠� ��� �� ���﫠��.'
+        }
+        $browse.Enabled=$true;$path.Enabled=$true;$start.Enabled=$true
+    }
+})
+$start.Add_Click({
+    if($start.Text -ceq '������ �����'){
+        Invoke-Item -LiteralPath $defaultDestination
+        return
+    }
+    try{
+        if(![IO.Directory]::Exists($path.Text)){throw '�롥� ����� ��⠭�������� ����.'}
+        if(Test-Path -LiteralPath $defaultDestination){throw '����� ������⨢� 㦥 �������. Setup �� �� ��१�����.'}
+        $psi=[Diagnostics.ProcessStartInfo]::new((Get-Command pwsh -CommandType Application | Select-Object -First 1).Source)
+        $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
+        $psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
+        foreach($argument in @('-NoLogo','-NoProfile','-File',(Join-Path $PSScriptRoot 'run_bbcoop_setup_qa.ps1'),
+                 '-GameDirectory',$path.Text,'-OutputDirectory',$defaultDestination,
+                 '-NativeDirectory',$NativeDirectory,'-Recipe',$Recipe,'-ToolDirectory',$ToolDirectory)){
+            $psi.ArgumentList.Add($argument)
+        }
+        $install.Process=[Diagnostics.Process]::Start($psi)
+        $install.Stdout=$install.Process.StandardOutput.ReadToEndAsync()
+        $install.Stderr=$install.Process.StandardError.ReadToEndAsync()
+        $status.Text='�஢���� �����, ������� ���� � �������� ������⨢:'
+        $browse.Enabled=$false;$path.Enabled=$false;$start.Enabled=$false
+        $timer.Start()
+    }catch{$status.Text=$_.Exception.Message}
+})
+$window.Add_FormClosing({
+    param($sender,$eventArgs)
+    if($install.Process -and !$install.Process.HasExited){$eventArgs.Cancel=$true}
+})
+try{
+    if($SelfTestInstall){
+        $window.Show();[Windows.Forms.Application]::DoEvents();$start.PerformClick()
+        $deadline=[DateTime]::UtcNow.AddMinutes(4)
+        do{[Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 100}
+        while($install.Process -and [DateTime]::UtcNow -lt $deadline)
+        if($start.Text -cne '������ �����' -or !(Test-Path -LiteralPath (Join-Path $defaultDestination 'Battle Brothers - Co-op.lnk') -PathType Leaf)){
+            throw ('Setup UI self-test did not complete: '+$status.Text)
+        }
+        'BB_SETUP_GUI_CLICK=PASS'
+    }else{$null=$window.ShowDialog()}
+}finally{$timer.Dispose();$window.Dispose()}

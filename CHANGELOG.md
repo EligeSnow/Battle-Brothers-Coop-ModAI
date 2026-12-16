@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка кнопки установки / Setup button verified
+
+- RU: Автотест нажал «Установить» и проверил отдельную папку и ярлык. Добавлено описание Setup на русском и английском. Это исходники, не готовый дистрибутив.
+- EN: An automated test pressed Install and verified the separate folder and shortcut. Added Russian and English Setup notes. This is source code, not a finished distribution.
+
 ## Локальная сборка Setup и исправление вылета / Local Setup staging and startup crash fix
 
 - RU: Setup проверяет GOG 1.5.0.15, собирает отдельную папку из установленной копии и создаёт ярлык кооператива. Прогон проверил 91 игровой файл, 140 восстановленных локальных скриптов и запуск лобби. Файлы игры, сгенерированный рецепт и готовые бинарники не публикуются.

@@ -1,0 +1,45 @@
+	function coopQAHireGuestFourth()
+	{
+		local town = null;
+		foreach (candidate in this.World.EntityManager.getSettlements())
+		{
+			if (candidate != null && candidate.getID() > 0)
+			{
+				town = candidate;
+				break;
+			}
+		}
+		if (town == null) throw "guest-hire-no-town";
+		town.updateRoster(true);
+		local townRoster = this.World.getRoster(town.getID());
+		local townBefore = townRoster.getSize();
+		if (townBefore < 1) throw "guest-hire-empty-native-draft";
+		local privateRoster = this.World.getPlayerRoster();
+		if (privateRoster.getSize() != 3) throw "guest-hire-initial-roster";
+		// Put a supported test candidate in a real settlement's roster.
+		// The stock town callback performs the transaction.
+		local preview = townRoster.create("scripts/entity/tactical/player");
+		preview.setStartValuesEx(["companion_1h_background"]);
+		preview.setName("QA-Guest-4");
+		local id = preview.getID();
+		local hire = this.getTownScreen().getHireDialogModule();
+		hire.setRosterID(town.getID());
+		local quoted = this.Math.ceil(preview.getHiringCost() * this.World.Assets.m.HiringCostMult);
+		local before = this.World.Assets.getMoney();
+		if (quoted <= 0 || before <= quoted) throw "guest-hire-price";
+		local alreadyHired = this.World.Statistics.getFlags().getAsInt("BrosHired");
+		local outcome = hire.onHireRosterEntry(id);
+		if (outcome.Result != 0 || privateRoster.getSize() != 4 ||
+			this.World.Assets.getMoney() != before - quoted || townRoster.getSize() != townBefore ||
+			privateRoster.getAll()[3].getID() != id ||
+			this.World.Statistics.getFlags().getAsInt("BrosHired") != alreadyHired + 1)
+			throw "guest-hire-transaction";
+		preview.setPlaceInFormation(6);
+		if (hire.onHireRosterEntry(id).Result != this.Const.UI.Error.RosterEntryNotFound ||
+			this.World.Assets.getMoney() != before - quoted || privateRoster.getSize() != 4)
+			throw "guest-hire-duplicate";
+		hire.setRosterID(0);
+		this.logInfo("COOP_QA_CAMPAIGN_RECRUITED role=party_B town=" + town.getID() + " id=" + id +
+			" before=" + before + " price=" + quoted + " after=" + this.World.Assets.getMoney() +
+			" roster=3:4 duplicate=REJECTED");
+	}

@@ -12,6 +12,7 @@ $logicalClock = if($from.twoBattles){2}elseif($from.worldPhase){1}else{0}
 $stem=if($from.twoBattles){'bbcoop_qa_campaign_result2'}else{'bbcoop_qa_campaign_result'}
 if ($from.protectBattleSettlement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $SourceRun
+    if ($from.trackPeerTravel) { & (Join-Path $PSScriptRoot 'verify_campaign_live_travel_qa.ps1') $SourceRun }
 } elseif ($from.guestHire) {
     & (Join-Path $PSScriptRoot 'verify_campaign_guest_hire_qa.ps1') $SourceRun
 } elseif ($from.trackPeerTravel) {

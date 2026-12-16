@@ -10,6 +10,7 @@ if (!$old.StartsWith($root,[StringComparison]::OrdinalIgnoreCase) -or $m.run -ne
 $from=Get-Content -LiteralPath (Join-Path $old 'manifest.json') -Raw | ConvertFrom-Json
 if ($from.protectBattleSettlement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $old
+    if ($from.trackPeerTravel) { & (Join-Path $PSScriptRoot 'verify_campaign_live_travel_qa.ps1') $old }
 } elseif ($from.guestHire) {
     & (Join-Path $PSScriptRoot 'verify_campaign_guest_hire_qa.ps1') $old
 } elseif ($from.trackPeerTravel) {
@@ -66,7 +67,7 @@ foreach ($role in 'A','B') {
     if ((Get-FileHash -LiteralPath (Join-Path $pair "$label.sav")).Hash -cne
         (Get-FileHash -LiteralPath (Join-Path $run $save)).Hash) { throw "$role did not receive its role archive bytes" }
     if ($from.worldTravel -or $from.twoBattles) {
-        $x=if($role -eq 'A'){124}else{122}
+        $x=if($from.extendedTravel){if($role -eq 'A'){125}else{121}}else{if($role -eq 'A'){124}else{122}}
         if ([int]$cold[0].Groups[3].Value -ne $x -or
             [int]$cold[0].Groups[4].Value -ne -4) { throw "$role did not restore its distinct map position" }
         "$role restored map position $x,-4"

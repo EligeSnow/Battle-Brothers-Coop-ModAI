@@ -8,6 +8,7 @@ param(
     [switch]$GuestHire,
     [switch]$HostDeclinesOffer,
     [switch]$TrackPeerTravel,
+    [switch]$ExtendedTravel,
     [switch]$ExpandHostRoster,
     [switch]$ProtectBattleSettlement,
     [switch]$GuestMarket,
@@ -15,7 +16,7 @@ param(
 )
 
 $ErrorActionPreference='Stop'
-if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket) | Where-Object { $_ }).Count -gt 1) {
+if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket) | Where-Object { $_ }).Count -gt 1) {
     throw 'Select only one test scenario.'
 }
 if ($HostDeclinesOffer -and $TransferGuestSave) {throw 'No post-battle save is expected in the host-decline scenario.'}
@@ -90,7 +91,7 @@ try {
     if ($received.Count -ne 1) { throw 'No unique authenticated bootstrap image was returned' }
     $image=$received[0].Substring('BB_BOOTSTRAP_RECEIVED='.Length)
 
-    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket)
+    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket)
     $out | Write-Output
     $run1=Read-QARunPath $out
     if ($HostDeclinesOffer) {
@@ -102,7 +103,7 @@ try {
     Wait-QAProof $run1 'RETURN'
     if ($GuestHire) {
         & (Join-Path $PSScriptRoot 'verify_campaign_guest_hire_qa.ps1') $run1
-    } elseif ($TrackPeerTravel) {
+    } elseif ($TrackPeerTravel -or $ExtendedTravel) {
         & (Join-Path $PSScriptRoot 'verify_campaign_live_travel_qa.ps1') $run1
     } elseif ($ExpandHostRoster) {
         & (Join-Path $PSScriptRoot 'verify_campaign_variable_roster_qa.ps1') $run1

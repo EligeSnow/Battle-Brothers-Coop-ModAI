@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Промежуточные позиции на карте / Intermediate map positions
+
+- RU: На расширенном тестовом маршруте оба клиента увидели один и тот же маркер напарника на стартовой, промежуточной и конечной клетках. Затем прошли общий бой. Холодная загрузка восстановила разные конечные позиции, отряды и припасы.
+- EN: On the extended test route, each client tracked its partner's marker through the starting, intermediate, and final tiles. A shared battle followed. A cold restart restored each company's distinct final position, roster, and supplies.
+
 ## 2026-12-16 · Экспериментальный прототип / Experimental prototype
 
 | Что проверено (RU) | What was verified (EN) |

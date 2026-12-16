@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Пять бойцов на арене / Five-fighter arena lineup
+
+- RU: В режиме проверки оба игровых клиента завершили один матч на штатной арене составом из пяти бойцов двух отрядов. Шестого и такой состав для обычной арены отклонили. Обычный матч из трёх человек повторно прошёл. Серия турнирных раундов и выплата наград не подключены.
+- EN: Both game clients completed one match on the native arena with five fighters from two companies. The sixth fighter and the same lineup in standard mode were rejected. The three-fighter standard match passed again. Multi-round tournament progression and payouts are not wired.
+
 ## Обычная арена на двух клиентах / Standard arena on two clients
 
 - RU: В тестовом матче трое бойцов из двух отрядов вышли на штатную арену. Оба клиента проверили настоящие ошейники, общий лимит трёх участников и запрет отступления, затем подтвердили победу и вернулись на карту. Турнир, контрактные награды и запуск из обычной кампании ещё не проверены.

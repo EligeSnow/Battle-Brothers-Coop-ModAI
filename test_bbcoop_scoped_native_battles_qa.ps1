@@ -3,9 +3,11 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [Parameter(Mandatory=$true)][string]$SourceRun,
       [Parameter(Mandatory=$true)][string]$FixtureBridge,
       [switch]$Reinforcement,
-      [switch]$Arena)
+      [switch]$Arena,
+      [switch]$Tournament)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
+if($Tournament){$Arena=$true}
 if($Reinforcement -and $Arena){throw 'Select a single QA scenario.'}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -notmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
@@ -74,6 +76,7 @@ try {
     }
     if($Arena) {
         $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''update_campaign_scoped_arena_overlay_qa.ps1'') $mod'
+        if($Tournament){$extra+=' -Tournament'}
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
 
@@ -132,7 +135,11 @@ try {
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_REINFORCEMENT_NATIVE_EDGE=PASS')
     }
     if($Arena) {
-        $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_STANDARD_ARENA_NATIVE=PASS')
+        $marker=if($Tournament){'BB_TOURNAMENT_LINEUP_NATIVE=PASS'}else{'BB_STANDARD_ARENA_NATIVE=PASS'}
+        $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
+        if($Tournament) {
+            $code=$code.Replace('(AR1;[^<]+)(?=<)','(AR1;format=tournament;slots=party_A:1,party_A:2,party_A:3,party_B:1,party_B:2)(?=<)')
+        }
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
     Add-Type -AssemblyName System.Windows.Forms

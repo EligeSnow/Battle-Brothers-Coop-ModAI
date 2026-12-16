@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$Tournament)
 $ErrorActionPreference='Stop'
 function Replace-One([string]$Text,[string]$Old,[string]$New) {
     if([regex]::Matches($Text,[regex]::Escape($Old)).Count -ne 1){throw 'Arena fixture anchor missing or ambiguous'}
@@ -22,6 +22,7 @@ $b=@'
 $w=Replace-One $w $a $b
 $w=Replace-One $w ';A=4101,5101,0,0,A;B=4102,5102,0,0,B' ';A=4101,5101,0,0,A;B=4101,5101,1,0,A'
 $w=Replace-One $w 'scripts/scenarios/tactical/coop_scoped_battle_fixture' 'scripts/scenarios/tactical/coop_arena_fixture'
+if($Tournament){$w=Replace-One $w 'scene.configure(s.Role);' 'scene.configure(s.Role,"tournament");'}
 $a='				layer.setScenario(scene);'
 $b=@'
 				local arena = this.Const.Tactical.CombatInfo.getClone();

@@ -52,6 +52,7 @@ $runtime=@(
     'update_bbcoop_main_menu_qa.ps1',
     'update_campaign_encounter_cancel_overlay_qa.ps1',
     'update_campaign_tactical_ownership_ui_qa.ps1',
+    'update_campaign_retreat_guard_qa.ps1',
     'update_campaign_journey_agreement_overlay_qa.ps1',
     'update_campaign_journey_checkpoint_overlay_qa.ps1',
     'update_campaign_post_patrol_overlay_qa.ps1',

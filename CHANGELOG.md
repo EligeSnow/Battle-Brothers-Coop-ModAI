@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Защита от одностороннего выхода / Prevent a unilateral retreat exit
+
+- RU: Временная защита: локальный Retreat больше не должен запускать выход одного клиента из общего боя. Два локальных клиента остались в бою и завершили его. Согласованное отступление пока недоступно.
+- EN: A temporary guard prevents the local flee path from exiting just one co-op client. Both local clients stayed in battle and completed it. Coordinated retreat is not yet available.
+
 ## Управление только своим отрядом / Only control your own company
 
 - RU: На чужом ходу панель больше не отдаёт навыки союзника, курсор не предлагает прицеливание, а предыдущая подсветка снимается. Два локальных клиента подтвердили наличие своих навыков и отказ ввода за чужого бойца.

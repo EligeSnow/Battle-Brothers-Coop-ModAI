@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запрос просмотра контракта / Contract preview request
+
+- RU: На карте гость запросил конкретное предложение. Хост отклонил запрос старой версии и вернул точную карточку для актуальной. Запрос не принимает контракт и недоступен во время боя. Автоматический тест завершился общим боем.
+- EN: On the campaign map, the guest requested a specific offer. The host refused the stale revision and returned the exact offer data for the current one. This request cannot accept a contract and is unavailable during combat. The automated test then finished a shared battle.
+
 ## Актуальный список на экране / Current offers on screen
 
 - RU: Экран гостя открылся после получения новой версии и сразу показал 22 актуальных предложения. Снятое предложение не появилось снова. После закрытия экрана оба клиента завершили тестовый бой.

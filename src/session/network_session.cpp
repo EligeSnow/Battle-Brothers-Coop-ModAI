@@ -150,7 +150,8 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
     constexpr std::string_view epoch = ";epoch=";
     constexpr std::string_view company = ";company=party_B;slot=";
     constexpr std::string_view nonce = ";nonce=";
-    const auto head = "TA1;seed=" + std::to_string(seed);
+    const bool isPreview = text.starts_with("QC1;seed=");
+    const auto head = std::string(isPreview ? "QC1;seed=" : "TA1;seed=") + std::to_string(seed);
     if (text.size() > 200 || !text.starts_with(head)) return false;
     text.remove_prefix(head.size());
     const auto take = [&text](std::string_view prefix, std::uint64_t max,
@@ -169,6 +170,11 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
         return true;
     };
     constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+    // Read-only quest previews share the already authenticated and sequenced
+    // guest lane. They are never decoded as tactical/world action events.
+    if (isPreview)
+        return take(";rev=", max) && take(";offer=", 2147483647) &&
+               take(";nonce=", max, false, true);
     if (!take(battle, max) || !take(epoch, max) || !take(company, 64) || !take(nonce, max))
         return false;
     if (text == ";kind=end-turn") return true;
@@ -477,6 +483,11 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
                                     frame.payload.size());
         if (!validGuestTacticalText(text, host_->state().world().seed)) {
             reason = "invalid guest tactical command";
+            return PollResult::Error;
+        }
+        if (frame.sequence > guestTacticalDocument_.revision &&
+            text.starts_with("QC1;") && host_->state().world().battleActive) {
+            reason = "contract previews are world-phase only";
             return PollResult::Error;
         }
         if (frame.sequence < guestTacticalDocument_.revision) {

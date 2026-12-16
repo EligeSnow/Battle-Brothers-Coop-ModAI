@@ -264,7 +264,37 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(11, 120));
     assert(host.takeGuestTactical(received) && received == declined);
     assert(!host.takeGuestTactical(received));
-    std::cout << "authenticated tactics, world-opponent source receipts and explicit decline passed\n";
+    const std::string preview = "QC1;seed=123456;rev=2;offer=987;nonce=12";
+    assert(!guest.publishGuestTactical("QC1;seed=123457;rev=2;offer=987;nonce=12", reason));
+    assert(!guest.publishGuestTactical("QC1;seed=123456;rev=02;offer=987;nonce=12", reason));
+    assert(!guest.publishGuestTactical("QC1;seed=123456;rev=2;offer=0;nonce=12", reason));
+    assert(!guest.publishGuestTactical("QC1;seed=123456;rev=2;offer=2147483648;nonce=12", reason));
+    assert(!guest.publishGuestTactical(preview + ";company=party_A", reason));
+    assert(guest.publishGuestTactical(preview, reason));
+    assert(awaitAck(12, 120));
+    assert(host.takeGuestTactical(received) && received == preview);
+    assert(!host.takeGuestTactical(received));
+    assert(guest.publishGuestTactical(preview, reason));
+    assert(!awaitAck(13, 4));
+    assert(!host.takeGuestTactical(received));
+    Event battle;
+    battle.kind = EventKind::BeginBattle;
+    battle.actor = PartyId::A;
+    battle.target = PartyId::A;
+    assert(host.publishHostEvent(1, battle, reason));
+    assert(host.snapshot().battleActive);
+    assert(guest.publishGuestTactical("QC1;seed=123456;rev=2;offer=987;nonce=13", reason));
+    bool blockedDuringBattle = false;
+    for (int i = 0; i < 30 && !blockedDuringBattle; ++i) {
+        assert(guest.poll(10, reason) != PollResult::Error);
+        const auto result = host.poll(10, reason);
+        if (result == PollResult::Error) {
+            assert(reason == "contract previews are world-phase only");
+            blockedDuringBattle = true;
+        }
+    }
+    assert(blockedDuringBattle && !host.takeGuestTactical(received));
+    std::cout << "authenticated tactics, encounter receipts, and world-only read-only previews passed\n";
 }
 
 void checkNpcPayloadSetNetwork() {

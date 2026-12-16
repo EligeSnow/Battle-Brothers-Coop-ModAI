@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $m=Get-Content -LiteralPath (Join-Path $RunDirectory 'manifest.json') -Raw | ConvertFrom-Json
 if (!$m.contractCatalog) {throw 'Expected authenticated read-only contract catalog test.'}
 & (Join-Path $PSScriptRoot 'verify_campaign_variable_roster_qa.ps1') $RunDirectory
-$facts=@{}; $refresh=@{}
+$facts=@{}; $refresh=@{}; $preview=@{}
 foreach ($role in @('A','B')) {
     $base=Join-Path $RunDirectory "$role\profile\Documents\Battle Brothers"
     $text=Get-Content -LiteralPath (Join-Path $base 'log.html') -Raw
@@ -43,6 +43,16 @@ foreach ($role in @('A','B')) {
         }
         $refresh[$role]=($changed[0].Groups.Value | Select-Object -Skip 1) -join ','
     }
+    if ($m.contractPreview) {
+        $oldQuery=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_PREVIEW role=party_$role nonce=41 offer=(\d+) status=STALE")
+        $newQuery=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_PREVIEW role=party_$role nonce=42 offer=(\d+) status=OK")
+        if ($oldQuery.Count -ne 1 -or $newQuery.Count -ne 1 -or
+            $oldQuery[0].Groups[1].Value -cne $newQuery[0].Groups[1].Value -or
+            $oldQuery[0].Index -ge $newQuery[0].Index -or $newQuery[0].Index -ge $travel[0].Index) {
+            throw "$role did not see stale and successful preview requests for the same offer."
+        }
+        $preview[$role]=$newQuery[0].Groups[1].Value
+    }
     $facts[$role]=($row[0].Groups.Value | Select-Object -Skip 1) -join ','
 }
 if ($facts.A -cne $facts.B) {throw 'The two clients did not see the same offer set.'}
@@ -51,4 +61,8 @@ if ($facts.A -cne $facts.B) {throw 'The two clients did not see the same offer s
 if ($m.contractRefresh) {
     if ($refresh.A -cne $refresh.B) {throw 'The two clients did not agree on the second catalog.'}
     "BB_CONTRACT_CATALOG_REFRESH=PASS offers,removed,digest=$($refresh.A)"
+}
+if ($m.contractPreview) {
+    if ($preview.A -cne $preview.B) {throw 'The two clients did not agree on the previewed offer.'}
+    "BB_CONTRACT_PREVIEW=PASS offer=$($preview.A) stale=REJECTED current=VERIFIED"
 }

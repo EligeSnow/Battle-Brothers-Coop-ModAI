@@ -1,4 +1,4 @@
-param([Parameter(Mandatory = $true)][string]$SourceRun, [switch]$Visible, [switch]$TransferGuestSave, [switch]$ProveDamagedGuestIsRejected)
+param([Parameter(Mandatory = $true)][string]$SourceRun, [switch]$Visible, [switch]$TransferGuestSave, [switch]$ProveDamagedGuestIsRejected, [switch]$UseJourneyCheckpoint)
 $ErrorActionPreference = 'Stop'
 
 $testRoot = 'C:\Games\Battle Brothers - COOP TEST'
@@ -53,7 +53,29 @@ $pairTool=Join-Path $build 'bb-coop-pair-archive-qa.exe'
 $pair=Join-Path $SourceRun 'offline-checkpoint\checkpoint-1'
 $received=$null; $wireHash=$null
 if ($ProveDamagedGuestIsRejected -and !$TransferGuestSave) {throw 'Damage check requires -TransferGuestSave.'}
-if ($TransferGuestSave) {
+if ($UseJourneyCheckpoint) {
+    if (!$from.journeyCheckpoint -or $TransferGuestSave -or $from.twoBattles -or $logicalClock -ne 1) {
+        throw 'Journey restore requires the dedicated two-checkpoint local fixture.'
+    }
+    foreach ($role in @('A','B')) {
+        $base=Join-Path $SourceRun "$role\profile\Documents\Battle Brothers"
+        $local=if($role -eq 'A'){125}else{121}
+        $log=Get-Content -LiteralPath (Join-Path $base 'log.html') -Raw
+        $expected="COOP_QA_CAMPAIGN_JOURNEY_SAVED role=party_$role stem=bbcoop_qa_campaign_journey_$role local=$local,-4"
+        if ([regex]::Matches($log,$expected).Count -ne 1 -or
+            !(Test-Path -LiteralPath (Join-Path $base "savegames\bbcoop_qa_campaign_journey_$role.sav") -PathType Leaf)) {
+            throw "$role did not save its separately acknowledged travel position."
+        }
+    }
+    $firstMode=if (Test-Path -LiteralPath $pair) {'verify'}else{'commit'}
+    & $pairTool $firstMode $SourceRun "$logicalClock"
+    if ($LASTEXITCODE -ne 0) {throw 'Original battle checkpoint could not be verified.'}
+    $pair=Join-Path $SourceRun 'offline-checkpoint\checkpoint-2'
+    $journeyMode=if (Test-Path -LiteralPath $pair) {'verify-journey'}else{'commit-journey'}
+    & $pairTool $journeyMode $SourceRun "$logicalClock"
+    if ($LASTEXITCODE -ne 0) {throw 'The complete journey pair could not be verified.'}
+    $stem='bbcoop_qa_campaign_journey'
+} elseif ($TransferGuestSave) {
     if (Test-Path -LiteralPath $pair) {throw 'Network checkpoint QA requires a fresh, unarchived completed run.'}
     $out=@(& (Join-Path $PSScriptRoot 'start_bootstrap_transfer_qa.ps1') -SourceRun $SourceRun -GuestResult)
     $out | Write-Output
@@ -121,6 +143,16 @@ foreach ($role in @('A', 'B')) {
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $build 'bb-coop-bridge.dll') -Destination (Join-Path $dir 'bb-coop-bridge.dll') -Force
     Copy-Item -LiteralPath (Join-Path $build 'campaign-result-rejoin-mod') -Destination (Join-Path $dir 'mod') -Recurse
+    if ($UseJourneyCheckpoint) {
+        $menu=Join-Path $dir 'mod\scripts\states\main_menu_state.nut'
+        $wire=[IO.File]::ReadAllText($menu)
+        $old='"bbcoop_qa_campaign_result_"'
+        $next='"bbcoop_qa_campaign_journey_"'
+        if ([regex]::Matches($wire,[regex]::Escape($old)).Count -ne 1) {
+            throw 'Cannot identify the expected test menu checkpoint kind. Game not started.'
+        }
+        [IO.File]::WriteAllText($menu,$wire.Replace($old,$next))
+    }
     if ($logicalClock -gt 0) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value "this.getroottable().CoopQAColdRestoreLogicalHour <- $logicalClock;" -Encoding utf8 }
     if ($from.sharedPatrol) {
         & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $dir 'mod\scripts\states\world_state.nut')
@@ -172,7 +204,7 @@ try {
         if ($candidates.Count -ne 1) { throw "Could not identify the new $role client" }
         $started += [int]$candidates[0].ProcessId
     }
-    @{ run = $run; pids = $started; testExe = $testExe; port = $port; seed = $seed; sourceRun = $SourceRun; offlinePair = $pair; guestWireFile = $received; guestWireHash = $wireHash; logicalClock = $logicalClock } |
+    @{ run = $run; pids = $started; testExe = $testExe; port = $port; seed = $seed; sourceRun = $SourceRun; offlinePair = $pair; journeyCheckpoint = [bool]$UseJourneyCheckpoint; guestWireFile = $received; guestWireHash = $wireHash; logicalClock = $logicalClock } |
         ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
     Write-Output "QA_RUN=$run"
     Write-Output "QA_PIDS=$($started -join ',')"

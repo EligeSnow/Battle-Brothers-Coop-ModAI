@@ -25,7 +25,9 @@ if ($from.protectBattleSettlement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_result_receipt_qa.ps1') $old
 }
 $stem=if($from.twoBattles){'bbcoop_qa_campaign_result2'}else{'bbcoop_qa_campaign_result'}
-$pair=Join-Path $old 'offline-checkpoint\checkpoint-1'
+if ($m.journeyCheckpoint -and !$from.journeyCheckpoint) {throw 'Unexpected journey checkpoint on the isolated role manifest.'}
+if ($m.journeyCheckpoint) { $stem='bbcoop_qa_campaign_journey' }
+$pair=Join-Path $old $(if($m.journeyCheckpoint){'offline-checkpoint\checkpoint-2'}else{'offline-checkpoint\checkpoint-1'})
 if ($m.offlinePair -ne $pair) { throw 'Restart did not use the verified isolated pair archive' }
 if ($m.guestWireFile -or $m.guestWireHash) {
     $binRoot=Split-Path -Parent $root.TrimEnd('\')
@@ -44,7 +46,7 @@ if ($m.guestWireFile -or $m.guestWireHash) {
 }
 $logicalClock = if($from.twoBattles){2}elseif($from.worldPhase){1}else{0}
 if ($logicalClock -gt 0 -and $m.logicalClock -ne $logicalClock) { throw 'Cold run did not request the archived logical clock' }
-& (Join-Path (Split-Path -Parent $root.TrimEnd('\')) 'bb-coop-pair-archive-qa.exe') verify $old "$logicalClock"
+& (Join-Path (Split-Path -Parent $root.TrimEnd('\')) 'bb-coop-pair-archive-qa.exe') $(if($m.journeyCheckpoint){'verify-journey'}else{'verify'}) $old "$logicalClock"
 if ($LASTEXITCODE -ne 0) { throw 'Offline pair failed re-verification' }
 
 foreach ($role in 'A','B') {
@@ -69,7 +71,7 @@ foreach ($role in 'A','B') {
     if ((Get-FileHash -LiteralPath (Join-Path $pair "$label.sav")).Hash -cne
         (Get-FileHash -LiteralPath (Join-Path $run $save)).Hash) { throw "$role did not receive its role archive bytes" }
     if ($from.worldTravel -or $from.twoBattles) {
-        $x=if($from.extendedTravel){if($role -eq 'A'){125}else{121}}else{if($role -eq 'A'){124}else{122}}
+        $x=if($from.extendedTravel -or $m.journeyCheckpoint){if($role -eq 'A'){125}else{121}}else{if($role -eq 'A'){124}else{122}}
         if ([int]$cold[0].Groups[3].Value -ne $x -or
             [int]$cold[0].Groups[4].Value -ne -4) { throw "$role did not restore its distinct map position" }
         "$role restored map position $x,-4"
@@ -113,13 +115,21 @@ foreach ($role in 'A','B') {
         }
         "$role restored private resources $($actual[0].Groups[1].Value)"
     }
-    if ($from.postPatrolTravel) {
+    if ($from.postPatrolTravel -and !$m.journeyCheckpoint) {
         $afterBattle=if($role -eq 'A'){125}else{121}
         $unsaved=[regex]::Matches($before,"COOP_QA_CAMPAIGN_POST_PATROL_ARRIVED role=party_$role local=$afterBattle,-4")
         if ($unsaved.Count -ne 1 -or [int]$cold[0].Groups[3].Value -eq $afterBattle) {
             throw "$role replaced the previous agreed checkpoint with unsaved travel."
         }
         "$role returned to the agreed checkpoint, not the later unsaved tile"
+    }
+    if ($m.journeyCheckpoint) {
+        $expectedX=if($role -eq 'A'){125}else{121}
+        $saveWitness=[regex]::Matches($before,"COOP_QA_CAMPAIGN_JOURNEY_SAVED role=party_$role stem=bbcoop_qa_campaign_journey_$role local=$expectedX,-4")
+        if ($saveWitness.Count -ne 1 -or [int]$cold[0].Groups[3].Value -ne $expectedX) {
+            throw "$role did not restore its distinct new journey checkpoint."
+        }
+        "$role verified its separately archived journey checkpoint"
     }
     if ($from.sharedPatrol) {
         $completed=[regex]::Matches($before,"COOP_QA_CAMPAIGN_PATROL_COMPLETE role=party_$role proof=(PATROL1;\d+;\d+;COMPLETED) extraReward=0")

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Вторая точка сохранения / Second checkpoint
+
+- RU: Поздняя пара после продолжения пути хранится отдельно от пары после боя. Исправлен тестовый запуск: при выборе второй точки меню теперь запрашивает правильные файлы. Оба клиента восстановили новые позиции, отряды и припасы; первая пара по-прежнему проходит проверку.
+- EN: A later pair after further travel is stored separately from the post-battle pair. Fixed the test launcher so the menu requests the correct files when selecting the second checkpoint. Both clients restored the new positions, rosters, and resources; the first pair still verifies.
+
 ## Продолжение пути после патруля / Travel after the patrol
 
 - RU: После сохранения боя оба отряда снова увидели друг друга на карте и продолжили путь в той же сессии. Поздний несохранённый шаг не переписал сохранение; холодный запуск восстановил предыдущую согласованную точку.

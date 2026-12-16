@@ -1,4 +1,4 @@
-// Bounded melee order for a scoped fight. Both engines validate the actor,
+// Bounded targeted order for a scoped fight. Both engines validate the actor,
 // the same native target slot, and the pre-strike state independently.
 this.coop_scoped_melee_order <- {
     m={Applied=null},
@@ -13,7 +13,7 @@ this.coop_scoped_melee_order <- {
             typeof _q.TargetSlot != "integer" || _q.TargetSlot < 1 || _q.TargetSlot > 24 ||
             typeof _q.Nonce != "integer" || _q.Nonce < 1 ||
             (_q.Skill != "actives.thrust" && _q.Skill != "actives.slash" &&
-             _q.Skill != "actives.chop" && _q.Skill != "actives.stab"))
+             _q.Skill != "actives.chop" && _q.Skill != "actives.stab" && _q.Skill != "actives.shoot_bolt"))
             return null;
 
         local actor=_q.Actor, gate=_q.Gate, tile=_q.TargetTile;
@@ -35,6 +35,15 @@ this.coop_scoped_melee_order <- {
         local skill=actor.getSkills().getSkillByID(_q.Skill);
         if (skill == null || !skill.isUsable() || !skill.isAffordable() || !skill.isInRange(tile) ||
             !skill.onVerifyTarget(actor.getTile(),tile)) return null;
+        local ammo=null, weapon=null, count=-1;
+        if (_q.Skill == "actives.shoot_bolt")
+        {
+            ammo=actor.getItems().getItemAtSlot(_const.ItemSlot.Ammo);
+            weapon=actor.getItems().getItemAtSlot(_const.ItemSlot.Mainhand);
+            if (ammo == null || weapon == null || !weapon.isLoaded() || !skill.isUsableOn(tile)) return null;
+            count=ammo.getAmmo().tointeger();
+            if (count < 1 || count > 100) return null;
+        }
         local a=actor.getTile().SquareCoords, b=tile.SquareCoords;
         local ap=actor.getActionPoints(), fatigue=actor.getFatigue();
         local hp=target.getHitpoints(), head=target.getArmor(_const.BodyPart.Head).tointeger(),
@@ -43,7 +52,9 @@ this.coop_scoped_melee_order <- {
             ";target="+_q.TargetSlot+";nonce="+_q.Nonce+";skill="+_q.Skill+
             ";from="+a.X+","+a.Y+";to="+b.X+","+b.Y+";cost="+ap+","+fatigue+
             ";vitals="+hp+","+head+","+body;
-        return { Wire=wire, Skill=skill, Tile=tile, Target=target, Actor=actor, AP=ap, HP=hp };
+        if (weapon != null) wire+=";ammo="+count+";loaded=1";
+        return { Wire=wire, Skill=skill, Tile=tile, Target=target, Actor=actor, AP=ap, HP=hp,
+            Head=head, Body=body, Ammo=ammo, Count=count, Weapon=weapon };
     },
 
     function apply( _q, _receipt, _const, _seedForFixture=null )

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выстрел гостя из арбалета / Guest crossbow shot
+
+- RU: После хода ИИ гость выстрелил из своего арбалета. Оба клиента подтвердили попадание, одинаковый урон, затрату 3 ОД и разряженное оружие; колчан не тратит болт до перезарядки. Пока это тест попадания, не всех случаев стрельбы и промаха.
+- EN: After the enemy turn the guest fired their own crossbow. Both native clients confirmed the same impact, 3 AP cost and unloaded crossbow; the quiver count stays unchanged until reload. This is a bounded hit test, not general ranged combat or miss handling.
+
 ## Преследование сместившегося отряда / Pursuit after an enemy moves
 
 - RU: В тесте вражеский отряд сместился уже после начала погони. Гость сохранил выбранную цель, проложил новый путь и вместе с хостом вошёл в бой по её новой позиции.

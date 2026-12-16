@@ -39,7 +39,16 @@ this.coop_scoped_action_channel <- {
         if (_order.Kind == "move")
             return msg+";kind=move;fromX="+from.X+";fromY="+from.Y+";x="+x.X+";y="+x.Y+cost;
         if (_order.Kind == "melee")
-            return msg+";kind=attack;skill="+q.Skill+";x="+x.X+";y="+x.Y+";hp="+q.Target.getEntity().getHitpoints()+cost;
+        {
+            local packet=msg+";kind=attack;skill="+q.Skill+";x="+x.X+";y="+x.Y+";hp="+q.Target.getEntity().getHitpoints()+cost;
+            if (q.Skill == "actives.shoot_bolt")
+            {
+                local parsed=this.new("scripts/coop_encounter_snapshot").pieces(_order.Wire,59);
+                if (parsed.len() != 13 || parsed[11].find("ammo=") != 0 || parsed[12] != "loaded=1") return null;
+                packet+=";"+parsed[11];
+            }
+            return packet;
+        }
         return null;
     },
 
@@ -54,7 +63,7 @@ this.coop_scoped_action_channel <- {
         local kind=null, skill=null, xy=null, tile=null;
         if (f[7] == "kind=end-turn" && f.len() == 8) kind="turn";
         if (f[7] == "kind=move" && f.len() == 14){kind="move";xy=10;}
-        if (f[7] == "kind=attack" && f.len() == 14 && f[8].find("skill=") == 0)
+        if (f[7] == "kind=attack" && (f.len() == 14 || f.len() == 15) && f[8].find("skill=") == 0)
         {
             kind="melee";
             skill=f[8].slice(6);
@@ -87,7 +96,9 @@ this.coop_scoped_action_channel <- {
     {
         local p=_report.After, kind=_report.Kind;
         if (kind == "move") return p.X+","+p.Y+","+p.AP+","+p.Fat;
-        if (kind == "melee") return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger();
+        if (kind == "melee")
+            return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+
+                ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "");
         if (kind == "turn") return p.Owner+":"+p.Slot+","+p.Epoch;
         return null;
     },

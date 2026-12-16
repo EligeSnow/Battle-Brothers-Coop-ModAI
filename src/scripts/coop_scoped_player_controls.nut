@@ -63,7 +63,8 @@ this.coop_scoped_player_controls <- {
             local p=this.m.Step.plan(_q,_tactical,_const);
             return p == null ? null : p.Wire;
         }
-        if (_kind == "melee")
+        if (_kind == "melee" && (_q.Skill != "actives.shoot_bolt" ||
+             ("AllowBoundedCrossbow" in this.m.Ctx && this.m.Ctx.AllowBoundedCrossbow)))
         {
             local p=this.m.Melee.plan(_q,_const);
             return p == null ? null : p.Wire;
@@ -96,7 +97,7 @@ this.coop_scoped_player_controls <- {
         local codec=this.new("scripts/coop_encounter_snapshot"), f=codec.pieces(_wire,59);
         local kind=null, nonceAt=null, targetAt=null, skill=null;
         if (f.len() == 9 && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
-        else if (f.len() == 11 && f[0] == "SA1" && f[6].find("skill=") == 0)
+        else if ((f.len() == 11 || f.len() == 13) && f[0] == "SA1" && f[6].find("skill=") == 0)
         {
             kind="melee"; nonceAt=5; targetAt=8; skill=f[6].slice(6);
         }
@@ -151,10 +152,23 @@ this.coop_scoped_player_controls <- {
         if (order.Kind == "melee")
         {
             local previous=order.Before;
+            local hp=previous.Target.getHitpoints();
+            local head=previous.Target.getArmor(_const.BodyPart.Head), body=previous.Target.getArmor(_const.BodyPart.Body);
+            local ranged=previous.Weapon != null;
+            // For an airborne bolt, observing AP alone is premature. Wait for
+            // a measured impact and for the stock weapon to become unloaded.
+            if (ranged && (previous.Weapon.isLoaded() ||
+                (hp == previous.HP && head.tointeger() == previous.Head && body.tointeger() == previous.Body))) return null;
             if (previous.Actor.getActionPoints() < previous.AP && _time.getRealTimeF()-busy.At >= 0.35)
+            {
                 after={ AP=previous.Actor.getActionPoints(), Fat=previous.Actor.getFatigue(),
-                    HP=previous.Target.getHitpoints(), Head=previous.Target.getArmor(_const.BodyPart.Head),
-                    Body=previous.Target.getArmor(_const.BodyPart.Body) };
+                    HP=hp, Head=head, Body=body };
+                if (ranged)
+                {
+                    after.Ammo <- previous.Ammo.getAmmo().tointeger();
+                    after.Loaded <- previous.Weapon.isLoaded();
+                }
+            }
         }
         if (after == null) return null;
         this.m.Busy=null;

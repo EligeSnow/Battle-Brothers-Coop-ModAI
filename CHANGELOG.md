@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сверка противников в бою / Compare battle opponents
+
+- RU: Добавил проверку местности, противника, хода ИИ и урона на обеих сторонах. Тест общего разбойника прошёл; подмена урона штатно отклоняется.
+- EN: Added a two-client check for terrain, the encounter opponent, its AI turn, and damage. The single-bandit fixture passed; a deliberate damage mismatch was rejected.
+
 ## Изоляция карты во время боя / Isolate the campaign map during battle
 
 - RU: При входе в совместный бой глобальная карта скрывается штатным переходом. Локальный прогон на двух клиентах подтвердил переход в бой, возврат на карту и раздельное сохранение.

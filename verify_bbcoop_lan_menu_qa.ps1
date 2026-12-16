@@ -5,7 +5,11 @@ $ErrorActionPreference='Stop'
 $m=Get-Content -Raw -LiteralPath (Join-Path $RunDirectory 'manifest.json') | ConvertFrom-Json
 if (!$m.coopMenuDemo -or @($m.pids).Count -ne 2) {throw 'Expected two isolated LAN-menu roles.'}
 if ($m.coopMenuAutoPress) {
-    & (Join-Path $PSScriptRoot 'verify_campaign_independent_travel_qa.ps1') $RunDirectory
+    if ($m.agreeJourneyCheckpoint) {
+        & (Join-Path $PSScriptRoot 'verify_campaign_journey_agreement_qa.ps1') $RunDirectory -RequireTransportFrontier
+    } else {
+        & (Join-Path $PSScriptRoot 'verify_campaign_independent_travel_qa.ps1') $RunDirectory
+    }
 }
 foreach ($s in 'A','B') {
     $base=Join-Path $RunDirectory $s

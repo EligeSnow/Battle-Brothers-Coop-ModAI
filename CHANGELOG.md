@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запуск двух меню на одном ПК / Open both menus on one PC
+
+- RU: Один сценарий запускает две изолированные копии с меню LAN без настройки адресов и ключей пользователем. Автоматический прогон прошёл от меню до общего боя и согласованной записи пары сохранений.
+- EN: One script starts the two isolated LAN-menu copies without manual address or key setup. Its automated regression completed the menu, shared battle, and agreed save writes.
+
 ## Параллельный прогон тестов / Parallel regression tests
 
 - RU: Пять независимых тестов можно запускать одновременно через CTest. В релизе теперь выполняются те же проверки, что и в отладочной сборке. Все пять прошли на Windows в режиме Release.

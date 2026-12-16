@@ -57,3 +57,9 @@ From the project directory in PowerShell 7, run `pwsh -STA -File .\start_bbcoop_
 После запуска двух подготовленных копий через панель каждый игрок выбирает **LAN Co-op (test)** в главном меню. Это открывает уже подготовленную сессию: роли, частные адреса и ключи вводятся в панели, не в игре. Для запуска без панели укажите `-CoopMenuDemo -Visible` обеим ролям и вычислите отпечаток с `-CoopMenuDemo`. Требуется локальный извлечённый модуль главного меню точной проверенной версии: он не включён в репозиторий. Обычная установка игры не меняется. Режим рассчитан на обычную закрытую локальную сеть; Radmin VPN здесь ещё не проверялся.
 
 After launching both prepared copies using the panel, select **LAN Co-op (test)** in each game's main menu. This enters the prepared session: roles, private addresses and keys are configured in the panel, not the game. For script-only launch, use `-CoopMenuDemo -Visible` for both roles and compute their fingerprints with `-CoopMenuDemo`. This requires the locally extracted menu module from the exact reviewed game version; it is not included in the repository. The normal game installation is unchanged. The mode targets a regular private LAN; Radmin VPN has not been tested.
+
+## Два окна на одном ПК / Two windows on one PC
+
+`start_bbcoop_lan_menu_local_qa.ps1 -SourceRun '<isolated QA source run>'` подготавливает два окна на одном компьютере. Адреса и временный ключ для этого теста вручную не нужны. Нажмите **LAN Co-op (test)** в обоих окнах. `-ValidateOnly` только проверяет подготовку, а `-Automated` прогоняет сценарий и закрывает только свои тестовые окна.
+
+`start_bbcoop_lan_menu_local_qa.ps1 -SourceRun '<isolated QA source run>'` opens two local test windows. No manual addresses or temporary keys are needed for this test. Select **LAN Co-op (test)** in each window. `-ValidateOnly` checks prerequisites only; `-Automated` runs the scenario and closes only its QA windows.

@@ -1183,6 +1183,28 @@ int __cdecl coopNativeConfirmScopedVictory(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeWithdrawVerifiedGuestCompany(void* vm)
+{
+    std::string battle;
+    const char* reply = "REJECT";
+    if (readNativeStringArgument(vm, battle, 20)) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto view = gNetworkHost->snapshot();
+            // The game layer calls this after comparing the native retreat
+            // roster and its authenticated guest acknowledgement.
+            if (view.sharedScopedEncounter() && battle == std::to_string(view.bEncounter.id) &&
+                gNetworkHost->withdrawVerifiedCompany(view.bEncounter.id, bbcoop::protocol::PartyId::B)) {
+                pollNetworkLocked();
+                reply = "ACK";
+            }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
 int __cdecl coopNativeEncounterSnapshot(void* vm)
 {
     std::string reply = "UNAVAILABLE";
@@ -1484,7 +1506,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeTakeGuestScopedVictory", &coopNativeTakeGuestScopedVictory);
     const bool victoryConfirmReady = victoryTakeReady && registerCoopNative(
         vm, "coopNativeConfirmScopedVictory", &coopNativeConfirmScopedVictory);
-    const bool stateReady = victoryConfirmReady && registerCoopNative(
+    const bool withdrawalReady = victoryConfirmReady && registerCoopNative(
+        vm, "coopNativeWithdrawVerifiedGuestCompany", &coopNativeWithdrawVerifiedGuestCompany);
+    const bool stateReady = withdrawalReady && registerCoopNative(
         vm, "coopNativeSessionState", &coopNativeSessionState);
     const bool assetsReady = stateReady && registerCoopNative(
         vm, "coopNativePublishCompanyAssets", &coopNativePublishCompanyAssets);

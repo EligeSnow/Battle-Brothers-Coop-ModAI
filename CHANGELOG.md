@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выход отряда гостя без конца боя / Guest company leaves while combat continues
+
+- RU: В отдельной проверке все четыре бойца гостя вышли с края, а гость вернулся на карту с тем же отрядом без добычи и прошёл на соседнюю клетку. Хост остался в бою, перевёл ход и увидел новое положение гостя. Эта проверка ещё не вошла в Setup v5.
+- EN: All four guest fighters withdrew at the edge. The guest returned to the map with the same roster and no loot and moved one tile. The host advanced their active battle and received the guest's new world position. This fixture is not included in Setup v5.
+
 ## Setup v5 Preview: продолжение после боя / Resume after the preview battle
 
 - RU: Хост и гость теперь подтверждают один контрольный снимок после боя и заново загружают каждый свой файл. На двух локальных клиентах проверены то же состояние боя, личное здоровье и экипировка, пауза только от хоста и движение гостя после продолжения. Это пробная версия, не подтверждение игры на двух физических ПК.

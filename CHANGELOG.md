@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Ведущая роль отдельного боя / Per-encounter tactical authority
+
+- RU: В модели у каждого боя свой ведущий отряд. Если он выходит, управление переходит остающемуся; вернувшееся подкрепление не забирает его обратно. Проверено отдельно от сцены боя и глобальной паузы.
+- EN: Each encounter has its own tactical authority. A withdrawing leader hands it to the remaining company; returning as reinforcement does not reclaim it. This is verified in the assignment model, not yet in the campaign scene.
+
 ## Доставка команды отступления / Retreat request delivery
 
 - RU: Добавил проверяемую доставку заявки гостя только в бою и только принимающему её обработчику. Повтор не создаёт вторую заявку; обычный обработчик атаки её не забирает. Сетевой набор Release прошёл. В интерфейсе игры заявка ещё не включена.

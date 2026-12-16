@@ -18,6 +18,7 @@ struct CombatAssignment {
     std::uint64_t id;
     CombatEntry entry;
     std::optional<CombatEdge> edge;
+    protocol::PartyId tacticalAuthority;
 };
 
 class BattleAssignments {
@@ -33,13 +34,26 @@ public:
         return knownParty(party) && !assignments_[index(party)];
     }
 
+    // Tactical authority follows the party running that battlefield. It is
+    // independent of which computer controls the shared campaign clock.
+    [[nodiscard]] std::optional<Party> tacticalAuthority(std::uint64_t id) const noexcept {
+        for (const auto& entry : assignments_) {
+            if (entry && entry->id == id) return entry->tacticalAuthority;
+        }
+        return std::nullopt;
+    }
+
+    [[nodiscard]] bool mayIssueOutcome(std::uint64_t id, Party party) const noexcept {
+        return knownParty(party) && tacticalAuthority(id) == party;
+    }
+
     [[nodiscard]] bool begin(std::uint64_t id, Party starter, bool consentingAllyNearby) noexcept {
         if (id <= newestId_ || !mayTravel(starter)) return false;
         const Party ally = starter == Party::A ? Party::B : Party::A;
         if (consentingAllyNearby && !mayTravel(ally)) return false;
-        assignments_[index(starter)] = CombatAssignment{id, CombatEntry::Initial, std::nullopt};
+        assignments_[index(starter)] = CombatAssignment{id, CombatEntry::Initial, std::nullopt, starter};
         if (consentingAllyNearby) {
-            assignments_[index(ally)] = CombatAssignment{id, CombatEntry::NearbyAlly, std::nullopt};
+            assignments_[index(ally)] = CombatAssignment{id, CombatEntry::NearbyAlly, std::nullopt, starter};
         }
         newestId_ = id;
         return true;
@@ -47,9 +61,10 @@ public:
 
     [[nodiscard]] bool reinforce(std::uint64_t id, Party party, CombatEdge edge,
                                  bool authoritativeApproach, bool safeTurnBoundary) noexcept {
+        const auto authority = tacticalAuthority(id);
         if (!authoritativeApproach || !safeTurnBoundary || !knownEdge(edge) || !mayTravel(party) ||
-            !contains(id)) return false;
-        assignments_[index(party)] = CombatAssignment{id, CombatEntry::Reinforcement, edge};
+            !authority) return false;
+        assignments_[index(party)] = CombatAssignment{id, CombatEntry::Reinforcement, edge, *authority};
         return true;
     }
 
@@ -57,6 +72,11 @@ public:
         const auto current = assignment(party);
         if (!exitedByVerifiedEdge || !current || current->id != id) return false;
         assignments_[index(party)].reset();
+        if (current->tacticalAuthority == party) {
+            const Party other = party == Party::A ? Party::B : Party::A;
+            auto& survivor = assignments_[index(other)];
+            if (survivor && survivor->id == id) survivor->tacticalAuthority = other;
+        }
         return true;
     }
 
@@ -83,13 +103,6 @@ private:
 
     static constexpr std::size_t index(Party party) noexcept {
         return party == Party::A ? 0u : 1u;
-    }
-
-    [[nodiscard]] bool contains(std::uint64_t id) const noexcept {
-        for (const auto& side : assignments_) {
-            if (side && side->id == id) return true;
-        }
-        return false;
     }
 
     std::array<std::optional<CombatAssignment>, 2> assignments_{};

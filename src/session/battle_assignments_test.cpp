@@ -15,6 +15,8 @@ int main() {
     assert(!battles.begin(2, PartyId::B, true)); // A is not an available companion.
     assert(battles.begin(2, PartyId::B, false));
     assert(battles.assignment(PartyId::A)->id == 1 && battles.assignment(PartyId::B)->id == 2);
+    assert(battles.mayIssueOutcome(1, PartyId::A) && !battles.mayIssueOutcome(1, PartyId::B));
+    assert(battles.mayIssueOutcome(2, PartyId::B) && !battles.mayIssueOutcome(2, PartyId::A));
     assert(!battles.reinforce(1, PartyId::B, CombatEdge::East, true, true));
     assert(!battles.finishRetreat(2, PartyId::A, true));
     assert(battles.finishBattle(2) && battles.mayTravel(PartyId::B));
@@ -37,5 +39,14 @@ int main() {
     assert(!battles.assignment(PartyId::A)->edge && !battles.assignment(PartyId::B)->edge);
     assert(battles.finishBattle(3));
     assert(battles.mayTravel(PartyId::A) && battles.mayTravel(PartyId::B));
+    assert(battles.begin(4, PartyId::A, true));
+    assert(battles.mayIssueOutcome(4, PartyId::A));
+    assert(battles.finishRetreat(4, PartyId::A, true));
+    assert(!battles.mayIssueOutcome(4, PartyId::A) && battles.mayIssueOutcome(4, PartyId::B));
+    assert(battles.reinforce(4, PartyId::A, CombatEdge::North, true, true));
+    assert(battles.mayIssueOutcome(4, PartyId::B)); // original leader does not retake authority on arrival
+    assert(battles.finishRetreat(4, PartyId::B, true));
+    assert(battles.mayIssueOutcome(4, PartyId::A) && !battles.mayIssueOutcome(4, PartyId::B));
+    assert(battles.finishBattle(4) && !battles.tacticalAuthority(4));
     std::cout << "BB_BATTLE_ASSIGNMENTS=PASS\n";
 }

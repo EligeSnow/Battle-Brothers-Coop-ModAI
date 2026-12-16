@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запуск роли в переносимой среде / Role launch in the portable runtime
+
+- RU: Запуск хоста и гостя больше не зависит от отсутствующего CimCmdlets. Для подтверждения изолированного клиента проверяются PID, путь к игре и загруженный мост кооператива. Проверка в чистой переносимой среде дошла до намеренной проверки рабочего стола, не запуская игру.
+- EN: Host and guest launch no longer require the unavailable CimCmdlets module. The launcher checks the isolated client's PID, game path, and loaded co-op bridge. The clean portable-runtime check reached the intentional desktop guard without starting the game.
+
 ## Запуск после получения мира / Launch after receiving the world
 
 - RU: Диагностика сохраняет признак подтверждённой передачи, который нужен запускатору гостя. Одновременно проверяются сообщение штатного приёмника, длина файла и SHA-256. Прогон дошёл до намеренной проверки окна, а тест с неверной длиной был отклонён.

@@ -66,7 +66,8 @@ if ($LocalIPv4 -ceq $PeerIPv4) { throw 'Give each role a separate address.' }
 if ((Get-FileHash -LiteralPath $testExe).Hash -cne $expectedExe) {
     throw 'Only the pinned isolated Battle Brothers GOG 1.5.0.15 executable is accepted.'
 }
-$existing=@(Get-CimInstance Win32_Process -Filter "name='BattleBrothers.exe'" -ErrorAction Stop)
+# The packaged PowerShell intentionally carries no CimCmdlets module.
+$existing=@(Get-Process BattleBrothers -ErrorAction SilentlyContinue)
 if ($LocalPartnerRun) {
     if ($Private -or $Role -ne 'B') { throw 'A local partner is only supported for the guest in the loopback test.' }
     $other=(Resolve-Path -LiteralPath $LocalPartnerRun).ProviderPath
@@ -80,8 +81,11 @@ if ($LocalPartnerRun) {
         [bool]$m.coopMenuDemo -ne [bool]$CoopMenuDemo -or
         [bool]$m.coopMenuAutoPress -ne [bool]$CoopMenuAutoPress -or
         [string]$m.sessionTag -cne [string]$SessionTag -or [string]$m.sessionBuild -cne [string]$SessionBuild -or
-        $existing.Count -ne 1 -or $existing[0].ProcessId -ne $m.pid -or
-        $existing[0].ExecutablePath -cne $testExe) { throw 'The existing game is not the matching isolated host.' }
+        $existing.Count -ne 1 -or $existing[0].Id -ne $m.pid -or
+        $existing[0].Path -cne $testExe -or
+        @($existing[0].Modules|Where-Object FileName -CEq (Join-Path $other 'bb-coop-bridge.dll')).Count -ne 1) {
+        throw 'The existing game is not the matching isolated host.'
+    }
 } elseif ($existing.Count -ne 0) {
     throw 'Close existing Battle Brothers windows before starting a separate role.'
 }
@@ -170,16 +174,18 @@ $arguments=@($root,$dll,'--launch','--anchor-hwnd',$AnchorHwnd)
 if (!$Visible) { $arguments+='--minimized' }
 & (Join-Path $build 'bb-coop-launcher.exe') @arguments
 if ($LASTEXITCODE -ne 0) { throw 'The isolated role client did not start.' }
-$oldPids=@($existing | ForEach-Object ProcessId)
+$oldPids=@($existing | ForEach-Object Id)
 $started=@()
-for($i=0;$i -lt 12 -and $started.Count -eq 0;$i++){
-    $started=@(Get-CimInstance Win32_Process -Filter "name='BattleBrothers.exe'" |
-        Where-Object {$_.ExecutablePath -ceq $testExe -and $_.ProcessId -notin $oldPids})
+for($i=0;$i -lt 60 -and $started.Count -eq 0;$i++){
+    $started=@(Get-Process BattleBrothers -ErrorAction SilentlyContinue | Where-Object {
+        $_.Path -ceq $testExe -and $_.Id -notin $oldPids -and
+            @($_.Modules|Where-Object FileName -CEq $dll).Count -eq 1
+    })
     if ($started.Count -eq 0) { Start-Sleep -Milliseconds 250 }
 }
 if ($started.Count -ne 1) { throw 'Could not identify exactly one new isolated role process.' }
-@{run=$run;role=$Role;pid=$started[0].ProcessId;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;coopMenuDemo=[bool]$CoopMenuDemo;coopMenuAutoPress=[bool]$CoopMenuAutoPress;sessionTag=$SessionTag;sessionBuild=$SessionBuild;
+@{run=$run;role=$Role;pid=$started[0].Id;testExe=$testExe;private=[bool]$Private;reviewedScenario=[bool]$ReviewedScenario;manualDemo=[bool]$ManualDemo;sharedPatrolDemo=[bool]$SharedPatrolDemo;journeyAgreementDemo=[bool]$JourneyAgreementDemo;coopMenuDemo=[bool]$CoopMenuDemo;coopMenuAutoPress=[bool]$CoopMenuAutoPress;sessionTag=$SessionTag;sessionBuild=$SessionBuild;
     port=$Port;local=$LocalIPv4;peer=$PeerIPv4;worldHash=$WorldSha256.ToUpperInvariant()} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $run 'manifest.json') -Encoding utf8
 "BB_ROLE_RUN=$run"
-"BB_ROLE_PID=$($started[0].ProcessId)"
+"BB_ROLE_PID=$($started[0].Id)"

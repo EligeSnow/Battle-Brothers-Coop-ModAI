@@ -78,4 +78,16 @@ $b=@'
 			}
 '@
 Replace-Unique $a $b
+$a=@"
+			state.setScenario(scenario);
+"@
+$b=@"
+			state.setScenario(scenario);
+			// Scenario combat bypasses loading_screen_onScreenShown, which normally hides WorldState.
+			// Use the full state lifecycle: it hides world rendering, HUD and world entry points.
+			this.hide();
+			if (this.isVisible()) throw "campaign-world-still-visible";
+			this.logInfo("COOP_QA_CAMPAIGN_WORLD_HIDDEN role=" + _s.Role);
+"@
+Replace-Unique $a $b
 [IO.File]::WriteAllText($World,$s)

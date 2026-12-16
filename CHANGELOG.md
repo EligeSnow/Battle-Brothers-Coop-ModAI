@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Изоляция карты во время боя / Isolate the campaign map during battle
+
+- RU: При входе в совместный бой глобальная карта скрывается штатным переходом. Локальный прогон на двух клиентах подтвердил переход в бой, возврат на карту и раздельное сохранение.
+- EN: Co-op combat entry hides the campaign map through its normal state lifecycle. A two-client local run verified battle entry, return to the map, and separate saves.
+
 ## Единый Setup v2 / Single Setup v2
 
 - RU: Все проверенные правки включены в один установщик. Он ставит кооператив в отдельную папку `Battle Brothers Co-op v2`, без файлов игры в самом EXE. Две независимые установки дали 182 побайтово одинаковых файла кооператива; запускатор и регрессионный тест работают в переносимой среде.

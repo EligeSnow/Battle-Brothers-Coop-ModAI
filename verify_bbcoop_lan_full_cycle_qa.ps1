@@ -84,9 +84,10 @@ try{
             if($h -match 'COOP_QA_CAMPAIGN_TACTICAL_FAILED[^<]*|COOP_QA_BOOTSTRAP_FAILED[^<]*|Script Error'){throw $Matches[0]}
             $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")
             $stamp=[regex]::Matches($h,"COOP_QA_CAMPAIGN_JOURNEY_FRONTIER role=party_$s (F1;[^<]+)(?=<)")
+            $hidden=[regex]::Matches($h,"COOP_QA_CAMPAIGN_WORLD_HIDDEN role=party_$s(?=<)")
             $patrol=[regex]::Matches($h,"COOP_QA_CAMPAIGN_PATROL_COMPLETE role=party_$s ")
             $saved=Join-Path $folder "savegames\bbcoop_qa_campaign_journey_$s.sav"
-            if($return.Count -eq 1 -and $patrol.Count -eq 1 -and $stamp.Count -eq 1 -and
+            if($hidden.Count -eq 1 -and $return.Count -eq 1 -and $hidden[0].Index -lt $return[0].Index -and $patrol.Count -eq 1 -and $stamp.Count -eq 1 -and
                $return[0].Index -lt $stamp[0].Index -and (Test-Path -LiteralPath $saved -PathType Leaf)){
                 $witness+=$stamp[0].Groups[1].Value
             }

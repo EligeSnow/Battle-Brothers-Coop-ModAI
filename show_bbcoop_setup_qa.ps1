@@ -50,7 +50,12 @@ $browse.Add_Click({
 $install=[pscustomobject]@{Process=$null;Stdout=$null;Stderr=$null}
 $timer=[Windows.Forms.Timer]::new()
 $timer.Interval=500
-$defaultDestination=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v3'
+$scopeMarker=Join-Path $PSScriptRoot 'scoped-preview-v4.marker'
+$installName=if((Test-Path -LiteralPath $scopeMarker -PathType Leaf) -and
+    [IO.File]::ReadAllText($scopeMarker).Trim() -ceq 'BB-COOP-SCOPED-PREVIEW-1'){
+    'Battle Brothers Co-op v4'
+}else{'Battle Brothers Co-op v3'}
+$defaultDestination=Join-Path $env:LOCALAPPDATA $installName
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory
     if($before.Name -cne 'Battle Brothers - COOP TEST') {throw 'Use only the dedicated local game for the setup self-test.'}

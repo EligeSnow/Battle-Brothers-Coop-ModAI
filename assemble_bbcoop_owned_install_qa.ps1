@@ -65,7 +65,15 @@ $runtime=@(
     'verify_bbcoop_local_private_interface_qa.ps1',
     'verify_campaign_save_roundtrip_qa.ps1'
 )
-foreach($rel in $runtime){
+$scopeMarker=Join-Path $PSScriptRoot 'scoped-preview-v4.marker'
+if(Test-Path -LiteralPath $scopeMarker -PathType Leaf){
+    if((Get-Item -LiteralPath $scopeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($scopeMarker).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
+        throw 'The packaged co-op preview marker does not match.'
+    }
+    $runtime+=@('scoped-preview-v4.marker')+@(& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))
+}
+foreach($rel in ($runtime|Sort-Object -Unique)){
     $from=Join-Path $PSScriptRoot $rel
     $info=Get-Item -LiteralPath $from
     if($info.PSIsContainer -or ($info.Attributes -band [IO.FileAttributes]::ReparsePoint)){

@@ -17,7 +17,7 @@ this.coop_scoped_victory_flow <- {
         return true;
     },
 
-    function acceptNative( _root, _rows, _entities, _const, _gate, _assets, _flags )
+    function acceptNative( _root, _rows, _entities, _const, _gate, _assets, _flags, _retreatRoster=null )
     {
         local ctx=this.m.Ctx;
         if (!this.m.Armed || this.m.Result != null || _gate == null || _gate.m.BattleId != ctx.Encounter ||
@@ -28,7 +28,7 @@ this.coop_scoped_victory_flow <- {
         if (view == null || view.A.Id != ctx.Encounter || view.B.Id != ctx.Encounter ||
             view.A.Opponent != ctx.Opponent || view.B.Opponent != ctx.Opponent ||
             view.A.Authority != "party_B" || view.B.Authority != "party_B") return false;
-        local proof=this.new("scripts/coop_scoped_survivor_state").capture(_rows);
+        local proof=this.new("scripts/coop_scoped_survivor_state").capture(_rows,_retreatRoster);
         if (proof == null) return false;
         local seed=_root.coopNativeSessionSeed(), doc="WV1;seed="+seed+";id="+ctx.Encounter+
             ";opponent="+ctx.Opponent+";epoch="+_gate.m.LastEpoch+";digest="+proof.Digest+";nonce=91";

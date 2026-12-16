@@ -163,6 +163,14 @@ if ($CoopMenuDemo) {
         Add-Content -LiteralPath $menuFlags -Value 'this.getroottable().CoopQAMenuAutoPress <- true;' -Encoding utf8
     }
 }
+$scopeMarker=Join-Path $PSScriptRoot 'scoped-preview-v4.marker'
+if ($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
+    if((Get-Item -LiteralPath $scopeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($scopeMarker).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
+        throw 'The packaged co-op preview marker does not match.'
+    }
+    & (Join-Path $PSScriptRoot 'update_campaign_scoped_preview_runtime_qa.ps1') $mod
+}
 if ($ManualDemo) {
     Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQACampaignManualAttack <- true;' -Encoding utf8
 }

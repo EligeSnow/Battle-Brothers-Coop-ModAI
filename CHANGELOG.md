@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Setup v4 Preview: пробный бой из чистой установки / Clean-install battle preview
+
+- RU: Добавлена отдельная сборка пробного режима v4 с проверкой совместимости. Две чистые установки совпали, а из точной установленной версии два локальных клиента вошли в бой, дождались команд, сыграли до победы и создали отдельные сохранения. Два физических ПК и продолжение через меню v4 ещё не проверены.
+- EN: Added a separate v4 preview build and compatibility fingerprint. Two clean installs matched, and the exact installed version entered the shared battle on two local clients, waited for orders, won and wrote separate saves. Physical two-PC play and menu Resume are not verified.
+
 ## Отступление отдельного бойца / Individual fighter withdrawal
 
 - RU: Гость довёл своего бойца до края и нажал Retreat. Боец остался жив, вышел с поля на обоих клиентах, а бой продолжился с бойцом хоста. Из середины поля и за чужого бойца запрос не проходит. Это выход одного бойца, не всего отряда.

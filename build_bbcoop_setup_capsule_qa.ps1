@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory=$true)][string]$Recipe,
     [Parameter(Mandatory=$true)][string]$NativeDirectory,
     [Parameter(Mandatory=$true)][string]$StockDirectory,
-    [Parameter(Mandatory=$true)][string]$RuntimeDirectory
+    [Parameter(Mandatory=$true)][string]$RuntimeDirectory,
+    [switch]$ScopedPreview
 )
 $ErrorActionPreference='Stop'
 $layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
@@ -113,6 +114,12 @@ try{
             }
             $scripts+=$patchSource.Replace('/','\')
         }
+    }
+    if($ScopedPreview){
+        $scopeMarker=Join-Path $stage 'scoped-preview-v4.marker'
+        [IO.File]::WriteAllText($scopeMarker,'BB-COOP-SCOPED-PREVIEW-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $scopeMarker ($project+'scoped-preview-v4.marker')
+        $scripts+=@(& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))
     }
     $scripts=@($scripts | Sort-Object -Unique)
     foreach($rel in $scripts){

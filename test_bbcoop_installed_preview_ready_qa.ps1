@@ -1,0 +1,95 @@
+[CmdletBinding()]
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions)
+$ErrorActionPreference='Stop'
+$root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
+if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
+   ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
+    throw 'Only an isolated installed co-op test copy can be verified.'
+}
+if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){throw 'Existing game: skip preview verification.'}
+$project=Join-Path $root 'local\coop-campaign-1.5.0.15'
+$build="$project-build"
+if([IO.File]::ReadAllText((Join-Path $project 'scoped-preview-v4.marker')).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
+    throw 'The installed package is not the reviewed preview build.'
+}
+$source=(Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath
+$runner=Join-Path $project 'verify_bbcoop_preview_ready_runner_qa.ps1'
+$transfer=Join-Path $project 'start_bootstrap_transfer_qa.ps1'
+$rolePath=Join-Path $project 'start_bbcoop_role_qa.ps1'
+$actionProbe=Join-Path $project 'test_bbcoop_installed_preview_action_overlay_qa.ps1'
+$roleBackup=$null
+if((Test-Path -LiteralPath $runner) -or (Test-Path -LiteralPath $transfer) -or (Test-Path -LiteralPath $actionProbe)){
+    throw 'Refusing to overwrite an existing installation file.'
+}
+$old=[IO.File]::ReadAllText((Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1')).Replace([string][char]13,'')
+$needle='(?s)            \$return=\[regex\]::Matches.+?        if\(\$witness.Count -eq 2\)\{break\}'
+if([regex]::Matches($old,$needle).Count -ne 1){throw 'Preview proof seam missing in the isolated harness.'}
+$proof=@'
+            $ready=[regex]::Matches($h,"COOP_PREVIEW_INPUT_READY role=party_$s(?=<)")
+            $scope=[regex]::Matches($h,"COOP_DYNAMIC_QA_READY role=party_$s localControls=\d+ (DYN1;[^<]+)(?=<)")
+            if($h -match 'COOP_PREVIEW_BATTLE_STOPPED|COOP_PREVIEW_VICTORY|COOP_PREVIEW_WORLD_SAVED'){
+                throw 'Preview made progress before receiving any player input.'
+            }
+            if($ready.Count -eq 1 -and $scope.Count -eq 1){
+                $witness+=$scope[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){
+            if($null -eq $bothReady){$bothReady=[DateTime]::UtcNow}
+            elseif(([DateTime]::UtcNow-$bothReady).TotalSeconds -ge 2){break}
+        }
+'@
+if($RunGameActions){
+    $proof=@'
+            $idle=[regex]::Matches($h,"COOP_PREVIEW_IDLE_CONFIRMED role=party_$s(?=<)")
+            $actions=[regex]::Matches($h,"COOP_PREVIEW_QA_ACTION role=party_$s kind=(move|melee|turn|enemy) epoch=\d+(?=<)")
+            $victory=[regex]::Matches($h,"COOP_PREVIEW_VICTORY role=party_$s (WV1;[^<]+)(?=<)")
+            $saved=[regex]::Matches($h,"COOP_PREVIEW_WORLD_SAVED role=party_$s result=(WV1;[^< ]+) hpLoss=\d+ armorLoss=\d+(?=<)")
+            $file=Join-Path $folder "savegames\bbcoop_qa_campaign_result_$s.sav"
+            if($idle.Count -eq 1 -and $actions.Count -gt 1 -and $victory.Count -eq 1 -and $saved.Count -eq 1 -and
+                $victory[0].Groups[1].Value -ceq $saved[0].Groups[1].Value -and (Test-Path -LiteralPath $file -PathType Leaf)){
+                $witness+=$victory[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+}
+$code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
+$code=$code.Replace('    $end=(Get-Date).AddSeconds(125)','    $bothReady=$null; $end=(Get-Date).AddSeconds(160)')
+$code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
+    $(if($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
+$form=$null
+try{
+    [IO.File]::WriteAllText($runner,$code)
+    [IO.File]::Copy((Join-Path $source 'start_bootstrap_transfer_qa.ps1'),$transfer,$false)
+    if($RunGameActions){
+        $roleBackup=[IO.File]::ReadAllBytes($rolePath)
+        $launch=[IO.File]::ReadAllText($rolePath).Replace([string][char]13,'')
+        $seam='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_preview_runtime_qa.ps1'') $mod'
+        if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
+        [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
+        $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
+            '    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod')
+        [IO.File]::WriteAllText($rolePath,$launch)
+    }
+    Add-Type -AssemblyName System.Windows.Forms
+    $form=[Windows.Forms.Form]::new()
+    $form.Text='Battle Brothers preview readiness verification'
+    $form.ShowInTaskbar=$false
+    $form.Opacity=0
+    $form.Show()
+    [Windows.Forms.Application]::DoEvents()
+    $hwnd=[string]$form.Handle
+    & (Join-Path $build 'bb-coop-desktop-check.exe') $hwnd
+    if($LASTEXITCODE -ne 0){throw 'The isolated test window did not validate.'}
+    $fresh=@(& (Join-Path $project 'prepare_bbcoop_fresh_world_qa.ps1') -AnchorHwnd $hwnd)
+    $rows=@($fresh|Where-Object {$_ -is [string] -and $_.StartsWith('BB_FRESH_SOURCE_RUN=',[StringComparison]::Ordinal)})
+    if($rows.Count -ne 1){throw 'The exact installed package did not prepare a fresh world.'}
+    "BB_V4_TEST_LOCAL_WORLD=$($rows[0].Substring('BB_FRESH_SOURCE_RUN='.Length))"
+    & $runner -SourceRun $rows[0].Substring('BB_FRESH_SOURCE_RUN='.Length) -AnchorHwnd $hwnd
+}
+finally{
+    if($form){$form.Close();$form.Dispose()}
+    if($null -ne $roleBackup){[IO.File]::WriteAllBytes($rolePath,$roleBackup)}
+    foreach($f in @($runner,$transfer,$actionProbe)){if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -LiteralPath $f}}
+}

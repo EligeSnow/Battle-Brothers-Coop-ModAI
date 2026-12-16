@@ -9,18 +9,27 @@ this.coop_scoped_survivor_state <- {
             _hp.tointeger() == _hp && _cap.tointeger() == _cap;
     },
 
-    function capture( _rows )
+    function capture( _rows, _retreatRoster=null )
     {
         if (typeof _rows != "array" || _rows.len() < 2 || _rows.len() > 128) return null;
         local itemCodec=this.new("scripts/coop_tactical_kit_state"),
             itemState=this.new("scripts/coop_tactical_gear_result");
-        local by={ party_A=[], party_B=[] }, seen={}, canon="";
+        local by={ party_A=[], party_B=[] }, seen={}, canon="", offmap={};
+        if (_retreatRoster != null)
+            foreach (a in _retreatRoster.getAll())
+            {
+                if (a == null || !a.isAlive() || a.isPlacedOnMap() || a.getID() in offmap) return null;
+                offmap[a.getID()] <- true;
+            }
         foreach (row in _rows)
         {
             if (!(row.Company in by) || row.Slot != by[row.Company].len()+1 || row.Slot > 64 ||
                 typeof row.WorldActorId != "integer" || row.WorldActorId == 0 ||
                 typeof row.NameHex != "string" || row.NameHex.len() == 0 ||
-                row.Actor == null || !row.Actor.isAlive() || !row.Actor.isPlacedOnMap()) return null;
+                row.Actor == null || !row.Actor.isAlive()) return null;
+            local detached=!row.Actor.isPlacedOnMap();
+            if (detached && !(row.Actor.getID() in offmap)) return null;
+            if (detached) delete offmap[row.Actor.getID()];
             local identity=row.Company+":"+row.WorldActorId;
             if (identity in seen) return null;
             seen[identity] <- true;
@@ -29,9 +38,10 @@ this.coop_scoped_survivor_state <- {
             if (!this.health(hp,cap) || entries == null) return null;
             foreach (entry in entries) rest.push({state=entry.state});
             by[row.Company].push({ Id=row.WorldActorId, Name=row.NameHex, HP=hp.tointeger(), Cap=cap.tointeger(), Gear=rest });
-            canon+=";"+identity+","+row.Slot+","+row.NameHex+","+hp.tointeger()+","+cap.tointeger()+"|"+itemState.key(rest);
+            canon+=";"+identity+","+row.Slot+","+row.NameHex+","+hp.tointeger()+","+cap.tointeger()+","+
+                (detached ? "retreated" : "present")+"|"+itemState.key(rest);
         }
-        if (by.party_A.len() == 0 || by.party_B.len() == 0) return null;
+        if (by.party_A.len() == 0 || by.party_B.len() == 0 || offmap.len() != 0) return null;
         local digest=0;
         for (local i=0;i<canon.len();++i) digest=(digest*37+canon[i])%65521;
         return { By=by, Digest=digest };

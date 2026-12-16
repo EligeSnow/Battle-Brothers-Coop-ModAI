@@ -74,6 +74,21 @@ if ($CoopMenuDemo) {
     $rows.Add('co-op.menu-transform:'+(Get-FileHash -LiteralPath $update -Algorithm SHA256).Hash)
     $rows.Add('game.menu-module-text:'+$baseModuleHash)
 }
+$scopeMarker=Join-Path $PSScriptRoot 'scoped-preview-v4.marker'
+if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
+    if((Get-Item -LiteralPath $scopeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($scopeMarker).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
+        throw 'The packaged co-op preview marker does not match.'
+    }
+    $rows.Add('scenario.scoped-preview:'+(Get-FileHash -LiteralPath $scopeMarker -Algorithm SHA256).Hash)
+    foreach($name in (& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))){
+        $file=Join-Path $PSScriptRoot $name
+        if((Get-Item -LiteralPath $file).Attributes -band [IO.FileAttributes]::ReparsePoint){
+            throw 'A co-op preview input refers outside the reviewed package.'
+        }
+        $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
+    }
+}
 $manifestReader=Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1'
 $rows.Add('co-op.runtime-manifest:'+(Get-FileHash -LiteralPath $manifestReader -Algorithm SHA256).Hash)
 foreach ($entry in (& $manifestReader $mod)) {

@@ -51,6 +51,13 @@ foreach ($role in @('A','B')) {
             $oldQuery[0].Index -ge $newQuery[0].Index -or $newQuery[0].Index -ge $travel[0].Index) {
             throw "$role did not see stale and successful preview requests for the same offer."
         }
+        if ($m.contractPreviewUI -and $role -eq 'B') {
+            $selected=[regex]::Matches($text,'COOP_QA_CAMPAIGN_CONTRACT_PREVIEW_SELECTED role=party_B offer=(\d+)')
+            if ($selected.Count -ne 1 -or $selected[0].Groups[1].Value -cne $newQuery[0].Groups[1].Value -or
+                $selected[0].Index -le $shown[0].Index -or $selected[0].Index -ge $oldQuery[0].Index) {
+                throw 'The verified contract preview must match the guest UI selection.'
+            }
+        }
         $preview[$role]=$newQuery[0].Groups[1].Value
     }
     $facts[$role]=($row[0].Groups.Value | Select-Object -Skip 1) -join ','
@@ -66,3 +73,4 @@ if ($m.contractPreview) {
     if ($preview.A -cne $preview.B) {throw 'The two clients did not agree on the previewed offer.'}
     "BB_CONTRACT_PREVIEW=PASS offer=$($preview.A) stale=REJECTED current=VERIFIED"
 }
+if ($m.contractPreviewUI) { "BB_CONTRACT_PREVIEW_UI=PASS offer=$($preview.B)" }

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выбор карточки на экране / Select an offer on screen
+
+- RU: В автоматическом тесте вторая кнопка гостевого экрана запросила именно второе предложение. Хост вернул соответствующую карточку, затем оба клиента прошли бой. Это просмотр, не принятие контракта.
+- EN: In the automated test, the second button on the guest screen requested the second offer. The host returned its matching data and both clients completed a battle. This is a preview, not acceptance.
+
 ## Запрос просмотра контракта / Contract preview request
 
 - RU: На карте гость запросил конкретное предложение. Хост отклонил запрос старой версии и вернул точную карточку для актуальной. Запрос не принимает контракт и недоступен во время боя. Автоматический тест завершился общим боем.

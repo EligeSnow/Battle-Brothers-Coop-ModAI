@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Восстановление после разрыва на карте / Recovery after a map disconnect
+
+- RU: В локальном тесте гость вышел после сохранения второй точки. Хост обнаружил разрыв, обе пары остались неизменны. После полного перезапуска оба игрока загрузили последнюю пару с правильными позициями и отрядами. Это восстановление через перезапуск, не переподключение без выхода.
+- EN: In the local test, the guest exited after the second checkpoint. The host detected the disconnect, and neither pair changed. After a full restart, both players restored the latest pair with the right positions and rosters. This is restart-based recovery, not an in-place reconnect.
+
 ## Автоматический выбор последней точки / Automatic latest checkpoint selection
 
 - RU: Тест выбирает последнюю опубликованную пару и проверяет её до запуска. Повреждённая новая точка не вызывает молчаливого отката. На целой паре оба клиента автоматически восстановили второе поколение.

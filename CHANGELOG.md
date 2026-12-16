@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Повторный запуск из отдельной установки / Restart from an isolated install
+
+- RU: Тест повторной загрузки теперь работает из тестовой установки, а не только из дерева разработки. После полного закрытия обе роли восстановили свои файлы, позиции и экипировку; неверная сессия и сборка отклонены.
+- EN: The cold restart test now runs from an isolated game installation. After restart, both roles restored their own saves, positions and gear; mismatched session and build identifiers were rejected.
+
 ## Подключение паузы в игре / In-game shared pause
 
 - RU: Кнопка паузы и её клавиатурный обработчик используют одно правило хоста. В игровом тесте гость не смог продолжить мир через свои кнопки, затем хост продолжил и оба клиента прошли бой. Ускорение времени пока отключено в кооперативе.

@@ -1,6 +1,8 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$StagedPair,[switch]$ProtectedLobby)
+param([Parameter(Mandatory=$true)][string]$StagedPair,[switch]$ProtectedLobby,[ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd)
 $ErrorActionPreference='Stop'
+$layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
+$roleRoot=Join-Path $layout.Build 'role-qa'
 & (Join-Path $PSScriptRoot 'verify_bbcoop_tagged_checkpoint_qa.ps1') -StagedPair $StagedPair
 $m=Get-Content -Raw -LiteralPath (Join-Path $StagedPair 'manifest.json') | ConvertFrom-Json
 $get=Join-Path $PSScriptRoot 'get_bbcoop_role_checkpoint_qa.ps1'
@@ -29,13 +31,14 @@ function ReadResume($lines) {
     $items=@($lines|Where-Object {$_ -is [string] -and $_.StartsWith('BB_RESUME_ROLE_RUN=',[StringComparison]::Ordinal)})
     if ($items.Count -ne 1){throw 'Expected one isolated resume role.'}
     $r=$items[0].Substring('BB_RESUME_ROLE_RUN='.Length)
-    if ((Split-Path -Parent $r) -cne 'C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build\role-qa'){
+    if ((Split-Path -Parent $r) -cne $roleRoot){
         throw 'Unexpected resume output folder.'
     }
     $r
 }
 try{
     $opts=@{SessionTag=$m.sessionTag;SessionBuild=$m.sessionBuild;ExpectedSnapshot=$a.Snapshot;Port=$port}
+    if($AnchorHwnd){$opts.AnchorHwnd=$AnchorHwnd}
     $runs.A=ReadResume @(& $start @opts -Role A -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1')
     $runs.B=ReadResume @(& $start @opts -Role B -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -LocalPartnerRun $runs.A)
     $end=(Get-Date).AddSeconds(90)
@@ -70,7 +73,7 @@ try{
     if($null -eq $old){Remove-Item Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue}else{$env:BBCOOP_SESSION_KEY=$old}
     foreach($r in $runs.Values){
         $m=Get-Content -Raw -LiteralPath (Join-Path $r 'manifest.json')|ConvertFrom-Json
-        $exe='C:\Games\Battle Brothers - COOP TEST\win32\BattleBrothers.exe'
+        $exe=(Join-Path $layout.Root 'win32\BattleBrothers.exe')
         if($m.run -cne $r -or !$m.resume -or $m.private -or $m.testExe -cne $exe){throw 'Not a verified resume test process.'}
         $q=Get-Process -Id $m.pid -ErrorAction SilentlyContinue
         if(!$q){continue}

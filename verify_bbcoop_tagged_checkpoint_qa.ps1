@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory=$true)][string]$StagedPair)
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build\qa-runs'
+$root=Join-Path ((& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build) 'qa-runs'
 $r=(Resolve-Path -LiteralPath $StagedPair).ProviderPath
 if((Split-Path -Parent $r) -cne $root){throw 'Only a staged QA pair is accepted.'}
 $m=Get-Content -Raw -LiteralPath (Join-Path $r 'manifest.json')|ConvertFrom-Json

@@ -43,15 +43,13 @@ std::string sessionSecret() {
     return key;
 }
 
-std::string address(std::wstring_view raw, bool privateMode) {
+std::string address(std::wstring_view raw) {
     std::string result;
     for (const auto c : raw) {
         require((c >= L'0' && c <= L'9') || c == L'.', "one explicit numeric IPv4 address is required");
         result.push_back(static_cast<char>(c));
     }
-    require(!result.empty() &&
-            bbcoop::transport::isCoopBindAllowed(result, privateMode),
-            "IPv4 address is outside the selected test scope");
+    require(!result.empty(), "expected a numeric IPv4 address");
     return result;
 }
 
@@ -145,13 +143,21 @@ void guestProbe(std::string_view local, std::string_view peer, std::uint16_t por
 } // namespace
 
 int wmain(int argc, wchar_t** argv) try {
-    require(argc == 6, "usage: peer-probe (host|guest) (private|loopback) local-ip peer-ip port");
+    require(argc == 6, "usage: peer-probe (host|guest|validate) (private|loopback) local-ip peer-ip port");
     const std::wstring_view role = argv[1], mode = argv[2];
-    require(role == L"host" || role == L"guest", "invalid probe role");
+    require(role == L"host" || role == L"guest" || role == L"validate", "invalid probe role");
     require(mode == L"private" || mode == L"loopback", "invalid probe scope");
     const bool privateMode = mode == L"private";
-    const auto local = address(argv[3], privateMode), peer = address(argv[4], privateMode);
+    const auto local = address(argv[3]), peer = address(argv[4]);
     require(local != peer, "host and guest must use distinct addresses");
+    require(privateMode ? bbcoop::transport::isPrivateCoopPair(local, peer) :
+                (bbcoop::transport::isCoopBindAllowed(local, false) &&
+                 bbcoop::transport::isCoopBindAllowed(peer, false)),
+            "IPv4 address is outside the selected test scope");
+    if (role == L"validate") {
+        std::cout << "BB_PEER_PROBE_SCOPE=PASS no packets sent\n";
+        return 0;
+    }
     const auto port = portNumber(argv[5], role == L"host" && !privateMode);
     if (role == L"host") hostProbe(local, peer, port, privateMode);
     else guestProbe(local, peer, port, privateMode);

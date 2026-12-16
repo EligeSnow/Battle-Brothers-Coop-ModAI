@@ -276,9 +276,8 @@ bool HostSession::open(std::uint16_t port, std::uint64_t seed,
     }
     if (allowLan) {
         transport::Endpoint expectedPeer;
-        if (secret.size() < 32 || !transport::isCoopBindAllowed(bindIPv4, true) ||
-            !transport::parseEndpoint(std::string(peerIPv4), 1, expectedPeer, reason) ||
-            !transport::isPrivateCoopAddress(expectedPeer.ipv4)) {
+        if (secret.size() < 32 || !transport::isPrivateCoopPair(bindIPv4, peerIPv4) ||
+            !transport::parseEndpoint(std::string(peerIPv4), 1, expectedPeer, reason)) {
             reason = "private host needs one private bind, one permitted private peer and a strong shared secret";
             return false;
         }
@@ -672,8 +671,7 @@ bool GuestSession::open(std::uint16_t localPort, std::string_view hostIPv4,
         return false;
     const bool remoteHost = (ntohl(hostEndpoint_.ipv4) >> 24) != 127;
     if (remoteHost && (secret.size() < 32 ||
-                       !transport::isPrivateCoopAddress(hostEndpoint_.ipv4) ||
-                       !transport::isCoopBindAllowed(bindIPv4, true))) {
+                       !transport::isPrivateCoopPair(bindIPv4, hostIPv4))) {
         reason = "private join needs an explicit private local address and private host; no public connections";
         return false;
     }

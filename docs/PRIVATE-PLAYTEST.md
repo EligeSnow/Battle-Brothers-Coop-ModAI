@@ -75,3 +75,13 @@ After launching both prepared copies using the panel, select **LAN Co-op (test)*
 По умолчанию системных изменений нет. Чтобы кнопки **Host** и **Join** открывали панель с выбранной ролью, сначала запустите `register_bbcoop_menu_route_qa.ps1 -Action ValidateOnly`, затем по своему выбору `-Action Install`. Это отдельная привязка текущего пользователя Windows. Чтобы её убрать, используйте `-Action Remove`; чужая привязка не перезаписывается. Подключение начинается только после отдельного действия в панели. Перед сетевым запуском закройте обычное окно игры.
 
 No system settings change by default. To let **Host** and **Join** open the selected role in the panel, run `register_bbcoop_menu_route_qa.ps1 -Action ValidateOnly`, then opt in with `-Action Install`. This is a separate current-user Windows registration. Revert it with `-Action Remove`; another handler is not overwritten. The network connection starts only after a separate action in the panel. Close the ordinary game window before launching the network session.
+
+## Простое лобби / Simple lobby
+
+На подготовленных копиях одной сборки откройте **Co-op**. Один игрок выбирает **Host**, второй **Join** и видимую игру. Адреса, порты и временные ключи для этого способа вводить не нужно. Если в вашем профиле зарегистрирована привязка меню, можно собрать локальный архив с `-AutoReturn`: после выбора роли главное меню закроется, чтобы кооперативная копия могла запуститься отдельно. Старый ручной запуск оставлен для диагностики.
+
+Устройства должны находиться в одной частной LAN или в одной доверенной сети Radmin VPN. Вариант Radmin выбирает только установленный адаптер Famatech и отклоняет обычные публичные маршруты. Не открывайте порты в Интернет. Второму игроку нужна та же подготовленная версия мода и игры; сам репозиторий не включает файлы игры.
+
+On matching prepared copies, open **Co-op**. One player selects **Host**; the other selects **Join** and chooses a discovered game. No IP, port, or temporary key entry is required. With the optional Windows menu handler installed, locally build the UI archive with `-AutoReturn` to close the title screen when switching to the lobby. The manual launcher remains for diagnostics.
+
+Use the same private LAN or trusted Radmin VPN network. Radmin traffic is allowed only through the verified Famatech adapter and ordinary public routes are refused. No public port forwarding is required. The other player still needs the same prepared game and mod build; this repository does not ship game files.

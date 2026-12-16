@@ -41,7 +41,15 @@ function ConcretePrivate([string]$value) {
         ($a[0] -eq 100 -and $a[1] -ge 64 -and $a[1] -le 127)
 }
 if (!(ConcretePrivate $LocalIPv4) -or !(ConcretePrivate $PeerIPv4) -or $LocalIPv4 -ceq $PeerIPv4) {
-    throw 'Specify two different, concrete private addresses. No public or wildcard binding is supported.'
+    $probe=Join-Path $b 'bb-coop-peer-probe-qa.exe'
+    if ($LocalIPv4 -notmatch '^26\.' -or $PeerIPv4 -notmatch '^26\.' -or
+        !(Test-Path -LiteralPath $probe -PathType Leaf)) {
+        throw 'Specify two different private LAN or verified Radmin addresses. Public/wildcard binding is not supported.'
+    }
+    $scope=@(& $probe validate private $LocalIPv4 $PeerIPv4 $GamePort 2>&1)
+    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS') {
+        throw 'Radmin route not available: verify that both peers are in the same VPN network.'
+    }
 }
 if ($Role -eq 'A') {
     if (!$SourceRun -or $WorldSha256) { throw 'Host must pass SourceRun and cannot override its SHA-256.' }

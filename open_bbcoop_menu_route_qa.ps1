@@ -8,5 +8,5 @@ $role=switch -Regex -CaseSensitive ($Uri) {
     default {throw 'Unsupported co-op menu action.'}
 }
 if ($ValidateOnly) {"BB_MENU_ROUTE_VALID role=$role";return}
-$panel=Join-Path $PSScriptRoot 'start_bbcoop_playtest_panel_qa.ps1'
+$panel=Join-Path $PSScriptRoot 'start_bbcoop_simple_lan_panel_qa.ps1'
 & $panel -InitialRole $role -FromGameMenu

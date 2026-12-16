@@ -48,8 +48,16 @@ function Assert-CoopAddress([string]$value) {
         throw 'The selected scope does not allow this interface.'
     }
 }
-Assert-CoopAddress $LocalIPv4
-Assert-CoopAddress $PeerIPv4
+if ($Private -and $LocalIPv4 -match '^26\.' -and $PeerIPv4 -match '^26\.') {
+    $probe=Join-Path $build 'bb-coop-peer-probe-qa.exe'
+    $scope=@(& $probe validate private $LocalIPv4 $PeerIPv4 $Port 2>&1)
+    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS') {
+        throw 'Radmin route not available for this role.'
+    }
+} else {
+    Assert-CoopAddress $LocalIPv4
+    Assert-CoopAddress $PeerIPv4
+}
 if ($LocalIPv4 -ceq $PeerIPv4) { throw 'Give each role a separate address.' }
 if ((Get-FileHash -LiteralPath $testExe).Hash -cne $expectedExe) {
     throw 'Only the pinned isolated Battle Brothers GOG 1.5.0.15 executable is accepted.'

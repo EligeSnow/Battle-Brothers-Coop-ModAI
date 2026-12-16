@@ -22,7 +22,7 @@ add_library(bb-coop-bridge SHARED
 )
 target_compile_features(bb-coop-bridge PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-bridge PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(bb-coop-bridge PRIVATE bcrypt ws2_32)
+target_link_libraries(bb-coop-bridge PRIVATE bcrypt ws2_32 iphlpapi)
 set_target_properties(bb-coop-bridge PROPERTIES OUTPUT_NAME "bb-coop-bridge")
 
 add_executable(bb-coop-protocol-test
@@ -41,7 +41,7 @@ add_executable(bb-coop-transport-test
 target_compile_features(bb-coop-transport-test PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-transport-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(bb-coop-transport-test PRIVATE src/protocol src/transport)
-target_link_libraries(bb-coop-transport-test PRIVATE ws2_32)
+target_link_libraries(bb-coop-transport-test PRIVATE ws2_32 iphlpapi)
 
 add_executable(bb-coop-host-test
   src/protocol/coop_protocol.cpp
@@ -52,7 +52,7 @@ add_executable(bb-coop-host-test
 target_compile_features(bb-coop-host-test PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-host-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(bb-coop-host-test PRIVATE src/protocol src/transport src/session)
-target_link_libraries(bb-coop-host-test PRIVATE ws2_32)
+target_link_libraries(bb-coop-host-test PRIVATE ws2_32 iphlpapi)
 
 add_executable(bb-coop-network-test
   src/protocol/coop_protocol.cpp
@@ -64,7 +64,7 @@ add_executable(bb-coop-network-test
 target_compile_features(bb-coop-network-test PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-network-test PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(bb-coop-network-test PRIVATE src/protocol src/transport src/session)
-target_link_libraries(bb-coop-network-test PRIVATE bcrypt ws2_32)
+target_link_libraries(bb-coop-network-test PRIVATE bcrypt ws2_32 iphlpapi)
 
 add_executable(bb-coop-launcher src/launcher/main.cpp)
 target_compile_features(bb-coop-launcher PRIVATE cxx_std_20)
@@ -96,7 +96,7 @@ add_executable(bb-coop-bootstrap-wire-qa
 target_compile_features(bb-coop-bootstrap-wire-qa PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-bootstrap-wire-qa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(bb-coop-bootstrap-wire-qa PRIVATE src/protocol src/transport src/session)
-target_link_libraries(bb-coop-bootstrap-wire-qa PRIVATE bcrypt ws2_32)
+target_link_libraries(bb-coop-bootstrap-wire-qa PRIVATE bcrypt ws2_32 iphlpapi)
 if(MSVC)
   target_compile_options(bb-coop-bootstrap-wire-qa PRIVATE /W4 /permissive- /utf-8)
 endif()
@@ -136,7 +136,7 @@ add_executable(bb-coop-peer-probe-qa
 target_compile_features(bb-coop-peer-probe-qa PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-peer-probe-qa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(bb-coop-peer-probe-qa PRIVATE src/protocol src/transport src/session)
-target_link_libraries(bb-coop-peer-probe-qa PRIVATE bcrypt ws2_32)
+target_link_libraries(bb-coop-peer-probe-qa PRIVATE bcrypt ws2_32 iphlpapi)
 if(MSVC)
   target_compile_options(bb-coop-peer-probe-qa PRIVATE /W4 /permissive- /utf-8)
 endif()

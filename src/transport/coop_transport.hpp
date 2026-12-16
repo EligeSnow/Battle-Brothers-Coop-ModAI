@@ -94,6 +94,8 @@ struct Endpoint {
 
 bool isCoopBindAllowed(std::string_view address, bool privateMode);
 bool isPrivateCoopAddress(std::uint32_t ipv4) noexcept;
+// Radmin's non-RFC1918 range requires a verified local adapter and peer route.
+bool isPrivateCoopPair(std::string_view local, std::string_view peer);
 bool parseEndpoint(const std::string& ipv4, std::uint16_t port,
                    Endpoint& endpoint, std::string& reason);
 

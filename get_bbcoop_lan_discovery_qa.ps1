@@ -1,0 +1,85 @@
+# Shared private-LAN discovery and rendezvous input codec.
+$script:BBCoopLanDiscoveryPort=54553
+$script:BBCoopLanControlPort=54556
+$script:BBCoopLanBootstrapPort=54554
+$script:BBCoopLanGamePort=54555
+
+function Read-CoopLanBeacon([byte[]]$bytes) {
+    if (!$bytes -or $bytes.Length -gt 220) {return}
+    if (@($bytes | Where-Object {$_ -lt 32 -or $_ -gt 126}).Count) {return}
+    $s=[Text.Encoding]::ASCII.GetString($bytes)
+    if ($s -cmatch '^BBLAN1;room=([A-F0-9]{32});build=([A-F0-9]{64});pin=([A-F0-9]{64});port=54556\z') {
+        [pscustomobject]@{Room=$Matches[1];Build=$Matches[2];Pin=$Matches[3];Wire=$s}
+    }
+}
+function New-CoopLanBeacon([string]$Room,[string]$Build,[string]$Pin) {
+    $packet="BBLAN1;room=$Room;build=$Build;pin=$Pin;port=$script:BBCoopLanControlPort"
+    $bytes=[Text.Encoding]::ASCII.GetBytes($packet)
+    if (!(Read-CoopLanBeacon $bytes)) {throw 'Cannot form a valid LAN listing.'}
+    ,$bytes
+}
+
+function Test-CoopPrivateHost([Net.IPAddress]$Address) {
+    if (!$Address -or $Address.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork) {return $false}
+    $b=$Address.GetAddressBytes()
+    if ($b[3] -in @(0,255)) {return $false}
+    return ($b[0] -eq 10 -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or
+        ($b[0] -eq 192 -and $b[1] -eq 168) -or ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127))
+}
+function Test-CoopRadminCandidate([Net.IPAddress]$Address) {
+    if (!$Address -or $Address.AddressFamily -ne [Net.Sockets.AddressFamily]::InterNetwork) {return $false}
+    $b=$Address.GetAddressBytes()
+    return $b[0] -eq 26 -and $b[3] -notin @(0,255)
+}
+function Get-CoopLanBinding {
+    foreach ($nic in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
+        if ($nic.OperationalStatus -ne [Net.NetworkInformation.OperationalStatus]::Up) {continue}
+        $isVpn=$nic.Description -ceq 'Famatech Radmin VPN Ethernet Adapter'
+        foreach ($a in $nic.GetIPProperties().UnicastAddresses) {
+            if ($a.DuplicateAddressDetectionState -ne [Net.NetworkInformation.DuplicateAddressDetectionState]::Preferred -or
+                (!(Test-CoopPrivateHost $a.Address) -and !($isVpn -and (Test-CoopRadminCandidate $a.Address)))) {continue}
+            $mask=$a.IPv4Mask
+            if (!$mask -or $a.PrefixLength -lt 8 -or $a.PrefixLength -gt 30) {continue}
+            $addr=$a.Address.GetAddressBytes();$m=$mask.GetAddressBytes()
+            $broadcast=[byte[]](0,0,0,0)
+            for ($i=0;$i -lt 4;$i++) {$broadcast[$i]=$addr[$i] -bor (255 -bxor $m[$i])}
+            [pscustomobject]@{
+                Local=$a.Address;Mask=$mask;Broadcast=[Net.IPAddress]::new($broadcast);Prefix=$a.PrefixLength
+                Radmin=$isVpn -and (Test-CoopRadminCandidate $a.Address)
+            }
+        }
+    }
+}
+function Test-CoopSameLan($binding,[Net.IPAddress]$peer) {
+    if (!$binding -or !$peer -or $binding.Local.Equals($peer) -or $binding.Broadcast.Equals($peer)) {return $false}
+    if ($binding.Radmin) {
+        if (!(Test-CoopRadminCandidate $binding.Local) -or !(Test-CoopRadminCandidate $peer)) {return $false}
+        # UDP Connect selects a route locally even before any packet is sent.
+        $route=[Net.Sockets.UdpClient]::new([Net.Sockets.AddressFamily]::InterNetwork)
+        try {
+            $route.Connect([Net.IPEndPoint]::new($peer,$script:BBCoopLanControlPort))
+            if (!$route.Client.LocalEndPoint.Address.Equals($binding.Local)) {return $false}
+        } catch {return $false} finally {$route.Dispose()}
+    } elseif (!(Test-CoopPrivateHost $peer)) {return $false}
+    $addr=$binding.Local.GetAddressBytes();$mask=$binding.Mask.GetAddressBytes();$other=$peer.GetAddressBytes()
+    $network=$true
+    for($i=0;$i -lt 4;$i++){
+        if (($addr[$i] -band $mask[$i]) -ne ($other[$i] -band $mask[$i])) {return $false}
+        if (($other[$i] -band (255 -bxor $mask[$i])) -ne 0) {$network=$false}
+    }
+    return !$network
+}
+function Find-CoopLanBinding([Net.IPAddress]$peer) {
+    $matches=@(Get-CoopLanBinding | Where-Object {Test-CoopSameLan $_ $peer} | Sort-Object Prefix -Descending)
+    if ($matches.Count -eq 0) {return}
+    if ($matches.Count -gt 1 -and $matches[0].Prefix -eq $matches[1].Prefix) {return}
+    $matches[0]
+}
+
+function Read-CoopLanHandoff([string]$text,[string]$room,[string]$build) {
+    if (!$text -or $text.Length -gt 400) {return}
+    if ($text -cmatch '^BBLAN-GRANT1;room=([A-F0-9]{32});build=([A-F0-9]{64});world=([A-F0-9]{64});bootstrap=([A-F0-9]{64});session=([A-F0-9]{64})\z' -and
+        $Matches[1] -ceq $room -and $Matches[2] -ceq $build -and $Matches[4] -cne $Matches[5]) {
+        [pscustomobject]@{World=$Matches[3];Bootstrap=$Matches[4];Session=$Matches[5]}
+    }
+}

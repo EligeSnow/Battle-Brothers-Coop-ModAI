@@ -287,8 +287,7 @@ std::string requireIpText(std::wstring_view raw) {
 }
 
 void validatePrivatePair(std::string_view local, std::string_view remote) {
-    require(bbcoop::transport::isCoopBindAllowed(local, true) &&
-            bbcoop::transport::isCoopBindAllowed(remote, true),
+    require(bbcoop::transport::isPrivateCoopPair(local, remote),
             "private bootstrap requires two concrete private IPv4 addresses");
     require(local != remote, "private bootstrap interfaces must be distinct");
 }
@@ -379,7 +378,7 @@ void guestProcess(std::uint16_t port, const std::filesystem::path& destination,
     AesGcm channel(secret);
     if (!guest.open(0,hostIPv4,port,kSeed,secret,why,bindIPv4))
         throw std::runtime_error(why);
-    const auto until=std::chrono::steady_clock::now()+(bbcoop::transport::isCoopBindAllowed(hostIPv4,true) ? 240s : 60s);
+    const auto until=std::chrono::steady_clock::now()+(bbcoop::transport::isPrivateCoopPair(bindIPv4,hostIPv4) ? 240s : 60s);
     Assembler receiver;
     bool started=false;
     while (std::chrono::steady_clock::now()<until) {

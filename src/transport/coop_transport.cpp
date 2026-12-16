@@ -9,6 +9,8 @@
 #include <utility>
 
 #include <ws2tcpip.h>
+#include <iphlpapi.h>
+#include <cwchar>
 
 namespace bbcoop::transport {
 namespace {
@@ -97,6 +99,41 @@ AddressScope addressScope(std::uint32_t ipv4) noexcept {
         return AddressScope::Private;
     return AddressScope::Rejected;
 }
+
+bool radminCandidate(std::uint32_t ipv4) noexcept {
+    const auto host = ntohl(ipv4);
+    const auto last = host & 255u;
+    return (host >> 24) == 26u && last != 0 && last != 255;
+}
+
+DWORD verifiedRadminInterface(std::uint32_t local) {
+    if (!radminCandidate(local)) return 0;
+    ULONG size = 16384;
+    constexpr ULONG flags = GAA_FLAG_SKIP_ANYCAST | GAA_FLAG_SKIP_MULTICAST |
+                            GAA_FLAG_SKIP_DNS_SERVER;
+    for (unsigned attempt = 0; attempt < 2; ++attempt) {
+        if (size == 0 || size > 1024u * 1024u) return 0;
+        std::vector<std::uint8_t> buffer(size);
+        auto* list = reinterpret_cast<IP_ADAPTER_ADDRESSES*>(buffer.data());
+        const auto result = GetAdaptersAddresses(AF_INET, flags, nullptr, list, &size);
+        if (result == ERROR_BUFFER_OVERFLOW) continue;
+        if (result != NO_ERROR) return 0;
+        for (auto* nic = list; nic; nic = nic->Next) {
+            if (nic->OperStatus != IfOperStatusUp || !nic->Description ||
+                _wcsicmp(nic->Description, L"Famatech Radmin VPN Ethernet Adapter") != 0)
+                continue;
+            for (auto* ip = nic->FirstUnicastAddress; ip; ip = ip->Next) {
+                if (!ip->Address.lpSockaddr || ip->Address.iSockaddrLength < sizeof(sockaddr_in) ||
+                    ip->Address.lpSockaddr->sa_family != AF_INET || ip->DadState != IpDadStatePreferred)
+                    continue;
+                const auto* v4 = reinterpret_cast<const sockaddr_in*>(ip->Address.lpSockaddr);
+                if (v4->sin_addr.s_addr == local) return nic->IfIndex;
+            }
+        }
+        return 0;
+    }
+    return 0;
+}
 } // namespace
 
 bool isPrivateCoopAddress(std::uint32_t ipv4) noexcept {
@@ -109,7 +146,27 @@ bool isCoopBindAllowed(std::string_view address, bool privateMode) {
     in_addr parsed{};
     const std::string text(address);
     if (inet_pton(AF_INET, text.c_str(), &parsed) != 1) return false;
-    return addressScope(parsed.s_addr) == (privateMode ? AddressScope::Private : AddressScope::Loopback);
+    if (!privateMode) return addressScope(parsed.s_addr) == AddressScope::Loopback;
+    return isPrivateCoopAddress(parsed.s_addr) || verifiedRadminInterface(parsed.s_addr) != 0;
+}
+
+bool isPrivateCoopPair(std::string_view local, std::string_view peer) {
+    Endpoint src{}, dst{};
+    std::string reason;
+    if (!parseEndpoint(std::string(local), 1, src, reason) ||
+        !parseEndpoint(std::string(peer), 1, dst, reason) || src.ipv4 == dst.ipv4)
+        return false;
+    if (isPrivateCoopAddress(src.ipv4) && isPrivateCoopAddress(dst.ipv4)) return true;
+    if (!radminCandidate(src.ipv4) || !radminCandidate(dst.ipv4)) return false;
+    const DWORD localIndex = verifiedRadminInterface(src.ipv4);
+    if (localIndex == 0) return false;
+    sockaddr_in destination{};
+    destination.sin_family = AF_INET;
+    destination.sin_addr.s_addr = dst.ipv4;
+    DWORD routedIndex = 0;
+    // Route-table lookup only; no packet leaves this computer.
+    return GetBestInterfaceEx(reinterpret_cast<sockaddr*>(&destination), &routedIndex) == NO_ERROR &&
+           routedIndex == localIndex;
 }
 
 bool parseEndpoint(const std::string& ipv4, std::uint16_t port,

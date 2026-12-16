@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Поиск игр в LAN и через Radmin / LAN and Radmin game discovery
+
+- RU: Host ждёт напарника, Join показывает игры подходящей версии. Адреса, порты и ключи вводить не нужно: адреса определяются локально, ключи не попадают в объявление и передаются по защищённому соединению. Проверены локальное обнаружение, передача с проверкой удостоверения и выбор установленного адаптера Radmin. Сквозная игра на двух физических ПК пока не проверена.
+- EN: Host waits for a guest and Join lists compatible games. No manual IP address, port or key entry is needed: addresses are selected locally and keys are sent over a protected connection, not in discovery announcements. Local discovery, pinned handoff and the installed Radmin adapter were verified. End-to-end play on two physical PCs remains unverified.
+
 ## Остановка маршрута при обрыве / Stop movement when the peer disconnects
 
 - RU: В тесте общей карты закрытие окна гостя остановило хозяина. Следующий запрос движения отклонён, существующие сохранения не изменились.

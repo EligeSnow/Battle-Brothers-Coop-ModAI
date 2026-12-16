@@ -1,0 +1,180 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory=$true)][ValidateSet('Host','Join','ProbeHost','ProbeJoin','Validate')][string]$Mode,
+    [string]$Peer,
+    [string]$Beacon,
+    [ValidateRange(0,65535)][int]$ProbePort=0,
+    [switch]$RejectTestPin
+)
+$ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
+$probe=$Mode -like 'Probe*'
+if (($ProbePort -or $RejectTestPin) -and !$probe){throw 'Loopback test options are only available in probe mode.'}
+$buildRoot='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$manual=!$probe
+function Get-CoopBuildIdentity {
+    $value=& (Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1') -JourneyAgreementDemo -ManualDemo:$manual
+    if ($value -cnotmatch '^BB_COMPAT_FINGERPRINT=[A-F0-9]{64}$') {throw 'Cannot determine this co-op build.'}
+    $value.Substring('BB_COMPAT_FINGERPRINT='.Length)
+}
+function Find-CoopSourceRun {
+    foreach($d in (Get-ChildItem -LiteralPath (Join-Path $buildRoot 'qa-runs') -Directory | Sort-Object Name -Descending)){
+        if($d.Name -cnotmatch '^\d{8}-\d{6}-\d{4}$' -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)){continue}
+        $a=Join-Path $d.FullName 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav'
+        $b=Join-Path $d.FullName 'B\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_B.sav'
+        if (!(Test-Path -LiteralPath $a -PathType Leaf) -or !(Test-Path -LiteralPath $b -PathType Leaf)){continue}
+        try{
+            $null=& (Join-Path $PSScriptRoot 'verify_campaign_save_roundtrip_qa.ps1') $d.FullName
+            return $d.FullName
+        } catch {continue}
+    }
+    throw '� �⮩ ��⮢�� ����� ���� �� �����⮢��� ��室�� ���. ����� ��࠭���� �� �ᯮ�������.'
+}
+$build=if($probe){'1'*64}else{Get-CoopBuildIdentity}
+if($Mode -eq 'Validate'){
+    $null=Find-CoopSourceRun
+    if(!@(Get-CoopLanBinding).Count){throw '��� ��⮢��� �����쭮�� IPv4 ��� ���᪠ ���.'}
+    'BB_LAN_SIMPLE_READY=PASS game files and source world only; no connection'
+    return
+}
+Add-Type -Path (Join-Path $PSScriptRoot 'src\session\lan_rendezvous_qa.cs')
+$launcher=Join-Path $PSScriptRoot 'start_bbcoop_private_peer_qa.ps1'
+if (!$probe -and (Get-Process BattleBrothers -ErrorAction SilentlyContinue)){
+    throw '���砫� ���ன� ���筮� ���� Battle Brothers, �⮡� �� ᬥ��� ��䨫�.'
+}
+if ($Mode -eq 'Host' -or $Mode -eq 'ProbeHost'){
+    $src=if($probe){$null}else{Find-CoopSourceRun}
+    $world=if($probe){'2'*64}else{
+        (Get-FileHash -LiteralPath (Join-Path $src 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav')).Hash
+    }
+    $room=[guid]::NewGuid().ToString('N').ToUpperInvariant()
+    $certificate=[BBCoopLanQA.Rendezvous]::CreateCertificate()
+    $pin=[BBCoopLanQA.Rendezvous]::Pin($certificate)
+    $announce=New-CoopLanBeacon $room $build $pin
+    $boot=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    do { $session=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) } while ($session -ceq $boot)
+    $ready=@()
+    $chosen=$null
+    try {
+        $bindings=if($probe){
+            @([pscustomobject]@{Local=[Net.IPAddress]::Loopback; Broadcast=$null; Mask=$null})
+        }else{@(Get-CoopLanBinding)}
+        foreach($bind in $bindings){
+            $server=$null;$broadcaster=$null
+            try {
+                $port=if($probe){$ProbePort}else{$script:BBCoopLanControlPort}
+                $server=[Net.Sockets.TcpListener]::new($bind.Local,$port)
+                $server.ExclusiveAddressUse=$true
+                $server.Start(2)
+                if(!$probe){
+                    $broadcaster=[Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new($bind.Local,0))
+                    $broadcaster.EnableBroadcast=$true
+                    $broadcaster.Ttl=1
+                }
+                $ready+= [pscustomobject]@{ Binding=$bind; Server=$server; Broadcaster=$broadcaster }
+            }
+            catch {
+                if($server){$server.Stop()}
+                if($broadcaster){$broadcaster.Dispose()}
+            }
+        }
+        if(!$ready.Count){throw '�� 㤠���� ������ ���⥫� �� ��⭮� ����䥩�.'}
+        $beaconText=[Text.Encoding]::ASCII.GetString($announce)
+        if($probe){"BB_LAN_PROBE_HOST port=$($ready[0].Server.LocalEndpoint.Port) $beaconText"}
+        else{'BB_LAN_HOST_READY'}
+        $deadline=(Get-Date).AddSeconds($(if($probe){35}else{150}))
+        $nextBeacons=[datetime]::MinValue
+        while((Get-Date) -lt $deadline -and !$chosen){
+            $now=Get-Date
+            if(!$probe -and $now -ge $nextBeacons){
+                foreach($item in $ready){
+                    try{
+                        $dest=[Net.IPEndPoint]::new($item.Binding.Broadcast,$script:BBCoopLanDiscoveryPort)
+                        $null=$item.Broadcaster.Send($announce,$announce.Length,$dest)
+                    }catch [Net.Sockets.SocketException] {}
+                }
+                $nextBeacons=$now.AddMilliseconds(800)
+            }
+            foreach($item in $ready){
+                if(!$item.Server.Pending()){continue}
+                $peerSocket=$item.Server.AcceptTcpClient()
+                $tls=$null
+                try {
+                    $peerAddress=([Net.IPEndPoint]$peerSocket.Client.RemoteEndPoint).Address
+                    if($probe){
+                        if(![Net.IPAddress]::IsLoopback($peerAddress)){continue}
+                    }elseif(!(Test-CoopSameLan $item.Binding $peerAddress)){continue}
+                    $tls=[BBCoopLanQA.Rendezvous]::Server($peerSocket,$certificate)
+                    $request=[BBCoopLanQA.Rendezvous]::Read($tls)
+                    if ($request -cne "BBLAN-REQUEST1;room=$room;build=$build"){continue}
+                    [BBCoopLanQA.Rendezvous]::Write($tls,"BBLAN-GRANT1;room=$room;build=$build;world=$world;bootstrap=$boot;session=$session")
+                    $ack=[BBCoopLanQA.Rendezvous]::Read($tls)
+                    if($ack -cne "BBLAN-ACK1;room=$room"){continue}
+                    $chosen=@{Local=$item.Binding.Local.ToString();Peer=$peerAddress.ToString()}
+                    break
+                } catch {
+                    if($probe){"BB_LAN_PROBE_PEER_REFUSED $($_.Exception.Message)"}
+                } finally {
+                    if($tls){$tls.Dispose()}
+                    $peerSocket.Dispose()
+                }
+            }
+            if(!$chosen){Start-Sleep -Milliseconds 100}
+        }
+        if(!$chosen){throw '���� �� ������稫��. �஢����, �� ��� �� � ����� �����쭮� �� � ���ᨨ ᮢ������.'}
+    } finally {
+        foreach($item in $ready){$item.Server.Stop();if($item.Broadcaster){$item.Broadcaster.Dispose()}}
+        $certificate.Dispose()
+    }
+    if($probe){'BB_LAN_PROBE_HOST=PASS TLS handoff acknowledged';return}
+    'BB_LAN_PEER_JOINED'
+    $opts=@{
+        Role='A';LocalIPv4=$chosen.Local;PeerIPv4=$chosen.Peer;BootstrapPort=$script:BBCoopLanBootstrapPort
+        GamePort=$script:BBCoopLanGamePort;SourceRun=$src;ExpectedBundleFingerprint=$build
+        Visible=$true;ManualDemo=$manual;JourneyAgreementDemo=$true
+    }
+    $env:BBCOOP_BOOTSTRAP_KEY=$boot
+    $env:BBCOOP_SESSION_KEY=$session
+    try{& $launcher @opts}finally{
+        Remove-Item Env:\BBCOOP_BOOTSTRAP_KEY,Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue
+    }
+    return
+}
+
+$offer=Read-CoopLanBeacon ([Text.Encoding]::ASCII.GetBytes($Beacon))
+if(!$offer -or $offer.Build -cne $build){throw '�� ��� ��ᮢ���⨬� � ��襩 ᡮમ� ��� ������� 㦥 ������⢨⥫쭮.'}
+$address=[Net.IPAddress]::None
+if(![Net.IPAddress]::TryParse($Peer,[ref]$address) -or $address.ToString() -cne $Peer){throw '������ ���� 㧫�.'}
+if($probe){
+    if(![Net.IPAddress]::IsLoopback($address) -or !$ProbePort){throw 'Probe accepts loopback and an explicit ephemeral port only.'}
+    $binding=@{Local=[Net.IPAddress]::Loopback}
+    $port=$ProbePort
+}else{
+    $binding=Find-CoopLanBinding $address
+    if(!$binding){throw '���� �� � ⮩ �� �����쭮� �����.'}
+    $port=$script:BBCoopLanControlPort
+}
+$tcp=[BBCoopLanQA.Rendezvous]::Connect($binding.Local,$address,$port)
+$tls=$null
+try{
+    $expected=if($RejectTestPin){'0'*64}else{$offer.Pin}
+    $tls=[BBCoopLanQA.Rendezvous]::Client($tcp,$expected)
+    [BBCoopLanQA.Rendezvous]::Write($tls,"BBLAN-REQUEST1;room=$($offer.Room);build=$build")
+    $grant=Read-CoopLanHandoff ([BBCoopLanQA.Rendezvous]::Read($tls)) $offer.Room $build
+    if(!$grant){throw '���� �� �뤠� ����ன�� ��� ��࠭��� ����.'}
+    [BBCoopLanQA.Rendezvous]::Write($tls,"BBLAN-ACK1;room=$($offer.Room)")
+}finally{
+    if($tls){$tls.Dispose()}
+    $tcp.Dispose()
+}
+if($probe){'BB_LAN_PROBE_GUEST=PASS matching certificate and protected session settings';return}
+$opts=@{
+    Role='B';LocalIPv4=$binding.Local.ToString();PeerIPv4=$Peer;BootstrapPort=$script:BBCoopLanBootstrapPort
+    GamePort=$script:BBCoopLanGamePort;WorldSha256=$grant.World;ExpectedBundleFingerprint=$build
+    Visible=$true;ManualDemo=$manual;JourneyAgreementDemo=$true
+}
+$env:BBCOOP_BOOTSTRAP_KEY=$grant.Bootstrap
+$env:BBCOOP_SESSION_KEY=$grant.Session
+try{& $launcher @opts}finally{
+    Remove-Item Env:\BBCOOP_BOOTSTRAP_KEY,Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue
+}

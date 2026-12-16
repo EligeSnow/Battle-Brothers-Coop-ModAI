@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)][string]$GameArchive,
-    [switch]$VerifyOnly
+    [switch]$VerifyOnly,[switch]$AutoReturn
 )
 $ErrorActionPreference='Stop'
 $pin='1195D363D7A2268C8EB719FEE8CF0976975FEA4054ED8BFFB81B98D3D4B5AE7E'
@@ -19,6 +19,11 @@ try {
 
 $source=Join-Path $PSScriptRoot 'src\ui\coop_normal_menu.js'
 $addon=[IO.File]::ReadAllText($source)
+if($AutoReturn){
+    $status=& (Join-Path $PSScriptRoot 'register_bbcoop_menu_route_qa.ps1') -Action Status
+    if($status -cne 'BB_COOP_MENU_PROTOCOL=INSTALLED'){throw 'Install the optional co-op menu route before generating an automatic game handoff.'}
+    $addon=$addon.Replace('var bbcoopNormalAutoReturn = false;','var bbcoopNormalAutoReturn = true;')
+}
 $old=@'
     var button = buttonLayout.createTextButton("New Campaign", function ()
 '@

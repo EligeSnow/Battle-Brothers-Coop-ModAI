@@ -1,4 +1,15 @@
 /* Asset-only Battle Brothers menu entry; no native bridge or game state writes. */
+var bbcoopNormalAutoReturn = false;
+function bbcoopNormalOpenRole(module, action)
+{
+    openURL(action);
+    if (bbcoopNormalAutoReturn)
+    {
+        window.setTimeout(function () {
+            SQ.call(module.mSQHandle, 'onQuitButtonPressed');
+        }, 350);
+    }
+}
 function bbcoopNormalMenuShow(module)
 {
     if (module.mBBCoopSetupDialog) return;
@@ -11,13 +22,15 @@ function bbcoopNormalMenuShow(module)
     copy.append($('<div class="bbcoop-normal-title"></div>').text("Host or join a private LAN game"));
     copy.append($('<p></p>').text("Choose a role to open the co-op panel for that role."));
     copy.append($('<p></p>').text("If Windows has no co-op launcher registered, use the separate panel instead."));
-    copy.append($('<p></p>').text("Leave this game before starting a session in the panel. Selecting a role does not start networking or change saves."));
+    copy.append($('<p></p>').text(bbcoopNormalAutoReturn ?
+        "This title screen closes when you choose Host or Join. The co-op lobby handles the rest." :
+        "Close this title screen after you open the co-op lobby. Saved games are not changed."));
     dialog.addPopupDialogContent(copy);
     dialog.addPopupDialogButton("Host", "bbcoop-host-action", function () {
-        openURL("bbcoop-test://host");
+        bbcoopNormalOpenRole(module, "bbcoop-test://host");
     });
     dialog.addPopupDialogButton("Join", "bbcoop-join-action", function () {
-        openURL("bbcoop-test://join");
+        bbcoopNormalOpenRole(module, "bbcoop-test://join");
     });
     dialog.addPopupDialogButton("Back", "bbcoop-back-action", function (closed) {
         module.mBBCoopSetupDialog = null;

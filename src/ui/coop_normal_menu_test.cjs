@@ -20,7 +20,11 @@ function jQuery(arg)
     };
     return node;
 }
-const urls = []; const context = {$: jQuery, openURL(url) { urls.push(url); }};
+const urls = [], exits = []; const context = {
+    $: jQuery, openURL(url) { urls.push(url); },
+    window: { setTimeout(call, ms) { assert.equal(ms, 350); call(); } },
+    SQ: { call(handle, method) { exits.push([handle, method]); } }
+};
 vm.createContext(context);
 vm.runInContext(source, context);
 let className = "";
@@ -34,7 +38,7 @@ assert.ok(styleText.includes("font-size:1.65rem"));
 assert.equal(styles, 1);
 
 let shown = 0, closed = 0; const actions = {};
-const moduleStub = {};
+const moduleStub = {mSQHandle: "main-menu"};
 popupFactory = function (title, subtitle) {
     {
         ++shown;
@@ -52,11 +56,15 @@ context.bbcoopNormalMenuShow(moduleStub);
 assert.equal(shown, 1);
 assert.equal(overlayClass, "bbcoop-normal-scrim");
 assert.ok(lines.some(line => line.includes("co-op panel")));
-assert.ok(lines.some(line => line.includes("does not start networking")));
+assert.ok(lines.some(line => line.includes("Saved games are not changed")));
 assert.deepEqual(urls, []);
 actions.Host();
 actions.Join();
 assert.deepEqual(urls, ["bbcoop-test://host", "bbcoop-test://join"]);
+assert.deepEqual(exits, []);
+context.bbcoopNormalAutoReturn = true;
+actions.Join();
+assert.deepEqual(exits, [["main-menu", "onQuitButtonPressed"]]);
 actions.Back(moduleStub.mBBCoopSetupDialog);
 assert.equal(closed, 1);
 assert.equal(moduleStub.mBBCoopSetupDialog, null);

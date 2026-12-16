@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([ValidateSet('A','B')][string]$InitialRole='A',[switch]$FromGameMenu,[switch]$SelfTest)
+param([ValidateSet('A','B')][string]$InitialRole='A',[switch]$FromGameMenu,[switch]$SelfTest,[switch]$SelfTestAnchor)
 $ErrorActionPreference='Stop'
+if($SelfTestAnchor -and !$SelfTest){throw 'Desktop-anchor test mode requires SelfTest.'}
 if(!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7){throw 'Use PowerShell 7 on Windows.'}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -167,7 +168,7 @@ function StartRole([string]$mode,$room){
         $psi.FileName=(Get-Command pwsh -CommandType Application|Select-Object -First 1).Source
         $psi.UseShellExecute=$false;$psi.CreateNoWindow=$true
         $psi.RedirectStandardOutput=$true;$psi.RedirectStandardError=$true
-        foreach($a in @('-NoLogo','-NoProfile','-NonInteractive','-File',$scriptPath,'-Mode',$mode)+$argsForRole){
+        foreach($a in @('-NoLogo','-NoProfile','-NonInteractive','-File',$scriptPath,'-Mode',$mode,'-AnchorHwnd',[string]$form.Handle.ToInt64())+$argsForRole){
             $psi.ArgumentList.Add($a)
         }
         $null=$psi.Environment.Remove('BBCOOP_BOOTSTRAP_KEY')
@@ -226,6 +227,7 @@ $timer.Add_Tick({
             $next=$state.Out.GetAwaiter().GetResult()
             if($null -eq $next){$state.OutDone=$true;break}
             switch -Regex ($next){
+                '^BB_LAN_PREPARING_WORLD$' {$state.Phase='preflight';$status.Text='��⮢�� ��室�� ��� ��� ��ࢮ� ����:'}
                 '^BB_LAN_HOST_READY$' {$state.Phase='listed';$status.Text='��� ������. ����୨� ����� ���� �� �१ Join.'}
                 '^BB_LAN_PEER_JOINED$' {$state.Phase='peer';$status.Text='����୨� ������稫��. ��।�� ��⮢� ���:'}
                 '^BB_LAN_GUEST_AUTHORIZED$' {$state.Phase='peer';$status.Text='���� ���⢥न� ������祭��. ������ ��⮢� ���:'}
@@ -275,6 +277,18 @@ try{
         if($connect.Enabled){throw 'Incompatible room could be joined.'}
         $example.Compatible=$true;ResetControls
         if(!$connect.Enabled){throw 'Compatible listed room could not be selected.'}
+        if($SelfTestAnchor){
+            $form.ShowInTaskbar=$false;$form.Opacity=0
+            $form.Show()
+            [Windows.Forms.Application]::DoEvents()
+            $tool='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build\bb-coop-desktop-check.exe'
+            $desktop=@(& $tool ([string]$form.Handle.ToInt64()))
+            if($LASTEXITCODE -ne 0 -or ($desktop -join ' ') -notmatch 'REFERENCE_DESKTOP_ACTIVE=YES'){
+                throw 'The lobby window cannot provide a verified active desktop.'
+            }
+            $form.Hide()
+            'BB_LOBBY_ANCHOR=PASS active Windows desktop, no ChatGPT window required'
+        }
         'BB_SIMPLE_LAN_PANEL=PASS role buttons and a server list, no manual fields'
     }else{
         if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw '������� ������ �१ pwsh -STA -File.'}

@@ -16,7 +16,8 @@ param(
     [switch]$CoopMenuDemo,
     [switch]$CoopMenuAutoPress,
     [ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
-    [ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild
+    [ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild,
+    [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
 
 $ErrorActionPreference='Stop'
@@ -102,9 +103,12 @@ if ($Role -eq 'A') {
     }
 }
 if ((Get-FileHash -LiteralPath $WorldImage).Hash -ne $WorldSha256) { throw 'World image hash does not match the reviewed transfer.' }
-$chat=Get-Process ChatGPT | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
-if ($null -eq $chat) { throw 'Open ChatGPT Desktop before starting the game test.' }
-& (Join-Path $build 'bb-coop-desktop-check.exe') ([string]$chat.MainWindowHandle)
+if (!$AnchorHwnd) {
+    $chat=Get-Process ChatGPT | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    if ($null -eq $chat) { throw 'Open the co-op lobby before starting a visible game.' }
+    $AnchorHwnd=[string]$chat.MainWindowHandle
+}
+& (Join-Path $build 'bb-coop-desktop-check.exe') $AnchorHwnd
 if ($LASTEXITCODE -ne 0) { throw 'Desktop anchor check failed.' }
 
 $leaf='{0}-{1}-{2}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'),$Role,([guid]::NewGuid().ToString('N').Substring(0,8))
@@ -162,7 +166,7 @@ if ($Role -eq 'A') {
     $config=@('mode=join','seed=20261206',"port=$Port",'local_port=0',"host=$PeerIPv4","bind_ipv4=$LocalIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')
 }
 $config | Set-Content -LiteralPath (Join-Path $run 'coop-session.cfg') -Encoding ascii
-$arguments=@($root,$dll,'--launch','--anchor-hwnd',[string]$chat.MainWindowHandle)
+$arguments=@($root,$dll,'--launch','--anchor-hwnd',$AnchorHwnd)
 if (!$Visible) { $arguments+='--minimized' }
 & (Join-Path $build 'bb-coop-launcher.exe') @arguments
 if ($LASTEXITCODE -ne 0) { throw 'The isolated role client did not start.' }

@@ -4,7 +4,8 @@ param(
     [string]$Peer,
     [string]$Beacon,
     [ValidateRange(0,65535)][int]$ProbePort=0,
-    [switch]$RejectTestPin,[switch]$ProbeResume
+    [switch]$RejectTestPin,[switch]$ProbeResume,
+    [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
@@ -19,7 +20,7 @@ function Get-CoopBuildIdentity {
     $value.Substring('BB_COMPAT_FINGERPRINT='.Length)
 }
 function Find-CoopSourceRun {
-    foreach($d in (Get-ChildItem -LiteralPath (Join-Path $buildRoot 'qa-runs') -Directory | Sort-Object Name -Descending)){
+    foreach($d in (Get-ChildItem -LiteralPath (Join-Path $buildRoot 'qa-runs') -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending)){
         if($d.Name -cnotmatch '^\d{8}-\d{6}-\d{4}$' -or ($d.Attributes -band [IO.FileAttributes]::ReparsePoint)){continue}
         $a=Join-Path $d.FullName 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav'
         $b=Join-Path $d.FullName 'B\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_B.sav'
@@ -29,17 +30,20 @@ function Find-CoopSourceRun {
             return $d.FullName
         } catch {continue}
     }
-    throw '� �⮩ ��⮢�� ����� ���� �� �����⮢��� ��室�� ���. ����� ��࠭���� �� �ᯮ�������.'
+    return $null
 }
 $build=if($probe){'1'*64}else{Get-CoopBuildIdentity}
 if($Mode -eq 'Validate'){
-    $null=Find-CoopSourceRun
+    $prebuilt=Find-CoopSourceRun
     if(!@(Get-CoopLanBinding).Count){throw '��� ��⮢��� �����쭮�� IPv4 ��� ���᪠ ���.'}
-    'BB_LAN_SIMPLE_READY=PASS game files and source world only; no connection'
+    if($prebuilt){'BB_LAN_SIMPLE_READY=PASS prepared source and network adapter; no connection'}
+    else{'BB_LAN_SIMPLE_READY=PASS initial QA world is generated on first Host; no connection'}
     return
 }
 Add-Type -Path (Join-Path $PSScriptRoot 'src\session\lan_rendezvous_qa.cs')
 $launcher=Join-Path $PSScriptRoot 'start_bbcoop_private_peer_qa.ps1'
+$anchorArg=@{}
+if($AnchorHwnd -and !$probe){$anchorArg.AnchorHwnd=$AnchorHwnd}
 if (!$probe -and (Get-Process BattleBrothers -ErrorAction SilentlyContinue)){
     throw '���砫� ���ன� ���筮� ���� Battle Brothers, �⮡� �� ᬥ��� ��䨫�.'
 }
@@ -52,6 +56,13 @@ if ($Mode -eq 'Host' -or $Mode -eq 'ResumeHost' -or $Mode -eq 'ProbeHost'){
         }else{$checkpoint=& (Join-Path $PSScriptRoot 'find_bbcoop_host_checkpoint_qa.ps1') -Build $build}
     }
     $src=if($probe -or $resumeMode){$null}else{Find-CoopSourceRun}
+    if(!$src -and !$probe -and !$resumeMode){
+        Write-Host 'BB_LAN_PREPARING_WORLD'
+        $out=@(& (Join-Path $PSScriptRoot 'prepare_bbcoop_fresh_world_qa.ps1') @anchorArg)
+        $rows=@($out|Where-Object {$_ -is [string] -and $_.StartsWith('BB_FRESH_SOURCE_RUN=',[StringComparison]::Ordinal)})
+        if($rows.Count -ne 1){throw '�� 㤠���� �����⮢��� ���� ��⮢� ���.'}
+        $src=$rows[0].Substring('BB_FRESH_SOURCE_RUN='.Length)
+    }
     $world=if($resumeMode){$checkpoint.WorldHash}elseif($probe){'2'*64}else{
         (Get-FileHash -LiteralPath (Join-Path $src 'A\profile\Documents\Battle Brothers\savegames\bbcoop_qa_roundtrip_A.sav')).Hash
     }
@@ -145,7 +156,7 @@ if ($Mode -eq 'Host' -or $Mode -eq 'ResumeHost' -or $Mode -eq 'ProbeHost'){
     if($resumeMode){
         $env:BBCOOP_SESSION_KEY=$session
         try{
-            & (Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1') -Role A -SessionTag $checkpoint.SessionTag -SessionBuild $build -ExpectedSnapshot $checkpoint.Snapshot -LocalIPv4 $chosen.Local -PeerIPv4 $chosen.Peer -Port $script:BBCoopLanGamePort -Private -Visible
+            & (Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1') -Role A -SessionTag $checkpoint.SessionTag -SessionBuild $build -ExpectedSnapshot $checkpoint.Snapshot -LocalIPv4 $chosen.Local -PeerIPv4 $chosen.Peer -Port $script:BBCoopLanGamePort -Private -Visible @anchorArg
         }finally{Remove-Item Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue}
         return
     }
@@ -156,7 +167,7 @@ if ($Mode -eq 'Host' -or $Mode -eq 'ResumeHost' -or $Mode -eq 'ProbeHost'){
     }
     $env:BBCOOP_BOOTSTRAP_KEY=$boot
     $env:BBCOOP_SESSION_KEY=$session
-    try{& $launcher @opts}finally{
+    try{& $launcher @opts @anchorArg}finally{
         Remove-Item Env:\BBCOOP_BOOTSTRAP_KEY,Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue
     }
     return
@@ -207,7 +218,7 @@ if($probe){'BB_LAN_PROBE_GUEST=PASS matching certificate and protected session s
 if($offer.Resume){
     $env:BBCOOP_SESSION_KEY=$resume.Key
     try{
-        & (Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1') -Role B -SessionTag $resume.Tag -SessionBuild $build -ExpectedSnapshot $resume.Snapshot -LocalIPv4 $binding.Local.ToString() -PeerIPv4 $Peer -Port $script:BBCoopLanGamePort -Private -Visible
+        & (Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1') -Role B -SessionTag $resume.Tag -SessionBuild $build -ExpectedSnapshot $resume.Snapshot -LocalIPv4 $binding.Local.ToString() -PeerIPv4 $Peer -Port $script:BBCoopLanGamePort -Private -Visible @anchorArg
     }finally{Remove-Item Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue}
     return
 }
@@ -218,6 +229,6 @@ $opts=@{
 }
 $env:BBCOOP_BOOTSTRAP_KEY=$grant.Bootstrap
 $env:BBCOOP_SESSION_KEY=$grant.Session
-try{& $launcher @opts}finally{
+try{& $launcher @opts @anchorArg}finally{
     Remove-Item Env:\BBCOOP_BOOTSTRAP_KEY,Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue
 }

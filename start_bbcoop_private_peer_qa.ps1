@@ -16,7 +16,8 @@ param(
     [switch]$JourneyAgreementDemo,
     [switch]$CoopMenuDemo,
     [switch]$CheckLocalInterface,
-    [ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag
+    [ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
+    [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
 
 $ErrorActionPreference='Stop'
@@ -110,6 +111,7 @@ try {
     }
     $identityArgs=@{}
     if($SessionTag){$identityArgs=@{SessionTag=$SessionTag;SessionBuild=$bundle}}
+    if($AnchorHwnd){$identityArgs.AnchorHwnd=$AnchorHwnd}
     & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo @identityArgs
 } finally {
     $env:BBCOOP_BOOTSTRAP_KEY=$originalBootstrap

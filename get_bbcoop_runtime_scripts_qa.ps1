@@ -5,7 +5,7 @@ $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
 $base=(Resolve-Path -LiteralPath $OverlayRoot).ProviderPath
 if ((Split-Path -Parent $base) -cne $root -or
-    (Split-Path -Leaf $base) -cnotin @('campaign-peer-watch-mod','campaign-variable-roster-mod')) {
+    (Split-Path -Leaf $base) -cnotin @('campaign-peer-watch-mod','campaign-variable-roster-mod','campaign-result-rejoin-mod','campaign-save-roundtrip-mod')) {
     throw 'Only the reviewed standalone-role overlays are valid.'
 }
 $scriptRoot=Join-Path $base 'scripts'

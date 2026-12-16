@@ -9,7 +9,8 @@ param(
     [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$Port,
     [switch]$Private,
     [switch]$Visible,
-    [string]$LocalPartnerRun
+    [string]$LocalPartnerRun,
+    [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST'
@@ -37,9 +38,12 @@ if($LocalPartnerRun){
        $existing.Count -ne 1 -or $existing[0].Id -ne $m.pid -or $existing[0].Path -cne $exe -or
        @($existing[0].Modules|Where-Object FileName -CEq $dll).Count -ne 1){throw 'Existing game is not the matching prepared host.'}
 } elseif($existing.Count -ne 0){throw 'Close existing Battle Brothers windows before opening a saved co-op session.'}
-$chat=Get-Process ChatGPT | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
-if(!$chat){throw 'The approved test desktop anchor is unavailable.'}
-& (Join-Path $b 'bb-coop-desktop-check.exe') ([string]$chat.MainWindowHandle)
+if(!$AnchorHwnd){
+    $chat=Get-Process ChatGPT | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+    if(!$chat){throw 'Open the co-op lobby before restarting the game.'}
+    $AnchorHwnd=[string]$chat.MainWindowHandle
+}
+& (Join-Path $b 'bb-coop-desktop-check.exe') $AnchorHwnd
 if($LASTEXITCODE -ne 0){throw 'Desktop anchor check failed.'}
 
 $leaf='{0}-{1}-{2}' -f (Get-Date -Format 'yyyyMMdd-HHmmss'),$Role,([guid]::NewGuid().ToString('N').Substring(0,8))
@@ -52,7 +56,7 @@ if((Get-FileHash -LiteralPath $to).Hash -cne $save.Sha256){throw 'Saved role cha
 $dll=Join-Path $run 'bb-coop-bridge.dll'
 Copy-Item -LiteralPath (Join-Path $b 'bb-coop-bridge.dll') -Destination $dll
 $mod=Join-Path $run 'mod'
-Copy-Item -LiteralPath (Join-Path $b 'campaign-result-rejoin-mod') -Destination $mod -Recurse
+& (Join-Path $PSScriptRoot 'copy_bbcoop_runtime_scripts_qa.ps1') (Join-Path $b 'campaign-result-rejoin-mod') $mod
 & (Join-Path $PSScriptRoot 'set_bbcoop_checkpoint_menu_qa.ps1') (Join-Path $mod 'scripts\states\main_menu_state.nut') 'bbcoop_qa_campaign_journey'
 & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $mod 'scripts\states\world_state.nut')
 @(
@@ -69,7 +73,7 @@ $opts=if($Role -ceq 'A'){
     @('mode=join','seed=20261206',"port=$Port",'local_port=0',"host=$PeerIPv4","bind_ipv4=$LocalIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')
 }
 $opts|Set-Content -LiteralPath (Join-Path $run 'coop-session.cfg') -Encoding ascii
-$argsForLaunch=@($root,$dll,'--launch','--anchor-hwnd',[string]$chat.MainWindowHandle)
+$argsForLaunch=@($root,$dll,'--launch','--anchor-hwnd',$AnchorHwnd)
 if(!$Visible){$argsForLaunch+='--minimized'}
 & (Join-Path $b 'bb-coop-launcher.exe') @argsForLaunch
 if($LASTEXITCODE -ne 0){throw 'Isolated resume process could not start.'}

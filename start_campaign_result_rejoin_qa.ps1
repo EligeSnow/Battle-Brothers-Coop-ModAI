@@ -155,7 +155,7 @@ foreach ($role in @('A', 'B')) {
     $dir = Join-Path $run $role
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $build 'bb-coop-bridge.dll') -Destination (Join-Path $dir 'bb-coop-bridge.dll') -Force
-    Copy-Item -LiteralPath (Join-Path $build 'campaign-result-rejoin-mod') -Destination (Join-Path $dir 'mod') -Recurse
+    & (Join-Path $PSScriptRoot 'copy_bbcoop_runtime_scripts_qa.ps1') (Join-Path $build 'campaign-result-rejoin-mod') (Join-Path $dir 'mod')
     $menu=Join-Path $dir 'mod\scripts\states\main_menu_state.nut'
     & (Join-Path $PSScriptRoot 'set_bbcoop_checkpoint_menu_qa.ps1') -Menu $menu -Stem $stem
     if ($logicalClock -gt 0) { Add-Content -LiteralPath (Join-Path $dir 'mod\scripts\config\coop_qa_autostart.nut') -Value "this.getroottable().CoopQAColdRestoreLogicalHour <- $logicalClock;" -Encoding utf8 }

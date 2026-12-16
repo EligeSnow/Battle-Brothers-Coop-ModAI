@@ -1,5 +1,12 @@
 # Журнал изменений / Changelog
 
+## Первый запуск хоста и проверка комплекта / First host startup and playtest staging
+
+- RU: Первый хост автоматически готовит мир без заранее созданного сохранения. Лобби передаёт своё окно лаунчеру, не требуя открытого ChatGPT. На одном ПК повторно проверены общий бой, раздельные сейвы, отказ повреждённой копии и продолжение после перезапуска.
+- EN: A first-time host prepares a world without a pre-existing save. The lobby supplies its own launcher window and does not require ChatGPT. The one-PC regression verified the shared battle, distinct saves, rejection of a damaged copy, and cold resume.
+- RU: Проверено создание локального комплекта из 146 файлов. Действующая сборка не перезаписывается. Два физических ПК пока не проверены.
+- EN: Local staging verified 146 files and refused to replace an active build. Two physical PCs have not yet been tested.
+
 ## Воспроизведение тестовых скриптов / Reproduce the local QA overlays
 
 - RU: Инструмент создаёт локальный рецепт из проверенной копии. Он восстановил 140 скриптов побайтово и сверил SHA-256 исходных и новых файлов. В репозитории только инструмент, не рецепт и не файлы игры.

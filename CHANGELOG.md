@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сквозной прогон входа, боя и сохранения / End-to-end join, battle and save
+
+- RU: На одном ПК один тест провёл защищённый обмен, передачу реального тестового мира и два отдельных запуска. Оба клиента прошли общий патруль и бой, получили раздельные результаты и записали согласованную пару. Проверка не открывала внешних портов и не доказывает игру на двух ПК.
+- EN: A single-PC integration test linked the protected handoff, transfer of a real QA world and separately launched clients. Both completed a shared patrol and battle, earned separate results and wrote an agreed pair of saves. The test did not expose external ports or demonstrate two-PC play.
+
 ## Проверенная сборка для второго ПК / Verified native build for a second PC
 
 - RU: Один скрипт собирает файлы мода в Release x86, запускает пять тестов и сверяет SHA-256 подготовленных файлов. Проверен на Windows. Он не меняет текущую установку и не упаковывает игровые файлы.

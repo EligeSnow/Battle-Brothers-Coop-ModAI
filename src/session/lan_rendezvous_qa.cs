@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace BBCoopLanQA
 {
@@ -106,6 +107,55 @@ namespace BBCoopLanQA
                 return tcp;
             }
             catch { tcp.Dispose(); throw; }
+        }
+
+        // Integration probe only: fixed loopback endpoints, memory-only credentials.
+        // Returns a grant to the caller, which must not display it.
+        public static string LoopbackFixture(string world, string room, string build)
+        {
+            if (Convert.FromHexString(world).Length != 32 ||
+                Convert.FromHexString(room).Length != 16 ||
+                Convert.FromHexString(build).Length != 32)
+                throw new ArgumentException("Expected a hashed test world and fixed session identifiers.");
+            string boot = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            string game = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+            string hello = $"BBLAN-REQUEST1;room={room};build={build}";
+            string grant = $"BBLAN-GRANT1;room={room};build={build};world={world};bootstrap={boot};session={game}";
+            string ack = $"BBLAN-ACK1;room={room}";
+            using (var certificate = CreateCertificate())
+            {
+                var listener = new TcpListener(IPAddress.Loopback, 0);
+                listener.Start(1);
+                int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                var host = Task.Run(() =>
+                {
+                    using (var peer = listener.AcceptTcpClient())
+                    using (var stream = Server(peer, certificate))
+                    {
+                        if (Read(stream) != hello) throw new IOException("Fixture request mismatch.");
+                        Write(stream, grant);
+                        if (Read(stream) != ack) throw new IOException("Fixture acknowledgement mismatch.");
+                    }
+                });
+                try
+                {
+                    using (var tcp = Connect(IPAddress.Parse("127.0.0.2"), IPAddress.Loopback, port))
+                    using (var stream = Client(tcp, Pin(certificate)))
+                    {
+                        Write(stream, hello);
+                        string reply = Read(stream);
+                        if (reply != grant) throw new IOException("Fixture response mismatch.");
+                        Write(stream, ack);
+                        host.GetAwaiter().GetResult();
+                        return reply;
+                    }
+                }
+                finally
+                {
+                    listener.Stop();
+                    try { host.GetAwaiter().GetResult(); } catch { }
+                }
+            }
         }
 
         private static void ReadFully(Stream stream, byte[] buffer)

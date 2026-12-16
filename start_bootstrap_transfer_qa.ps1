@@ -1,4 +1,4 @@
-param([Parameter(Mandatory = $true)][string]$SourceRun,[switch]$SplitLoopback,[switch]$GuestResult,[switch]$JourneyGuestResult)
+param([Parameter(Mandatory = $true)][string]$SourceRun,[switch]$SplitLoopback,[switch]$GuestResult,[switch]$JourneyGuestResult,[switch]$UseExistingBootstrapKey)
 $ErrorActionPreference='Stop'
 $root='C:\Games\Battle Brothers - COOP TEST'
 $build=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
@@ -33,7 +33,14 @@ New-Item -ItemType Directory -Path $stage | Out-Null
 $out=Join-Path $stage 'received-host.sav'
 $tool=Join-Path $build 'bb-coop-bootstrap-wire-qa.exe'
 $envBefore=$env:BBCOOP_BOOTSTRAP_KEY
-$env:BBCOOP_BOOTSTRAP_KEY=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+if ($UseExistingBootstrapKey) {
+    if (!$SplitLoopback -or $GuestResult -or $JourneyGuestResult -or
+        $env:BBCOOP_BOOTSTRAP_KEY -cnotmatch '^[A-Fa-f0-9]{64}$') {
+        throw 'A caller-supplied key is supported only in the first split-loopback bootstrap regression.'
+    }
+} else {
+    $env:BBCOOP_BOOTSTRAP_KEY=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+}
 $sender=$null; $receiver=$null
 try {
     $hostlog=Join-Path $stage 'sender.log'

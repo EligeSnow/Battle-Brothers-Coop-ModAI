@@ -34,7 +34,7 @@ this.coop_scoped_turn_handoff <- {
         _turnbar.initNextTurn();
         return true;
     },
-    function next( _turnbar )
+    function next( _turnbar, _enemies=null )
     {
         local p=this.m.Pending;
         if (p == null || p.Gate.m.AdvancePermitEpoch != null) return null;
@@ -47,6 +47,16 @@ this.coop_scoped_turn_handoff <- {
                 if (found != null) return null;
                 found=row;
             }
+        if (found == null)
+        {
+            if (_enemies == null || actor.isPlayerControlled() || p.Gate.ownerOf(actor.getID()) != null) return null;
+            foreach (row in _enemies)
+                if (row.Actor != null && row.Actor.getID() == actor.getID())
+                {
+                    if (found != null) return null;
+                    found={ Company="enemy", Slot=row.Slot };
+                }
+        }
         if (found == null || !p.Gate.recordHostTurn(actor,p.Epoch)) return null;
         this.m.Pending=null;
         return { Actor=actor, Owner=found.Company, Slot=found.Slot, Epoch=p.Epoch };

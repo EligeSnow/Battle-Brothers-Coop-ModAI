@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Штатный ИИ в общем бою / Native AI in shared combat
+
+- RU: После ходов хоста и гостя на обоих клиентах отработал штатный ИИ противника. Его атака нанесла одинаковый урон, затем ход получил следующий боец гостя. Совместная сцена теперь сохраняет обычное обновление камеры и тактической сцены. Проверено в подготовленном локальном бою.
+- EN: After the host and guest turns, the enemy's native AI attacked for identical damage on both clients and passed the turn to the next guest fighter. The scoped scene retains normal camera and scene ticks. Verified in a prepared local battle.
+
 ## Единая очередь команд боя / One queue for tactical orders
 
 - RU: Перемещение хоста, передача хода и удар гостя идут через одну подтверждаемую очередь. Следующая команда ждёт, пока оба клиента сверят итог предыдущей. Проверено в подготовленном локальном бою.

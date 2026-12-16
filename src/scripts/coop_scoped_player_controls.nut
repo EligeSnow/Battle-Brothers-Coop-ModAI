@@ -147,7 +147,7 @@ this.coop_scoped_player_controls <- {
         if (_time.getRealTimeF()-busy.At > 10.0) throw "scoped-control-timeout";
         local order=busy.Order, after=null;
         if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time);
-        if (order.Kind == "turn") after=this.m.Turn.next(_tactical.TurnSequenceBar);
+        if (order.Kind == "turn") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies);
         if (order.Kind == "melee")
         {
             local previous=order.Before;

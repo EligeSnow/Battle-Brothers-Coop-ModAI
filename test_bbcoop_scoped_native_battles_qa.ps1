@@ -307,6 +307,14 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
+    if($Pursuit -and $Payout){
+        $extraProof=@'
+            if($s -ceq "A" -and $h -notmatch 'COOP_PURSUIT_QA_HOST_RESUMED(?=<)'){continue}
+            if($s -ceq "B" -and ($h -notmatch 'COOP_PURSUIT_QA_GUEST_ARRIVED x=-?\d+ y=-?\d+(?=<)' -or
+               $h -notmatch 'COOP_SCOPED_PAYOUT_QA_MARKERS restored=1 retired=1(?=<)')){continue}
+'@
+        $replacement=$replacement.Replace('            $share=if($s', $extraProof+[Environment]::NewLine+'            $share=if($s')
+    }
     if($MixedEnemies){
         $replacement=@'
             if($h -match '\bMIXED_ENEMY_QA_[A-Z_]+|the index [^<]* does not exist'){throw $Matches[0]}
@@ -378,7 +386,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

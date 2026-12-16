@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Сохранение с сетевыми отметками / Saving with network markers
+
+- RU: В одном прогоне гость дошёл до противника, оба сыграли бой, получили свою долю добычи и создали отдельные сохранения. Сетевые отметки удаляются перед сохранением; после него другие вражеские отряды снова видны, а побеждённый не появляется из старого снимка карты.
+- EN: A single native run covered guest pursuit, shared combat, private loot and separate saves. Network markers are detached during save; surviving enemies reappear afterward, while stale map data cannot restore the defeated enemy.
+
 ## Удар гостя в совместном бою / Guest melee in shared combat
 
 - RU: После передачи хода гость отдал команду удара своим бойцом; оба игровых клиента выполнили один и тот же удар и подтвердили одинаковую броню, здоровье и очки действий. Чужой боец и повтор команды отклонены. Это проверено на двух локальных клиентах, не в новом установщике.

@@ -1,7 +1,7 @@
 // Host-visible hostile markers are disposable rendering objects on the guest.
 // A marker's disappearance is not a world defeat or a payout condition.
 this.coop_hostile_world_markers <- {
-    m={Seed=null, Seq="0", Previous=null, Markers=null, Detached=false},
+    m={Seed=null, Seq="0", Previous=null, Markers=null, Retired=null, Detached=false},
 
     function configure( _seed )
     {
@@ -10,6 +10,7 @@ this.coop_hostile_world_markers <- {
         if (this.m.Seed != null) return this.m.Seed == _seed;
         this.m.Seed=_seed;
         this.m.Markers={};
+        this.m.Retired={};
         return true;
     },
 
@@ -87,6 +88,7 @@ this.coop_hostile_world_markers <- {
         local next={}, made=[];
         foreach (r in doc.Rows)
         {
+            if (r.Id in this.m.Retired) continue;
             local entity=this.get(r.Id);
             if (entity == null)
             {
@@ -101,7 +103,7 @@ this.coop_hostile_world_markers <- {
             next[r.Id] <- entity;
         }
         foreach (r in doc.Rows)
-            next[r.Id].setPos(this.createVec(r.Tile.Pos.X,r.Tile.Pos.Y));
+            if (r.Id in next) next[r.Id].setPos(this.createVec(r.Tile.Pos.X,r.Tile.Pos.Y));
         foreach (id, old in this.m.Markers)
             if (!(id in next) && old.isAlive()) old.die();
         this.m.Markers=next;
@@ -109,6 +111,20 @@ this.coop_hostile_world_markers <- {
         this.m.Previous=_wire;
         this.m.Detached=false;
         return true;
+    },
+
+    // Call only after the native result and the authenticated settlement agree.
+    // An older snapshot must not resurrect the defeated company on restore.
+    function noteConfirmedRetired( _id )
+    {
+        if (this.m.Markers == null || !(_id in this.m.Markers) || this.m.Markers[_id].isAlive()) return false;
+        if (!(_id in this.m.Retired)) this.m.Retired[_id] <- true;
+        return true;
+    },
+
+    function restoreAfterSave( _world )
+    {
+        return this.m.Detached && this.m.Previous != null && this.apply(this.m.Previous,_world);
     },
 
     function detachBeforeSave()

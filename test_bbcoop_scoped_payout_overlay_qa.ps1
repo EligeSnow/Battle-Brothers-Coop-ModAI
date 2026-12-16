@@ -52,7 +52,22 @@ $w=Replace-One $w $a $b
 $a='			this.logInfo("COOP_SCOPED_END_QA_WORLD role="+state.Role+" payout=0 "+state.Victory);'
 $b=@'
 			local saveName=state.Role == "party_A" ? "bbcoop_qa_scoped_result_A" : "bbcoop_qa_scoped_result_B";
+			local hostileMap=null;
+			if (state.Role == "party_B" && "HostileMap" in state.Source)
+			{
+				hostileMap=state.Source.HostileMap;
+				if (!hostileMap.noteConfirmedRetired(state.Opponent) ||
+					hostileMap.get(state.Source.SideKey) == null || !hostileMap.detachBeforeSave())
+					throw "SCOPED_PAYOUT_QA_HOSTILE_DETACH";
+			}
 			this.saveCampaign(saveName,saveName);
+			if (hostileMap != null)
+			{
+				if (!hostileMap.restoreAfterSave(this.World) || hostileMap.get(state.Opponent) != null ||
+					hostileMap.get(state.Source.SideKey) == null)
+					throw "SCOPED_PAYOUT_QA_HOSTILE_RESTORE";
+				this.logInfo("COOP_SCOPED_PAYOUT_QA_MARKERS restored=1 retired=1");
+			}
 			this.logInfo("COOP_SCOPED_PAYOUT_QA_WORLD role="+state.Role+" share="+loot.show(paid.Share)+
 				" money="+paid.Before[0]+":"+paid.After[0]+" "+state.Victory);
 '@

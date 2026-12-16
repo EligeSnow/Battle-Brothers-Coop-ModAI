@@ -1,0 +1,907 @@
+#include "network_session.hpp"
+#include "../persistence/checkpoint.hpp"
+
+#include <algorithm>
+#include <array>
+#include <charconv>
+#include <cstddef>
+#include <limits>
+#include <span>
+#include <utility>
+#include <vector>
+
+#include <bcrypt.h>
+#include <winsock2.h>
+
+namespace bbcoop::session {
+static_assert(persistence::kCheckpointWorldDataKinds == transport::kWorldDataKindCount,
+              "checkpoint frontier must track every host world-data channel");
+namespace {
+
+using Bytes = std::vector<std::uint8_t>;
+using Mac = std::array<std::uint8_t, 32>;
+constexpr std::size_t kNonceSize = 16;
+constexpr std::size_t kMacSize = 32;
+constexpr std::size_t kHelloRequestSize = 1 + 8 + kNonceSize + kMacSize;
+constexpr std::size_t kHelloResponseSize = 8 + kNonceSize + kNonceSize + kMacSize;
+
+void appendU64(Bytes& bytes, std::uint64_t value) {
+    for (unsigned shift = 0; shift < 64; shift += 8)
+        bytes.push_back(static_cast<std::uint8_t>(value >> shift));
+}
+
+std::uint64_t readU64(std::span<const std::uint8_t> bytes) {
+    std::uint64_t value = 0;
+    for (unsigned shift = 0; shift < 64; shift += 8)
+        value |= static_cast<std::uint64_t>(bytes[shift / 8]) << shift;
+    return value;
+}
+
+template <std::size_t N>
+void appendArray(Bytes& bytes, const std::array<std::uint8_t, N>& array) {
+    bytes.insert(bytes.end(), array.begin(), array.end());
+}
+
+bool constantTimeEqual(std::span<const std::uint8_t> a,
+                       std::span<const std::uint8_t> b) {
+    if (a.size() != b.size()) return false;
+    std::uint8_t difference = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) difference |= a[i] ^ b[i];
+    return difference == 0;
+}
+
+bool hmac(std::span<const std::uint8_t> key, std::span<const std::uint8_t> data,
+          Mac& output, std::string& reason) {
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+    if (BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr,
+                                    BCRYPT_ALG_HANDLE_HMAC_FLAG) < 0) {
+        reason = "could not open HMAC-SHA256";
+        return false;
+    }
+    bool ok = BCryptCreateHash(algorithm, &hash, nullptr, 0,
+                               const_cast<PUCHAR>(key.data()),
+                               static_cast<ULONG>(key.size()), 0) >= 0;
+    if (ok)
+        ok = BCryptHashData(hash, const_cast<PUCHAR>(data.data()),
+                            static_cast<ULONG>(data.size()), 0) >= 0;
+    if (ok)
+        ok = BCryptFinishHash(hash, output.data(),
+                              static_cast<ULONG>(output.size()), 0) >= 0;
+    if (hash != nullptr) BCryptDestroyHash(hash);
+    BCryptCloseAlgorithmProvider(algorithm, 0);
+    if (!ok) reason = "HMAC-SHA256 failed";
+    return ok;
+}
+
+bool randomNonce(std::array<std::uint8_t, kNonceSize>& nonce,
+                 std::string& reason) {
+    if (BCryptGenRandom(nullptr, nonce.data(), static_cast<ULONG>(nonce.size()),
+                        BCRYPT_USE_SYSTEM_PREFERRED_RNG) >= 0) return true;
+    reason = "secure nonce generation failed";
+    return false;
+}
+
+std::span<const std::uint8_t> asBytes(const std::string& text) {
+    return {reinterpret_cast<const std::uint8_t*>(text.data()), text.size()};
+}
+
+Bytes handshakeData(std::uint8_t label, std::uint64_t seed,
+                    const std::array<std::uint8_t, kNonceSize>& clientNonce,
+                    const std::array<std::uint8_t, kNonceSize>* hostNonce = nullptr) {
+    Bytes data;
+    data.reserve(1 + 8 + kNonceSize + (hostNonce ? kNonceSize : 0));
+    data.push_back(label);
+    appendU64(data, seed);
+    appendArray(data, clientNonce);
+    if (hostNonce != nullptr) appendArray(data, *hostNonce);
+    return data;
+}
+
+bool deriveSessionKey(const std::string& secret, std::uint64_t seed,
+                      const std::array<std::uint8_t, kNonceSize>& clientNonce,
+                      const std::array<std::uint8_t, kNonceSize>& hostNonce,
+                      Mac& key, std::string& reason) {
+    const auto data = handshakeData('K', seed, clientNonce, &hostNonce);
+    return hmac(asBytes(secret), data, key, reason);
+}
+
+bool seal(transport::Frame& frame, const Mac& key, std::string& reason) {
+    const auto unsignedBytes = transport::encodeFrame(frame);
+    Mac signature{};
+    if (!hmac(key, unsignedBytes, signature, reason)) return false;
+    appendArray(frame.payload, signature);
+    return true;
+}
+
+bool openSealed(transport::Frame& frame, const Mac& key, std::string& reason) {
+    if (frame.payload.size() < kMacSize) {
+        reason = "authenticated frame is too short";
+        return false;
+    }
+    Mac signature{};
+    std::copy_n(frame.payload.end() - kMacSize, kMacSize, signature.begin());
+    frame.payload.resize(frame.payload.size() - kMacSize);
+    const auto unsignedBytes = transport::encodeFrame(frame);
+    Mac expected{};
+    if (!hmac(key, unsignedBytes, expected, reason)) return false;
+    if (!constantTimeEqual(signature, expected)) {
+        reason = "frame authentication failed";
+        return false;
+    }
+    return true;
+}
+
+bool sendPeerPulse(transport::UdpPeer& socket, const transport::Endpoint& peer,
+                   const Mac& key, PeerPulse& pulse, std::string& reason) {
+    if (!pulse.due()) return true;
+    const auto sequence = pulse.next();
+    if (sequence == 0) { reason = "peer heartbeat exhausted"; return false; }
+    transport::Frame frame{transport::PacketType::PeerHeartbeat, sequence, {}};
+    if (!seal(frame, key, reason) || !socket.sendTo(peer, frame, reason)) return false;
+    pulse.sent();
+    return true;
+}
+
+bool isTimeout(const std::string& reason) { return reason == "receive timeout"; }
+
+bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
+    constexpr std::string_view battle = ";battle=";
+    constexpr std::string_view epoch = ";epoch=";
+    constexpr std::string_view company = ";company=party_B;slot=";
+    constexpr std::string_view nonce = ";nonce=";
+    const auto head = "TA1;seed=" + std::to_string(seed);
+    if (text.size() > 200 || !text.starts_with(head)) return false;
+    text.remove_prefix(head.size());
+    const auto take = [&text](std::string_view prefix, std::uint64_t max,
+                              bool allowZero = false, bool final = false) {
+        if (!text.starts_with(prefix)) return false;
+        text.remove_prefix(prefix.size());
+        const auto next = text.find(';');
+        if ((next == std::string_view::npos) != final) return false;
+        const auto end = final ? text.size() : next;
+        if (end == 0 || (end > 1 && text.front() == '0')) return false;
+        std::uint64_t value = 0;
+        const auto result = std::from_chars(text.data(), text.data() + end, value);
+        if (result.ec != std::errc{} || result.ptr != text.data() + end ||
+            (!allowZero && value == 0) || value > max) return false;
+        text.remove_prefix(end);
+        return true;
+    };
+    constexpr auto max = std::numeric_limits<std::uint64_t>::max();
+    if (!take(battle, max) || !take(epoch, max) || !take(company, 64) || !take(nonce, max))
+        return false;
+    if (text == ";kind=end-turn") return true;
+    constexpr std::string_view aiReceipt = ";kind=ai-receipt";
+    if (text.starts_with(aiReceipt)) {
+        text.remove_prefix(aiReceipt.size());
+        return take(";ap=", 20, true) && take(";fat=", 300, true) &&
+               take(";stamp=", 65520, true, true);
+    }
+    constexpr std::string_view sourceReady = ";kind=encounter-source-ready";
+    constexpr std::string_view sourceDeclined = ";kind=encounter-source-declined";
+    if (text.starts_with(sourceReady) || text.starts_with(sourceDeclined)) {
+        text.remove_prefix(text.starts_with(sourceReady) ? sourceReady.size() : sourceDeclined.size());
+        return take(";source=", 2147483647, false, true);
+    }
+    constexpr std::string_view ready = ";kind=encounter-ready";
+    if (text.starts_with(ready)) {
+        text.remove_prefix(ready.size());
+        return take(";snapshot=", max, false, true);
+    }
+    constexpr std::string_view receipt = ";kind=result-receipt";
+    if (text.starts_with(receipt)) {
+        text.remove_prefix(receipt.size());
+        return take(";result=", 16, true) && take(";survivors=", 64, true, true);
+    }
+    constexpr std::string_view bolt = ";kind=attack;skill=actives.shoot_bolt";
+    if (text.starts_with(bolt)) {
+        text.remove_prefix(bolt.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", 300) && take(";ap=", 20) &&
+               take(";fat=", 300, true) && take(";ammo=", 100, false, true);
+    }
+    constexpr std::string_view attack = ";kind=attack;skill=actives.thrust";
+    if (text.starts_with(attack)) {
+        text.remove_prefix(attack.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", 300) && take(";ap=", 20) &&
+               take(";fat=", 300, true, true);
+    }
+    constexpr std::string_view stepReceipt = ";kind=move-receipt";
+    if (text.starts_with(stepReceipt)) {
+        text.remove_prefix(stepReceipt.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";fat=", 300, true) && take(";ap=", 20, true, true);
+    }
+    if (!text.starts_with(";kind=move")) return false;
+    text.remove_prefix(std::string_view(";kind=move").size());
+    return take(";fromX=", 255, true) && take(";fromY=", 255, true) &&
+           take(";x=", 255, true) && take(";y=", 255, true) &&
+           take(";ap=", 128) && take(";fat=", 10000, true, true);
+}
+
+bool validGuestRosterText(std::string_view text, std::uint64_t seed) {
+    const std::string prefix = std::string(text.starts_with("RM2|") ? "RM2|" : "RM1|") +
+        "party_B|" + std::to_string(seed) + "|";
+    if (text.size() > transport::kMaxWorldDataBytes ||
+        !text.starts_with(prefix) || text.empty() || text.back() != '\n' ||
+        text.find('\0') != std::string_view::npos) return false;
+    const auto revisionEnd = text.find('|', prefix.size());
+    if (revisionEnd == std::string_view::npos) return false;
+    const auto headerEnd = text.find('\n', revisionEnd + 1);
+    if (headerEnd == std::string_view::npos) return false;
+    std::uint64_t revision = 0;
+    const auto revisionText = text.substr(prefix.size(), revisionEnd - prefix.size());
+    const auto revisionResult = std::from_chars(
+        revisionText.data(), revisionText.data() + revisionText.size(), revision);
+    if (revision == 0 || revisionResult.ec != std::errc{} ||
+        revisionResult.ptr != revisionText.data() + revisionText.size()) return false;
+    unsigned count = 0;
+    const auto countText = text.substr(revisionEnd + 1, headerEnd - revisionEnd - 1);
+    const auto countResult = std::from_chars(
+        countText.data(), countText.data() + countText.size(), count);
+    return count <= 64 && countResult.ec == std::errc{} &&
+           countResult.ptr == countText.data() + countText.size();
+}
+
+} // namespace
+
+bool HostSession::open(std::uint16_t port, std::uint64_t seed, std::string secret,
+                       bool allowLan, std::string& reason) {
+    return open(port, seed, std::move(secret), allowLan, reason, {}, {});
+}
+
+bool HostSession::open(std::uint16_t port, std::uint64_t seed,
+                       std::string secret, bool allowLan, std::string& reason,
+                       std::string_view bindIPv4, std::string_view peerIPv4) {
+    if (secret.size() < 16 || secret.size() > 1024) {
+        reason = "shared secret must contain 16 to 1024 bytes";
+        return false;
+    }
+    if (allowLan) {
+        transport::Endpoint expectedPeer;
+        if (secret.size() < 32 || !transport::isCoopBindAllowed(bindIPv4, true) ||
+            !transport::parseEndpoint(std::string(peerIPv4), 1, expectedPeer, reason) ||
+            !transport::isPrivateCoopAddress(expectedPeer.ipv4)) {
+            reason = "private host needs one private bind, one permitted private peer and a strong shared secret";
+            return false;
+        }
+        permittedPeerIPv4_ = expectedPeer.ipv4;
+    } else if (!peerIPv4.empty()) {
+        transport::Endpoint expectedPeer;
+        if (!transport::isCoopBindAllowed(peerIPv4, false) ||
+            !transport::parseEndpoint(std::string(peerIPv4), 1, expectedPeer, reason)) {
+            reason = "non-private sessions may only filter an explicit loopback peer";
+            return false;
+        }
+        permittedPeerIPv4_ = expectedPeer.ipv4;
+    }
+    if (!socket_.open(port, reason, allowLan, bindIPv4)) return false;
+    secret_ = std::move(secret);
+    host_ = std::make_unique<HostAuthority>(seed);
+    return true;
+}
+
+transport::WorldMapSnapshot HostSession::snapshot() const {
+    return transport::makeWorldMapSnapshot(host_->state());
+}
+
+const transport::WorldDataDocument& HostSession::worldData(
+    transport::WorldDataKind kind) const {
+    static const transport::WorldDataDocument empty{};
+    if (!transport::validWorldDataKind(kind)) return empty;
+    return outboundWorldData_[static_cast<std::size_t>(kind) - 1].document;
+}
+
+std::uint64_t HostSession::worldDataAckedRevision(
+    transport::WorldDataKind kind) const {
+    if (!transport::validWorldDataKind(kind)) return 0;
+    return outboundWorldData_[static_cast<std::size_t>(kind) - 1].ackedRevision;
+}
+
+bool HostSession::publishWorldData(transport::WorldDataKind kind,
+                                   std::string text, std::string& reason) {
+    reason.clear();
+    if (pulse_.state() == PeerLink::Lost) {
+        reason = "guest heartbeat expired";
+        return false;
+    }
+    if (!host_ || !transport::validWorldDataKind(kind) ||
+        text.size() > transport::kMaxWorldDataBytes ||
+        text.find('\0') != std::string::npos) {
+        reason = "host unavailable, invalid world-data kind, binary NUL or document over 16 KiB";
+        return false;
+    }
+    auto& outgoing = outboundWorldData_[static_cast<std::size_t>(kind) - 1];
+    if (outgoing.document.revision != 0 && outgoing.document.text == text)
+        return true;
+    if (kind == transport::WorldDataKind::NpcEntityStream &&
+        outgoing.document.revision != 0 &&
+        outgoing.ackedRevision != outgoing.document.revision) {
+        reason = "previous NPC entity stream document is not acknowledged";
+        return false;
+    }
+    if (outgoing.document.revision == std::numeric_limits<std::uint64_t>::max()) {
+        reason = "world-data revision exhausted";
+        return false;
+    }
+    ++outgoing.document.revision;
+    outgoing.document.text = std::move(text);
+    outgoing.ackedRevision = 0;
+    outgoing.nextChunk = 0;
+    outgoing.lastCompleteSend = {};
+    return true;
+}
+
+bool HostSession::handleHello(const transport::Frame& frame,
+                              const transport::Endpoint& source,
+                              std::string& reason) {
+    if (frame.payload.size() != kHelloRequestSize || frame.payload[0] != 1 ||
+        readU64(std::span<const std::uint8_t>(frame.payload).subspan(1, 8)) !=
+            host_->state().world().seed) {
+        reason = "hello role, length or seed mismatch";
+        return false;
+    }
+    const auto data = handshakeData('J', host_->state().world().seed,
+        [&] {
+            std::array<std::uint8_t, kNonceSize> nonce{};
+            std::copy_n(frame.payload.begin() + 9, kNonceSize, nonce.begin());
+            return nonce;
+        }());
+    Mac expected{};
+    if (!hmac(asBytes(secret_), data, expected, reason)) return false;
+    if (!constantTimeEqual(std::span<const std::uint8_t>(frame.payload).last(kMacSize),
+                           expected)) {
+        reason = "hello authentication failed";
+        return false;
+    }
+    std::array<std::uint8_t, kNonceSize> requestedNonce{};
+    std::copy_n(frame.payload.begin() + 9, kNonceSize, requestedNonce.begin());
+    if (clientJoined_ && (source != clientEndpoint_ || requestedNonce != clientNonce_)) {
+        reason = "guest slot already bound to another endpoint";
+        return false;
+    }
+    if (!clientJoined_) {
+        clientEndpoint_ = source;
+        clientNonce_ = requestedNonce;
+        if (!randomNonce(hostNonce_, reason) ||
+            !deriveSessionKey(secret_, host_->state().world().seed,
+                              clientNonce_, hostNonce_, sessionKey_, reason)) return false;
+        clientJoined_ = true;
+        pulse_.connected();
+    }
+    transport::Frame reply{transport::PacketType::Hello, 1, {}};
+    appendU64(reply.payload, host_->state().world().seed);
+    appendArray(reply.payload, clientNonce_);
+    appendArray(reply.payload, hostNonce_);
+    const auto responseData = handshakeData('H', host_->state().world().seed,
+                                            clientNonce_, &hostNonce_);
+    Mac signature{};
+    if (!hmac(asBytes(secret_), responseData, signature, reason)) return false;
+    appendArray(reply.payload, signature);
+    if (!socket_.sendTo(clientEndpoint_, reply, reason)) return false;
+    return sendSnapshot(reason);
+}
+
+bool HostSession::sendSnapshot(std::string& reason) {
+    if (!clientJoined_) return true;
+    transport::Frame frame{transport::PacketType::Snapshot, snapshotSequence_,
+        transport::encodeWorldMapSnapshot(snapshot())};
+    if (!seal(frame, sessionKey_, reason) ||
+        !socket_.sendTo(clientEndpoint_, frame, reason)) return false;
+    lastSnapshotSent_ = std::chrono::steady_clock::now();
+    return true;
+}
+
+bool HostSession::sendNextWorldDataChunk(std::string& reason) {
+    if (!clientJoined_) return true;
+    const auto now = std::chrono::steady_clock::now();
+    for (std::size_t attempt = 0; attempt < transport::kWorldDataKindCount; ++attempt) {
+        const auto slot = (nextWorldDataKind_ + attempt) % transport::kWorldDataKindCount;
+        auto& outgoing = outboundWorldData_[slot];
+        const auto revision = outgoing.document.revision;
+        if (revision == 0 || outgoing.ackedRevision == revision ||
+            (outgoing.nextChunk == 0 && outgoing.lastCompleteSend !=
+                std::chrono::steady_clock::time_point{} &&
+             now - outgoing.lastCompleteSend < std::chrono::seconds(1)))
+            continue;
+        const auto kind = static_cast<transport::WorldDataKind>(slot + 1);
+        transport::WorldDataChunk chunk;
+        if (!transport::makeWorldDataChunk(kind, revision, outgoing.document.text,
+                                           outgoing.nextChunk, chunk, reason)) return false;
+        transport::Frame frame{transport::PacketType::WorldData, revision,
+                               transport::encodeWorldDataChunk(chunk)};
+        if (!seal(frame, sessionKey_, reason) ||
+            !socket_.sendTo(clientEndpoint_, frame, reason)) return false;
+        ++outgoing.nextChunk;
+        if (outgoing.nextChunk == chunk.count) {
+            outgoing.nextChunk = 0;
+            outgoing.lastCompleteSend = now;
+        }
+        nextWorldDataKind_ = static_cast<std::uint8_t>(
+            (slot + 1) % transport::kWorldDataKindCount);
+        return true;
+    }
+    return true;
+}
+
+PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
+    if (!host_ || timeoutMilliseconds < 0) {
+        reason = "host session is not open or timeout is negative";
+        return PollResult::Error;
+    }
+    if (clientJoined_ && !sendPeerPulse(socket_, clientEndpoint_, sessionKey_, pulse_, reason))
+        return PollResult::Error;
+    if (clientJoined_ && std::chrono::steady_clock::now() - lastSnapshotSent_ >=
+                             std::chrono::seconds(1) && !sendSnapshot(reason))
+        return PollResult::Error;
+    if (pulse_.state() != PeerLink::Lost && !sendNextWorldDataChunk(reason)) return PollResult::Error;
+    transport::Frame frame;
+    transport::Endpoint source;
+    const auto allowed = clientJoined_ ? clientEndpoint_ : transport::Endpoint{permittedPeerIPv4_,0};
+    if (!socket_.receiveFrom(frame, source, timeoutMilliseconds, reason, allowed)) {
+        if (isTimeout(reason) || reason == "peer filtered before decoding") {
+            reason.clear();
+            return PollResult::NoPacket;
+        }
+        return PollResult::Error;
+    }
+    if (frame.type == transport::PacketType::Hello)
+        return handleHello(frame, source, reason) ? PollResult::Handled : PollResult::Error;
+    if (!clientJoined_ || source != clientEndpoint_ ||
+        (frame.type != transport::PacketType::Event &&
+         frame.type != transport::PacketType::WorldDataAck &&
+         frame.type != transport::PacketType::GuestRosterData &&
+         frame.type != transport::PacketType::GuestTacticalCommand &&
+         frame.type != transport::PacketType::PeerHeartbeat)) {
+        reason = "packet from unbound endpoint or wrong packet type";
+        return PollResult::Error;
+    }
+    if (!openSealed(frame, sessionKey_, reason)) return PollResult::Error;
+    if (frame.type == transport::PacketType::PeerHeartbeat) {
+        if (!frame.payload.empty() || frame.sequence == 0) {
+            reason = "invalid guest heartbeat";
+            return PollResult::Error;
+        }
+        pulse_.receive(frame.sequence);
+        return PollResult::Handled;
+    }
+    if (pulse_.state() == PeerLink::Lost) return PollResult::NoPacket;
+    if (frame.type == transport::PacketType::GuestTacticalCommand) {
+        if (frame.payload.empty() || frame.payload.size() > 200 || frame.sequence == 0) {
+            reason = "invalid guest tactical command size or sequence";
+            return PollResult::Error;
+        }
+        const std::string_view text(reinterpret_cast<const char*>(frame.payload.data()),
+                                    frame.payload.size());
+        if (!validGuestTacticalText(text, host_->state().world().seed)) {
+            reason = "invalid guest tactical command";
+            return PollResult::Error;
+        }
+        if (frame.sequence < guestTacticalDocument_.revision) {
+            reason.clear();
+            return PollResult::Handled;
+        }
+        if (frame.sequence == guestTacticalDocument_.revision) {
+            if (guestTacticalDocument_.text != text) {
+                reason = "conflicting guest tactical retry";
+                return PollResult::Error;
+            }
+        } else {
+            if (frame.sequence - guestTacticalDocument_.revision != 1) {
+                reason = "guest tactical sequence gap";
+                return PollResult::Error;
+            }
+            if (guestTacticalPending_) {
+                reason.clear();
+                return PollResult::Handled; // one-slot backpressure; guest retries
+            }
+            guestTacticalDocument_ = {frame.sequence, std::string(text)};
+            guestTacticalPending_ = true;
+        }
+        transport::Frame ack{transport::PacketType::GuestTacticalAck, frame.sequence, {}};
+        appendU64(ack.payload, frame.sequence);
+        if (!seal(ack, sessionKey_, reason) || !socket_.sendTo(clientEndpoint_, ack, reason))
+            return PollResult::Error;
+        reason.clear();
+        return PollResult::Handled;
+    }
+    if (frame.type == transport::PacketType::GuestRosterData) {
+        transport::WorldDataChunk chunk;
+        if (!transport::decodeWorldDataChunk(frame.payload, chunk, reason) ||
+            chunk.kind != transport::WorldDataKind::Roster ||
+            frame.sequence != chunk.revision) {
+            if (reason.empty()) reason = "invalid guest roster chunk";
+            return PollResult::Error;
+        }
+        bool completed = false;
+        if (!guestRosterIncoming_.accept(chunk, completed, reason))
+            return PollResult::Error;
+        if (completed) {
+            const auto& candidate = guestRosterIncoming_.document(
+                transport::WorldDataKind::Roster);
+            if (!validGuestRosterText(candidate.text, host_->state().world().seed)) {
+                reason = "guest roster role, seed or header mismatch";
+                return PollResult::Error;
+            }
+            guestRosterDocument_ = candidate;
+            transport::Frame ack{transport::PacketType::GuestRosterAck,
+                                 chunk.revision, {}};
+            appendU64(ack.payload, chunk.revision);
+            if (!seal(ack, sessionKey_, reason) ||
+                !socket_.sendTo(clientEndpoint_, ack, reason)) return PollResult::Error;
+        }
+        reason.clear();
+        return PollResult::Handled;
+    }
+    if (frame.type == transport::PacketType::WorldDataAck) {
+        if (frame.payload.size() != 9) {
+            reason = "invalid world-data acknowledgement length";
+            return PollResult::Error;
+        }
+        const auto kind = static_cast<transport::WorldDataKind>(frame.payload[0]);
+        const auto revision = readU64(std::span<const std::uint8_t>(frame.payload).subspan(1));
+        if (!transport::validWorldDataKind(kind) || revision != frame.sequence) {
+            reason = "invalid world-data acknowledgement";
+            return PollResult::Error;
+        }
+        auto& outgoing = outboundWorldData_[static_cast<std::size_t>(kind) - 1];
+        if (revision == outgoing.document.revision)
+            outgoing.ackedRevision = revision;
+        reason.clear();
+        return PollResult::Handled;
+    }
+    protocol::Event event;
+    transport::Frame response;
+    if (!transport::decodeEvent(frame.payload, event, reason)) {
+        response = {transport::PacketType::Reject, frame.sequence, {}};
+        response.payload.assign(reason.begin(), reason.end());
+    } else {
+        host_->handleEvent(protocol::PartyId::B, frame.sequence, event, response, reason);
+    }
+    // The guest correlates a response with its request. HostAuthority's own
+    // response sequence stays intact for duplicate/replay detection.
+    Bytes taggedPayload;
+    appendU64(taggedPayload, frame.sequence);
+    taggedPayload.insert(taggedPayload.end(), response.payload.begin(), response.payload.end());
+    response.payload = std::move(taggedPayload);
+    if (!seal(response, sessionKey_, reason) ||
+        !socket_.sendTo(clientEndpoint_, response, reason)) return PollResult::Error;
+    if (response.type == transport::PacketType::Ack) {
+        if (frame.sequence > lastAppliedBRequest_) {
+            lastAppliedBRequest_ = frame.sequence;
+            ++snapshotSequence_;
+        }
+        if (!sendSnapshot(reason)) return PollResult::Error;
+    }
+    reason.clear();
+    return PollResult::Handled;
+}
+
+bool HostSession::publishHostEvent(std::uint64_t requestSequence,
+                                   const protocol::Event& event,
+                                   std::string& reason) {
+    if (!host_) { reason = "host session is not open"; return false; }
+    if (pulse_.state() == PeerLink::Lost) { reason = "guest heartbeat expired"; return false; }
+    transport::Frame response;
+    const bool accepted = host_->handleEvent(protocol::PartyId::A,
+                                              requestSequence, event, response, reason);
+    if (accepted) {
+        if (requestSequence > lastAppliedARequest_) {
+            lastAppliedARequest_ = requestSequence;
+            ++snapshotSequence_;
+        }
+        if (clientJoined_) sendSnapshot(reason);
+    }
+    return accepted;
+}
+
+bool GuestSession::open(std::uint16_t localPort, std::string_view hostIPv4, std::uint16_t hostPort,
+                        std::uint64_t seed, std::string secret, std::string& reason) {
+    return open(localPort, hostIPv4, hostPort, seed, std::move(secret), reason, {});
+}
+
+bool GuestSession::open(std::uint16_t localPort, std::string_view hostIPv4,
+                        std::uint16_t hostPort, std::uint64_t seed,
+                        std::string secret, std::string& reason, std::string_view bindIPv4) {
+    if (secret.size() < 16 || secret.size() > 1024) {
+        reason = "shared secret must contain 16 to 1024 bytes";
+        return false;
+    }
+    if (!transport::parseEndpoint(std::string(hostIPv4), hostPort, hostEndpoint_, reason))
+        return false;
+    const bool remoteHost = (ntohl(hostEndpoint_.ipv4) >> 24) != 127;
+    if (remoteHost && (secret.size() < 32 ||
+                       !transport::isPrivateCoopAddress(hostEndpoint_.ipv4) ||
+                       !transport::isCoopBindAllowed(bindIPv4, true))) {
+        reason = "private join needs an explicit private local address and private host; no public connections";
+        return false;
+    }
+    if (!socket_.open(localPort, reason, remoteHost, bindIPv4)) return false;
+    secret_ = std::move(secret);
+    seed_ = seed;
+    npcEntityStreamQueue_.clear();
+    npcEntityStreamQueueBytes_ = 0;
+    npcEntityStreamLastQueuedRevision_ = 0;
+    if (!randomNonce(clientNonce_, reason)) return false;
+    return retryJoin(reason);
+}
+
+bool GuestSession::retryJoin(std::string& reason) {
+    if (secret_.empty() || hostEndpoint_.port == 0) {
+        reason = "guest is not configured";
+        return false;
+    }
+    transport::Frame hello{transport::PacketType::Hello, 1, {}};
+    hello.payload.push_back(1); // guest company B
+    appendU64(hello.payload, seed_);
+    appendArray(hello.payload, clientNonce_);
+    const auto data = handshakeData('J', seed_, clientNonce_);
+    Mac signature{};
+    if (!hmac(asBytes(secret_), data, signature, reason)) return false;
+    appendArray(hello.payload, signature);
+    return socket_.sendTo(hostEndpoint_, hello, reason);
+}
+
+PollResult GuestSession::poll(int timeoutMilliseconds, std::string& reason) {
+    if (hostEndpoint_.port == 0 || timeoutMilliseconds < 0) {
+        reason = "guest is not configured or timeout is negative";
+        return PollResult::Error;
+    }
+    if (joined_ && !sendPeerPulse(socket_, hostEndpoint_, sessionKey_, pulse_, reason))
+        return PollResult::Error;
+    if (joined_ && pulse_.state() != PeerLink::Lost &&
+        (!sendNextGuestRosterChunk(reason) || !sendGuestTactical(reason)))
+        return PollResult::Error;
+    transport::Frame frame;
+    transport::Endpoint source;
+    if (!socket_.receiveFrom(frame, source, timeoutMilliseconds, reason, hostEndpoint_)) {
+        if (isTimeout(reason) || reason == "peer filtered before decoding") {
+            reason.clear();
+            return PollResult::NoPacket;
+        }
+        return PollResult::Error;
+    }
+    if (source != hostEndpoint_) {
+        reason = "packet from unexpected host endpoint";
+        return PollResult::Error;
+    }
+    if (!joined_) {
+        if (frame.type == transport::PacketType::Snapshot || frame.type == transport::PacketType::PeerHeartbeat) {
+            // UDP may reorder the initial signed snapshot before Hello.
+            // The host heartbeat will retransmit it after authentication.
+            reason.clear();
+            return PollResult::Handled;
+        }
+        if (frame.type != transport::PacketType::Hello ||
+            frame.payload.size() != kHelloResponseSize ||
+            readU64(std::span<const std::uint8_t>(frame.payload).first(8)) != seed_ ||
+            !constantTimeEqual(std::span<const std::uint8_t>(frame.payload).subspan(8, kNonceSize),
+                               clientNonce_)) {
+            reason = "invalid host hello";
+            return PollResult::Error;
+        }
+        std::copy_n(frame.payload.begin() + 8 + kNonceSize, kNonceSize,
+                    hostNonce_.begin());
+        const auto data = handshakeData('H', seed_, clientNonce_, &hostNonce_);
+        Mac expected{};
+        if (!hmac(asBytes(secret_), data, expected, reason)) return PollResult::Error;
+        if (!constantTimeEqual(std::span<const std::uint8_t>(frame.payload).last(kMacSize),
+                               expected)) {
+            reason = "host hello authentication failed";
+            return PollResult::Error;
+        }
+        if (!deriveSessionKey(secret_, seed_, clientNonce_, hostNonce_,
+                              sessionKey_, reason)) return PollResult::Error;
+        joined_ = true;
+        pulse_.connected();
+        reason.clear();
+        return PollResult::Handled;
+    }
+    if (frame.type == transport::PacketType::Hello) {
+        reason.clear();
+        return PollResult::Handled; // delayed retry response
+    }
+    if (!openSealed(frame, sessionKey_, reason)) return PollResult::Error;
+    if (frame.type == transport::PacketType::PeerHeartbeat) {
+        if (!frame.payload.empty() || frame.sequence == 0) {
+            reason = "invalid host heartbeat";
+            return PollResult::Error;
+        }
+        pulse_.receive(frame.sequence);
+        return PollResult::Handled;
+    }
+    if (pulse_.state() == PeerLink::Lost) return PollResult::NoPacket;
+    if (frame.type == transport::PacketType::GuestTacticalAck) {
+        if (frame.payload.size() != 8 || frame.sequence == 0 ||
+            readU64(frame.payload) != frame.sequence) {
+            reason = "invalid guest tactical delivery acknowledgement";
+            return PollResult::Error;
+        }
+        if (frame.sequence == guestTacticalOutgoing_.revision)
+            guestTacticalAckedRevision_ = frame.sequence;
+    } else if (frame.type == transport::PacketType::GuestRosterAck) {
+        if (frame.payload.size() != 8 ||
+            readU64(frame.payload) != frame.sequence) {
+            reason = "invalid guest roster acknowledgement";
+            return PollResult::Error;
+        }
+        if (frame.sequence == guestRosterOutgoing_.document.revision)
+            guestRosterOutgoing_.ackedRevision = frame.sequence;
+    } else if (frame.type == transport::PacketType::WorldData) {
+        transport::WorldDataChunk chunk;
+        if (!transport::decodeWorldDataChunk(frame.payload, chunk, reason) ||
+            frame.sequence != chunk.revision) {
+            if (reason.empty()) reason = "world-data frame revision mismatch";
+            return PollResult::Error;
+        }
+        bool completed = false;
+        if (!worldData_.accept(chunk, completed, reason)) return PollResult::Error;
+        if (completed) {
+            if (chunk.kind == transport::WorldDataKind::NpcEntityStream) {
+                const auto& document = worldData_.document(chunk.kind);
+                if (document.revision > npcEntityStreamLastQueuedRevision_) {
+                    constexpr std::size_t kMaxQueuedDocuments = 1024;
+                    constexpr std::size_t kMaxQueuedBytes = 2 * 1024 * 1024;
+                    if (npcEntityStreamQueue_.size() >= kMaxQueuedDocuments ||
+                        npcEntityStreamQueueBytes_ + document.text.size() > kMaxQueuedBytes) {
+                        reason = "NPC entity stream receive queue is full";
+                        return PollResult::Error;
+                    }
+                    npcEntityStreamQueueBytes_ += document.text.size();
+                    npcEntityStreamQueue_.push_back(document);
+                    npcEntityStreamLastQueuedRevision_ = document.revision;
+                }
+            }
+            transport::Frame ack{transport::PacketType::WorldDataAck,
+                                 chunk.revision,
+                                 {static_cast<std::uint8_t>(chunk.kind)}};
+            appendU64(ack.payload, chunk.revision);
+            if (!seal(ack, sessionKey_, reason) ||
+                !socket_.sendTo(hostEndpoint_, ack, reason)) return PollResult::Error;
+        }
+    } else if (frame.type == transport::PacketType::Snapshot) {
+        transport::WorldMapSnapshot candidate;
+        if (!transport::decodeWorldMapSnapshot(frame.payload, candidate, reason))
+            return PollResult::Error;
+        if (candidate.seed != seed_) {
+            reason = "snapshot seed mismatch";
+            return PollResult::Error;
+        }
+        if (frame.sequence > snapshotSequence_) {
+            snapshotSequence_ = frame.sequence;
+            snapshot_ = candidate;
+        }
+    } else if (frame.type == transport::PacketType::Ack ||
+               frame.type == transport::PacketType::Reject) {
+        if (frame.payload.size() < 8) {
+            reason = "reply is missing request sequence";
+            return PollResult::Error;
+        }
+        if (frame.sequence > lastServerReplySequence_) {
+            const auto requestSequence =
+                readU64(std::span<const std::uint8_t>(frame.payload).first(8));
+            lastServerReplySequence_ = frame.sequence;
+            if (frame.type == transport::PacketType::Ack) {
+                lastAckRequest_ = requestSequence;
+            } else {
+                lastRejectRequest_ = requestSequence;
+                lastRejectReason_.assign(frame.payload.begin() + 8, frame.payload.end());
+            }
+        }
+    } else {
+        reason = "unexpected authenticated packet type";
+        return PollResult::Error;
+    }
+    reason.clear();
+    return PollResult::Handled;
+}
+
+bool GuestSession::sendEvent(std::uint64_t requestSequence,
+                             const protocol::Event& event,
+                             std::string& reason) {
+    if (!joined_ || requestSequence == 0 || pulse_.state() == PeerLink::Lost) {
+        reason = "guest is not joined or request sequence is invalid";
+        return false;
+    }
+    transport::Frame frame{transport::PacketType::Event, requestSequence,
+                           transport::encodeEvent(event)};
+    return seal(frame, sessionKey_, reason) && socket_.sendTo(hostEndpoint_, frame, reason);
+}
+
+bool GuestSession::popNpcEntityStream(std::string& text) {
+    if (npcEntityStreamQueue_.empty()) return false;
+    text = std::move(npcEntityStreamQueue_.front().text);
+    npcEntityStreamQueueBytes_ -= text.size();
+    npcEntityStreamQueue_.pop_front();
+    return true;
+}
+
+bool HostSession::takeGuestTactical(std::string& text) {
+    if (!guestTacticalPending_) return false;
+    text = guestTacticalDocument_.text;
+    guestTacticalPending_ = false;
+    return true;
+}
+
+bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {
+    reason.clear();
+    if (!joined_ || pulse_.state() == PeerLink::Lost || !validGuestTacticalText(text, seed_)) {
+        reason = "guest not joined or invalid TA1 tactical command";
+        return false;
+    }
+    if (guestTacticalOutgoing_.revision != 0 && guestTacticalOutgoing_.text == text)
+        return true;
+    if (guestTacticalOutgoing_.revision != guestTacticalAckedRevision_ ||
+        guestTacticalOutgoing_.revision == std::numeric_limits<std::uint64_t>::max()) {
+        reason = "another guest tactical request is pending delivery";
+        return false;
+    }
+    ++guestTacticalOutgoing_.revision;
+    guestTacticalOutgoing_.text = std::move(text);
+    lastGuestTacticalSent_ = {};
+    return true;
+}
+
+bool GuestSession::sendGuestTactical(std::string& reason) {
+    const auto revision = guestTacticalOutgoing_.revision;
+    if (revision == guestTacticalAckedRevision_) return true;
+    const auto now = std::chrono::steady_clock::now();
+    if (lastGuestTacticalSent_ != std::chrono::steady_clock::time_point{} &&
+        now - lastGuestTacticalSent_ < std::chrono::milliseconds(400)) return true;
+    const auto& text = guestTacticalOutgoing_.text;
+    transport::Frame frame{transport::PacketType::GuestTacticalCommand, revision,
+                           std::vector<std::uint8_t>(text.begin(), text.end())};
+    if (!seal(frame, sessionKey_, reason) || !socket_.sendTo(hostEndpoint_, frame, reason))
+        return false;
+    lastGuestTacticalSent_ = now;
+    return true;
+}
+
+bool GuestSession::publishGuestRoster(std::string text, std::string& reason) {
+    reason.clear();
+    if (!joined_ || !validGuestRosterText(text, seed_)) {
+        reason = "guest is not joined or RM1 party_B role, seed, header or size is invalid";
+        return false;
+    }
+    auto& outgoing = guestRosterOutgoing_;
+    if (outgoing.document.revision != 0 && outgoing.document.text == text)
+        return true;
+    if (outgoing.document.revision == std::numeric_limits<std::uint64_t>::max()) {
+        reason = "guest roster revision exhausted";
+        return false;
+    }
+    ++outgoing.document.revision;
+    outgoing.document.text = std::move(text);
+    outgoing.ackedRevision = 0;
+    outgoing.nextChunk = 0;
+    outgoing.lastCompleteSend = {};
+    return true;
+}
+
+bool GuestSession::sendNextGuestRosterChunk(std::string& reason) {
+    auto& outgoing = guestRosterOutgoing_;
+    const auto revision = outgoing.document.revision;
+    if (revision == 0 || outgoing.ackedRevision == revision) return true;
+    const auto now = std::chrono::steady_clock::now();
+    if (outgoing.nextChunk == 0 && outgoing.lastCompleteSend !=
+            std::chrono::steady_clock::time_point{} &&
+        now - outgoing.lastCompleteSend < std::chrono::seconds(1)) return true;
+    transport::WorldDataChunk chunk;
+    if (!transport::makeWorldDataChunk(transport::WorldDataKind::Roster,
+                                       revision, outgoing.document.text,
+                                       outgoing.nextChunk, chunk, reason)) return false;
+    transport::Frame frame{transport::PacketType::GuestRosterData, revision,
+                           transport::encodeWorldDataChunk(chunk)};
+    if (!seal(frame, sessionKey_, reason) ||
+        !socket_.sendTo(hostEndpoint_, frame, reason)) return false;
+    ++outgoing.nextChunk;
+    if (outgoing.nextChunk == chunk.count) {
+        outgoing.nextChunk = 0;
+        outgoing.lastCompleteSend = now;
+    }
+    return true;
+}
+
+} // namespace bbcoop::session

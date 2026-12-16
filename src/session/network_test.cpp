@@ -1,0 +1,718 @@
+#include "network_session.hpp"
+
+#include <cassert>
+#include <chrono>
+#include <iostream>
+#include <limits>
+#include <string>
+#include <thread>
+
+using namespace bbcoop::protocol;
+using namespace bbcoop::session;
+using namespace bbcoop::transport;
+
+void checkWorldDataReassembly() {
+    std::string reason;
+    WorldDataReassembler assembler;
+    const std::string first(2500, 'N');
+    WorldDataChunk c0, c1, c2;
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 1, first, 0, c0, reason));
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 1, first, 1, c1, reason));
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 1, first, 2, c2, reason));
+    assert(encodeFrame(Frame{PacketType::WorldData, 1,
+                            encodeWorldDataChunk(c0)}).size() + 32 <= 1100);
+    WorldDataChunk decoded;
+    assert(decodeWorldDataChunk(encodeWorldDataChunk(c0), decoded, reason));
+    bool complete = false;
+    assert(assembler.accept(decoded, complete, reason) && !complete);
+    assert(assembler.accept(c2, complete, reason) && !complete); // missing chunk 1
+    assert(assembler.accept(c0, complete, reason) && !complete); // identical retry
+    WorldDataChunk conflicting = c0;
+    conflicting.data[0] = 'X';
+    assert(!assembler.accept(conflicting, complete, reason));
+    assert(reason == "conflicting duplicate world-data chunk");
+    assert(assembler.accept(c1, complete, reason) && complete);
+    assert(assembler.document(WorldDataKind::Npc).revision == 1);
+    assert(assembler.document(WorldDataKind::Npc).text == first);
+    assert(assembler.accept(c2, complete, reason) && complete); // lost ACK retry
+    assert(!assembler.accept(conflicting, complete, reason));
+    assert(reason == "conflicting completed world-data revision");
+
+    const std::string second(1300, 'Q');
+    WorldDataChunk r2a, r2b;
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 2, second, 0, r2a, reason));
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 2, second, 1, r2b, reason));
+    assert(assembler.accept(r2a, complete, reason) && !complete);
+    WorldDataChunk r3a;
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 3, second, 0, r3a, reason));
+    assert(assembler.accept(r3a, complete, reason) && !complete); // supersedes rev 2
+    assert(assembler.accept(r2b, complete, reason) && !complete); // stale fragment
+    WorldDataChunk r3b;
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 3, second, 1, r3b, reason));
+    assert(assembler.accept(r3b, complete, reason) && complete);
+    assert(assembler.document(WorldDataKind::Npc).revision == 3);
+    assert(assembler.document(WorldDataKind::Npc).text == second);
+
+    WorldDataChunk empty;
+    assert(makeWorldDataChunk(WorldDataKind::Contract, 1, "", 0, empty, reason));
+    assert(assembler.accept(empty, complete, reason) && complete);
+    assert(assembler.document(WorldDataKind::Contract).revision == 1);
+    assert(assembler.document(WorldDataKind::Contract).text.empty());
+    const std::string roster = "RM1|party_A|123|1|3\n" + std::string(2200, 'R');
+    WorldDataChunk rosterA, rosterB, rosterC;
+    assert(makeWorldDataChunk(WorldDataKind::Roster, 1, roster, 0, rosterA, reason));
+    assert(makeWorldDataChunk(WorldDataKind::Roster, 1, roster, 1, rosterB, reason));
+    assert(makeWorldDataChunk(WorldDataKind::Roster, 1, roster, 2, rosterC, reason));
+    assert(assembler.accept(rosterC, complete, reason) && !complete);
+    assert(assembler.accept(rosterA, complete, reason) && !complete);
+    assert(assembler.accept(rosterB, complete, reason) && complete);
+    assert(assembler.document(WorldDataKind::Roster).text == roster);
+    assert(assembler.document(WorldDataKind::Npc).revision == 3);
+    assert(assembler.document(WorldDataKind::Contract).revision == 1);
+    const std::string npcSet = "NPSSET1;rev=1;seed=123;count=0;" +
+                               std::string(2200, 'P'); // opaque transport bytes
+    WorldDataChunk setA, setB, setC;
+    assert(makeWorldDataChunk(WorldDataKind::NpcPayloadSet, 1, npcSet,
+                              0, setA, reason));
+    assert(makeWorldDataChunk(WorldDataKind::NpcPayloadSet, 1, npcSet,
+                              1, setB, reason));
+    assert(makeWorldDataChunk(WorldDataKind::NpcPayloadSet, 1, npcSet,
+                              2, setC, reason));
+    assert(assembler.accept(setC, complete, reason) && !complete);
+    assert(assembler.accept(setA, complete, reason) && !complete);
+    assert(assembler.accept(setB, complete, reason) && complete);
+    assert(assembler.document(WorldDataKind::NpcPayloadSet).text == npcSet);
+    assert(assembler.document(WorldDataKind::Roster).text == roster);
+    assert(!makeWorldDataChunk(static_cast<WorldDataKind>(6), 1,
+                               npcSet, 0, empty, reason));
+    assert(!makeWorldDataChunk(WorldDataKind::Npc, 4,
+                               std::string(kMaxWorldDataBytes + 1, 'Z'),
+                               0, empty, reason));
+    const std::string atLimit(kMaxWorldDataBytes, 'L');
+    assert(makeWorldDataChunk(WorldDataKind::Npc, 4, atLimit, 15, empty, reason));
+    assert(empty.count == 16 && empty.data.size() == kWorldDataChunkBytes);
+    assert(decodeWorldDataChunk(encodeWorldDataChunk(empty), decoded, reason));
+    auto malformed = encodeWorldDataChunk(c0);
+    malformed[9] = 0xff; // totalBytes would exceed the 16 KiB bound
+    malformed[10] = 0xff;
+    assert(!decodeWorldDataChunk(malformed, decoded, reason));
+}
+
+void checkPrivateBindPolicy() {
+    std::string reason;
+    assert(isCoopBindAllowed("", false));
+    assert(!isCoopBindAllowed("", true));
+    assert(isCoopBindAllowed("127.0.0.2", false));
+    assert(!isCoopBindAllowed("127.0.0.1", true));
+    assert(isCoopBindAllowed("192.168.10.11", true));
+    assert(isCoopBindAllowed("100.64.10.11", true));
+    assert(!isCoopBindAllowed("100.128.10.11", true));
+    assert(!isCoopBindAllowed("0.0.0.0", true));
+    assert(!isCoopBindAllowed("8.8.8.8", true));
+    assert(!isCoopBindAllowed(std::string("127.0.0.1\0x", 11), false));
+
+    const std::string key(64, 'k');
+    HostSession refusedHost;
+    assert(!refusedHost.open(0, 100, key, true, reason));                 // rejected before socket creation
+    assert(!refusedHost.open(0, 100, key, true, reason, "192.168.10.11")); // no permitted peer
+    GuestSession refusedGuest;
+    assert(!refusedGuest.open(0, "8.8.8.8", 42000, 100, key, reason));  // no outbound packet
+    assert(!refusedGuest.open(0, "192.168.10.11", 42000, 100, key, reason)); // no private bind
+
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, 100, key, false, reason, "127.0.0.2", "127.0.0.1"));
+    GuestSession otherLoopbackPeer;
+    assert(otherLoopbackPeer.open(0, "127.0.0.2", host.port(), 100, key, reason, "127.0.0.3"));
+    assert(host.poll(1000, reason) == PollResult::NoPacket);
+    assert(!host.clientJoined() && reason.empty());
+    assert(guest.open(0, "127.0.0.2", host.port(), 100, key, reason, "127.0.0.1"));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    std::cout << "explicit interface policy checked; independent IPv4 addresses tested only on loopback\n";
+}
+void checkPeerHeartbeatLoss() {
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    const std::string key(64, 'h');
+    assert(host.open(0, 100, key, false, reason));
+    host.enablePeerWatch(std::chrono::milliseconds(850));
+    assert(guest.open(0, "127.0.0.1", host.port(), 100, key, reason));
+    guest.enablePeerWatch(std::chrono::milliseconds(850));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    for (unsigned i=0; i<35; ++i) {
+        assert(guest.poll(20,reason)!=PollResult::Error);
+        assert(host.poll(20,reason)!=PollResult::Error);
+        assert(host.peerLink()==PeerLink::Live && guest.peerLink()==PeerLink::Live);
+    }
+    // Stop reading or sending on the legitimate guest socket. The host
+    // must detect silence and refuse to advance game state.
+    const auto end=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+    while(host.peerLink()!=PeerLink::Lost && std::chrono::steady_clock::now()<end)
+        assert(host.poll(25,reason)!=PollResult::Error);
+    assert(host.peerLink()==PeerLink::Lost);
+    assert(!host.publishHostEvent(1, Event{EventKind::AdvanceWorld,PartyId::A,PartyId::A,0,0,0,1}, reason));
+    assert(host.snapshot().tick==0);
+    std::cout << "signed peer heartbeat detected silence and blocked world changes\n";
+}
+
+void checkGuestTacticalDelivery() {
+    constexpr std::uint64_t seed = 123456;
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    const std::string secret = "tactical-end-turn-local-test-secret";
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    const auto awaitAck = [&](std::uint64_t expected, int iterations) {
+        for (int i = 0; i < iterations; ++i) {
+            assert(guest.poll(10, reason) != PollResult::Error);
+            assert(host.poll(10, reason) != PollResult::Error);
+            if (guest.guestTacticalAckedRevision() == expected) return true;
+        }
+        return false;
+    };
+    const std::string head = "TA1;seed=123456;battle=309001;epoch=1;company=party_B;slot=2;nonce=";
+    const auto first = head + "1;kind=end-turn";
+    const auto second = head + "2;kind=end-turn";
+    assert(!guest.publishGuestTactical(head + "03;kind=end-turn", reason));
+    assert(!guest.publishGuestTactical("TA1;seed=123457;battle=309001;epoch=1;company=party_B;slot=2;nonce=1;kind=end-turn", reason));
+    assert(!guest.publishGuestTactical("TA1;seed=123456;battle=309001;epoch=1;company=party_A;slot=2;nonce=1;kind=end-turn", reason));
+    assert(guest.publishGuestTactical(first, reason));
+    assert(guest.publishGuestTactical(first, reason));
+    assert(!guest.publishGuestTactical(second, reason));
+    assert(awaitAck(1, 120));
+    assert(guest.publishGuestTactical(second, reason));
+    assert(!awaitAck(2, 4)); // host's first slot has not been consumed
+    std::string received;
+    assert(host.takeGuestTactical(received) && received == first);
+    assert(!host.takeGuestTactical(received));
+    assert(awaitAck(2, 120));
+    assert(host.takeGuestTactical(received) && received == second);
+    assert(!host.takeGuestTactical(received));
+    assert(guest.publishGuestTactical(second, reason));
+    assert(!awaitAck(3, 4));
+    assert(!host.takeGuestTactical(received));
+    const auto third = head + "3;kind=move;fromX=13;fromY=15;x=14;y=16;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "3;kind=move;fromX=13;fromY=15;x=14;y=16;ap=09;fat=0", reason));
+    assert(guest.publishGuestTactical(third, reason));
+    assert(awaitAck(3, 120));
+    assert(host.takeGuestTactical(received) && received == third);
+    assert(!host.takeGuestTactical(received));
+    const auto receipt = head + "4;kind=result-receipt;result=2;survivors=6";
+    assert(!guest.publishGuestTactical(head + "4;kind=result-receipt;result=2;survivors=65", reason));
+    assert(!guest.publishGuestTactical(head + "4;kind=result-receipt;result=2", reason));
+    assert(guest.publishGuestTactical(receipt, reason));
+    assert(awaitAck(4, 120));
+    assert(host.takeGuestTactical(received) && received == receipt);
+    assert(!host.takeGuestTactical(received));
+    assert(host.guestRoster().revision == 0);
+    const auto attack = head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=1;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.slash;x=12;y=15;hp=1;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=256;y=15;hp=1;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=0;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(attack + ";surplus=1", reason));
+    assert(guest.publishGuestTactical(attack, reason));
+    assert(guest.publishGuestTactical(attack, reason));
+    assert(awaitAck(5, 120));
+    assert(host.takeGuestTactical(received) && received == attack);
+    assert(!host.takeGuestTactical(received));
+    const auto stepReceipt = head + "6;kind=move-receipt;x=10;y=14;fat=4;ap=7";
+    assert(!guest.publishGuestTactical(head + "6;kind=move-receipt;x=10;y=14;fat=301;ap=7", reason));
+    assert(!guest.publishGuestTactical(head + "6;kind=move-receipt;x=10;y=14;fat=4;ap=07", reason));
+    assert(!guest.publishGuestTactical(stepReceipt + ";surplus=1", reason));
+    assert(guest.publishGuestTactical(stepReceipt, reason));
+    assert(awaitAck(6, 120));
+    assert(host.takeGuestTactical(received) && received == stepReceipt);
+    assert(!host.takeGuestTactical(received));
+    const auto ready = head + "7;kind=encounter-ready;snapshot=12";
+    assert(!guest.publishGuestTactical(head + "7;kind=encounter-ready;snapshot=0", reason));
+    assert(!guest.publishGuestTactical(head + "7;kind=encounter-ready;snapshot=012", reason));
+    assert(!guest.publishGuestTactical(ready + ";surplus=1", reason));
+    assert(guest.publishGuestTactical(ready, reason));
+    assert(awaitAck(7, 120));
+    assert(host.takeGuestTactical(received) && received == ready);
+    assert(!host.takeGuestTactical(received));
+    const auto aiReceipt = head + "8;kind=ai-receipt;ap=0;fat=10;stamp=42";
+    assert(!guest.publishGuestTactical(head + "8;kind=ai-receipt;ap=0;fat=10;stamp=65521", reason));
+    assert(!guest.publishGuestTactical(aiReceipt + ";surplus=1", reason));
+    assert(guest.publishGuestTactical(aiReceipt, reason));
+    assert(awaitAck(8, 120));
+    assert(host.takeGuestTactical(received) && received == aiReceipt);
+    assert(!host.takeGuestTactical(received));
+    const auto shot = head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0;ammo=8";
+    assert(!guest.publishGuestTactical(head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0;ammo=0", reason));
+    assert(guest.publishGuestTactical(shot, reason));
+    assert(awaitAck(9, 120));
+    assert(host.takeGuestTactical(received) && received == shot);
+    assert(!host.takeGuestTactical(received));
+    const auto source = head + "10;kind=encounter-source-ready;source=987";
+    assert(!guest.publishGuestTactical(head + "10;kind=encounter-source-ready;source=0", reason));
+    assert(!guest.publishGuestTactical(head + "10;kind=encounter-source-ready;source=2147483648", reason));
+    assert(guest.publishGuestTactical(source, reason));
+    assert(awaitAck(10, 120));
+    assert(host.takeGuestTactical(received) && received == source);
+    assert(!host.takeGuestTactical(received));
+    const auto declined = head + "11;kind=encounter-source-declined;source=987";
+    assert(!guest.publishGuestTactical(head + "11;kind=encounter-source-declined;source=0", reason));
+    assert(guest.publishGuestTactical(declined, reason));
+    assert(awaitAck(11, 120));
+    assert(host.takeGuestTactical(received) && received == declined);
+    assert(!host.takeGuestTactical(received));
+    std::cout << "authenticated tactics, world-opponent source receipts and explicit decline passed\n";
+}
+
+void checkNpcPayloadSetNetwork() {
+    constexpr std::uint64_t seed = 0x15001500;
+    const std::string secret = "npc-payload-set-qa-secret-at-least-16";
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Hello
+    const auto initialSnapshot = guest.poll(1000, reason);
+    if (initialSnapshot != PollResult::Handled)
+        std::cerr << "NPSSET1 initial snapshot: result="
+                  << static_cast<int>(initialSnapshot) << " reason=" << reason << '\n';
+    assert(initialSnapshot == PollResult::Handled);
+
+    const std::string first = "NPSSET1;rev=1;seed=" + std::to_string(seed) +
+                              ";count=0;" + std::string(2500, 'P');
+    assert(host.publishWorldData(WorldDataKind::NpcPayloadSet, first, reason));
+    assert(host.worldData(WorldDataKind::NpcPayloadSet).revision == 1);
+    for (unsigned i = 0; i < 3; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).revision == 1);
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).text == first);
+    assert(guest.worldData(WorldDataKind::Npc).revision == 0);
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcPayloadSet) == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    assert(host.poll(0, reason) == PollResult::Handled); // ACK queued; retry sent
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcPayloadSet) == 1);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // heartbeat
+    assert(guest.poll(1000, reason) == PollResult::Handled); // repeated chunk
+    assert(host.poll(1000, reason) == PollResult::Handled); // duplicate ACK
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).text == first);
+
+    assert(host.publishWorldData(WorldDataKind::NpcPayloadSet, first, reason));
+    assert(host.worldData(WorldDataKind::NpcPayloadSet).revision == 1);
+    const std::string second = "NPSSET1;rev=2;seed=" + std::to_string(seed) +
+                               ";count=0;" + std::string(1300, 'Q');
+    assert(host.publishWorldData(WorldDataKind::NpcPayloadSet, second, reason));
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).revision == 2);
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).text == second);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcPayloadSet) == 2);
+
+    const std::string superseded = "NPSSET1;rev=3;seed=" + std::to_string(seed) +
+                                   ";count=0;" + std::string(1300, 'S');
+    const std::string latest = "NPSSET1;rev=4;seed=" + std::to_string(seed) +
+                               ";count=0;" + std::string(1300, 'T');
+    assert(host.publishWorldData(WorldDataKind::NpcPayloadSet, superseded, reason));
+    assert(host.publishWorldData(WorldDataKind::NpcPayloadSet, latest, reason));
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).revision == 4);
+    assert(guest.worldData(WorldDataKind::NpcPayloadSet).text == latest);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcPayloadSet) == 4);
+    assert(!host.publishWorldData(WorldDataKind::NpcPayloadSet,
+                                  std::string(kMaxWorldDataBytes + 1, 'X'), reason));
+    assert(!host.publishWorldData(WorldDataKind::NpcPayloadSet,
+                                  std::string("x\0y", 3), reason));
+    assert(host.worldData(WorldDataKind::NpcPayloadSet).revision == 4);
+}
+
+void checkNpcEntityStreamNetwork() {
+    constexpr std::uint64_t seed = 0x15001500;
+    const std::string secret = "npc-entity-stream-qa-secret-at-least-16";
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Hello
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+
+    const std::string first = "NPSE1;rev=1;" + std::string(2500, 'A');
+    const std::string second = "NPSB1;rev=1;count=1;ids=18581";
+    assert(host.publishWorldData(WorldDataKind::NpcEntityStream, first, reason));
+    assert(host.worldData(WorldDataKind::NpcEntityStream).revision == 1);
+    assert(!host.publishWorldData(WorldDataKind::NpcEntityStream, second, reason));
+    assert(reason.find("not acknowledged") != std::string::npos);
+    for (unsigned i = 0; i < 3; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(host.poll(1000, reason) == PollResult::Handled); // authenticated ACK
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcEntityStream) == 1);
+
+    // Keep the first document queued while the second arrives. The latest-only
+    // WorldDataDocument may change, but neither stream message is lost.
+    assert(host.publishWorldData(WorldDataKind::NpcEntityStream, second, reason));
+    assert(host.worldData(WorldDataKind::NpcEntityStream).revision == 2);
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::NpcEntityStream) == 2);
+    std::string received;
+    assert(guest.popNpcEntityStream(received) && received == first);
+    assert(guest.popNpcEntityStream(received) && received == second);
+    assert(!guest.popNpcEntityStream(received));
+    assert(guest.worldData(WorldDataKind::NpcEntityStream).text == second);
+}
+
+void checkWorldDataNetwork() {
+    constexpr std::uint64_t seed = 0x15001500;
+    const std::string secret = "world-data-qa-secret-at-least-16";
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Hello
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+
+    const std::string npc(2500, 'N');
+    assert(host.publishWorldData(WorldDataKind::Npc, npc, reason));
+    assert(host.worldData(WorldDataKind::Npc).revision == 1);
+    assert(host.publishWorldData(WorldDataKind::Npc, npc, reason));
+    assert(host.worldData(WorldDataKind::Npc).revision == 1); // unchanged text
+    for (unsigned i = 0; i < 3; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::Npc).revision == 1);
+    assert(guest.worldData(WorldDataKind::Npc).text == npc);
+    assert(host.worldDataAckedRevision(WorldDataKind::Npc) == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    assert(host.poll(0, reason) == PollResult::Handled); // ACK queued; resend also sent
+    assert(guest.poll(1000, reason) == PollResult::Handled); // snapshot heartbeat
+    assert(guest.poll(1000, reason) == PollResult::Handled); // repeated chunk
+    assert(host.poll(1000, reason) == PollResult::Handled); // re-ACK
+    assert(host.worldDataAckedRevision(WorldDataKind::Npc) == 1);
+
+    const std::string updated(1025, 'U');
+    assert(host.publishWorldData(WorldDataKind::Npc, updated, reason));
+    assert(host.worldData(WorldDataKind::Npc).revision == 2);
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::Npc).revision == 2);
+    assert(guest.worldData(WorldDataKind::Npc).text == updated);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::Npc) == 2);
+
+    assert(host.publishWorldData(WorldDataKind::Contract, "offer-1", reason));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.worldData(WorldDataKind::Contract).text == "offer-1");
+    assert(guest.worldData(WorldDataKind::Npc).text == updated);
+    assert(!host.publishWorldData(WorldDataKind::Contract,
+                                  std::string(kMaxWorldDataBytes + 1, 'X'), reason));
+    assert(!host.publishWorldData(WorldDataKind::Contract,
+                                  std::string("x\0y", 3), reason));
+    assert(host.worldData(WorldDataKind::Contract).revision == 1);
+
+    const std::string roster = "RM1|party_A|" + std::to_string(seed) +
+                               "|1|3\n" + std::string(2500, 'R');
+    assert(host.publishWorldData(WorldDataKind::Roster, roster, reason));
+    assert(host.worldData(WorldDataKind::Roster).revision == 1);
+    for (unsigned i = 0; i < 3; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::Roster).revision == 1);
+    assert(guest.worldData(WorldDataKind::Roster).text == roster);
+    assert(host.worldDataAckedRevision(WorldDataKind::Roster) == 0);
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    assert(host.poll(0, reason) == PollResult::Handled); // first ACK, retry in flight
+    assert(guest.poll(1000, reason) == PollResult::Handled); // snapshot heartbeat
+    assert(guest.poll(1000, reason) == PollResult::Handled); // duplicate RM1 chunk
+    assert(host.poll(1000, reason) == PollResult::Handled); // duplicate ACK
+    assert(host.worldDataAckedRevision(WorldDataKind::Roster) == 1);
+    assert(host.publishWorldData(WorldDataKind::Roster, roster, reason));
+    assert(host.worldData(WorldDataKind::Roster).revision == 1);
+    const std::string nextRoster = "RM1|party_A|" + std::to_string(seed) +
+                                   "|2|2\n" + std::string(1100, 'S');
+    assert(host.publishWorldData(WorldDataKind::Roster, nextRoster, reason));
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::Roster).revision == 2);
+    assert(guest.worldData(WorldDataKind::Roster).text == nextRoster);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::Roster) == 2);
+    const std::string superseded = "RM1|party_A|" + std::to_string(seed) +
+                                   "|3|1\n" + std::string(1300, 'T');
+    const std::string latest = "RM1|party_A|" + std::to_string(seed) +
+                               "|4|1\n" + std::string(1300, 'V');
+    assert(host.publishWorldData(WorldDataKind::Roster, superseded, reason));
+    assert(host.publishWorldData(WorldDataKind::Roster, latest, reason));
+    assert(host.worldData(WorldDataKind::Roster).revision == 4);
+    for (unsigned i = 0; i < 2; ++i) {
+        assert(host.poll(0, reason) == PollResult::NoPacket);
+        assert(guest.poll(1000, reason) == PollResult::Handled);
+    }
+    assert(guest.worldData(WorldDataKind::Roster).revision == 4);
+    assert(guest.worldData(WorldDataKind::Roster).text == latest);
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.worldDataAckedRevision(WorldDataKind::Roster) == 4);
+    assert(guest.worldData(WorldDataKind::Npc).text == updated);
+    assert(guest.worldData(WorldDataKind::Contract).text == "offer-1");
+}
+
+std::string rosterLine(char skillDigit) {
+    std::string line = "1|42|1|0|10|10|5|5|0|100|5|0||120|";
+    for (unsigned i = 0; i < 120; ++i) {
+        if (i != 0) line += ',';
+        line += std::string(9, skillDigit);
+    }
+    return line + "\n";
+}
+
+void checkGuestRosterNetwork() {
+    constexpr std::uint64_t seed = 0x15001500;
+    const std::string secret = "guest-roster-qa-secret-at-least-16";
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(!guest.publishGuestRoster("RM1|party_B|" + std::to_string(seed) +
+                                    "|1|0\n", reason)); // no session yet
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Hello
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+
+    const auto header = "RM1|party_B|" + std::to_string(seed) + "|";
+    const std::string first = header + "1|1\n" + rosterLine('1');
+    assert(first.size() > kWorldDataChunkBytes);
+    assert(!guest.publishGuestRoster("RM1|party_A|" + std::to_string(seed) +
+                                     "|1|0\n", reason)); // cannot claim A
+    assert(!guest.publishGuestRoster("RM1|party_B|" + std::to_string(seed + 1) +
+                                     "|1|0\n", reason)); // seed bound
+    assert(!guest.publishGuestRoster(header + "1|0\n" +
+                                     std::string(kMaxWorldDataBytes, 'X'), reason));
+    assert(guest.publishGuestRoster(first, reason));
+    assert(guest.guestRoster().revision == 1);
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled); // first chunk
+    assert(host.guestRoster().revision == 0); // incomplete data stays hidden
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled); // completes
+    assert(host.guestRoster().revision == 1);
+    assert(host.guestRoster().text == first);
+    assert(guest.guestRosterAckedRevision() == 0);
+
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    assert(guest.poll(0, reason) == PollResult::Handled); // ACK queued; retry sent
+    assert(guest.guestRosterAckedRevision() == 1);
+    assert(host.poll(1000, reason) == PollResult::Handled); // duplicate chunk
+    unsigned duplicateReplies = 0;
+    for (unsigned i = 0; i < 4; ++i) {
+        if (guest.poll(0, reason) == PollResult::NoPacket) break;
+        ++duplicateReplies; // heartbeat and duplicate ACK, either order
+    }
+    assert(duplicateReplies >= 1);
+    assert(guest.guestRosterAckedRevision() == 1);
+    assert(guest.publishGuestRoster(first, reason));
+    assert(guest.guestRoster().revision == 1); // same text is a no-op
+
+    const std::string superseded = header + "2|1\n" + rosterLine('2');
+    const std::string version2 = "RM2|party_B|" + std::to_string(seed) + "|";
+    assert(!guest.publishGuestRoster("RM2|party_A|" + std::to_string(seed) + "|3|0\n", reason));
+    assert(!guest.publishGuestRoster("RM2|party_B|" + std::to_string(seed + 1) + "|3|0\n", reason));
+    const std::string latest = version2 + "3|1\n" + rosterLine('3');
+    assert(guest.publishGuestRoster(superseded, reason));
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled); // rev 2 incomplete
+    assert(host.guestRoster().revision == 1);
+    assert(guest.publishGuestRoster(latest, reason));
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled); // rev 3 begins
+    assert(host.guestRoster().revision == 1);
+    assert(guest.poll(0, reason) == PollResult::NoPacket);
+    assert(host.poll(1000, reason) == PollResult::Handled); // rev 3 completes
+    assert(host.guestRoster().revision == 3);
+    assert(host.guestRoster().text == latest);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.guestRosterAckedRevision() == 3);
+
+    UdpPeer forged;
+    assert(forged.open(0, reason));
+    WorldDataChunk forgedChunk;
+    assert(makeWorldDataChunk(WorldDataKind::Roster, 4,
+                              "RM1|party_A|" + std::to_string(seed) + "|4|0\n",
+                              0, forgedChunk, reason));
+    assert(forged.sendLoopback(host.port(),
+        Frame{PacketType::GuestRosterData, 4, encodeWorldDataChunk(forgedChunk)},
+        reason));
+    assert(host.poll(1000, reason) == PollResult::NoPacket); // ignored before decoding
+    assert(host.guestRoster().revision == 3);
+    assert(host.guestRoster().text == latest);
+}
+
+int main() {
+    checkNpcEntityStreamNetwork();
+    checkWorldDataReassembly();
+    checkNpcPayloadSetNetwork();
+    checkPrivateBindPolicy();
+    checkPeerHeartbeatLoss();
+    checkGuestTacticalDelivery();
+    checkWorldDataNetwork();
+    checkGuestRosterNetwork();
+    constexpr std::uint64_t seed = 0x15A0BEEF;
+    const std::string secret = "qa-secret-with-32-randomish-bytes";
+    std::string reason;
+
+    HostSession host;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(host.port() != 0);
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+
+    GuestSession wrongSecret;
+    assert(wrongSecret.open(0, "127.0.0.1", host.port(), seed,
+                            "this-is-the-wrong-shared-secret", reason));
+    assert(host.poll(1000, reason) == PollResult::Error);
+    assert(!host.clientJoined());
+
+    GuestSession wrongSeed;
+    assert(wrongSeed.open(0, "127.0.0.1", host.port(), seed + 1,
+                          secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Error);
+    assert(!host.clientJoined());
+
+    GuestSession guest;
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.clientJoined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshotSequence() == 1);
+    assert(guest.snapshot().seed == seed);
+    const auto missing = std::numeric_limits<std::int32_t>::min();
+    assert(guest.snapshot().ax == missing && guest.snapshot().bx == missing);
+
+    Event moveA{};
+    moveA.kind = EventKind::MoveCompany;
+    moveA.actor = PartyId::A;
+    moveA.target = PartyId::A;
+    moveA.x = 123;
+    moveA.y = -4;
+    assert(host.publishHostEvent(1, moveA, reason));
+    assert(host.snapshotSequence() == 2);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshotSequence() == 2);
+    assert(guest.snapshot().ax == 123 && guest.snapshot().ay == -4);
+    assert(guest.snapshot().bx == missing && guest.snapshot().by == missing);
+    assert(host.publishHostEvent(1, moveA, reason)); // identical retry
+    assert(host.snapshotSequence() == 2);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshotSequence() == 2);
+
+    Event moveB{};
+    moveB.kind = EventKind::MoveCompany;
+    moveB.actor = PartyId::B;
+    moveB.target = PartyId::B;
+    moveB.x = 124;
+    moveB.y = -4;
+    assert(guest.sendEvent(1, moveB, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Ack
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+    assert(guest.lastAcknowledgedRequest() == 1);
+    assert(guest.snapshotSequence() == 3);
+    assert(guest.snapshot().ax == 123 && guest.snapshot().ay == -4);
+    assert(guest.snapshot().bx == 124 && guest.snapshot().by == -4);
+
+    assert(guest.sendEvent(1, moveB, reason)); // packet/Ack retry
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(host.snapshotSequence() == 3);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshotSequence() == 3);
+
+    Event forged = moveB;
+    forged.actor = PartyId::A;
+    forged.target = PartyId::A;
+    forged.x = 999;
+    assert(guest.sendEvent(2, forged, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.lastRejectedRequest() == 2);
+    assert(guest.lastRejectReason() == "event actor does not match authenticated sender");
+    assert(host.snapshot().ax == 123 && host.snapshot().bx == 124);
+
+    Event status{};
+    status.kind = EventKind::ReportCompanyStatus;
+    status.actor = PartyId::B;
+    status.target = PartyId::B;
+    status.amount = 925;
+    status.x = 18;
+    status.y = 25;
+    status.brotherId = 12;
+    status.reportMedicine = 9;
+    status.reportBrothers = 3;
+    assert(guest.sendEvent(3, status, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Ack
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+    assert(guest.snapshot().bStatus.revision == 1);
+    assert(guest.snapshot().bStatus.money == 925);
+    assert(guest.snapshot().bStatus.food == 18);
+    assert(guest.snapshot().bStatus.brothers == 3);
+    assert(guest.snapshot().aStatus.revision == 0);
+
+    Event readyA{};
+    readyA.kind = EventKind::SetWorldReady;
+    readyA.actor = PartyId::A;
+    readyA.target = PartyId::A;
+    readyA.amount = 1;
+    assert(host.publishHostEvent(2, readyA, reason));
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshot().readyMask == 1);
+    Event readyB = readyA;
+    readyB.actor = PartyId::B;
+    readyB.target = PartyId::B;
+    assert(guest.sendEvent(4, readyB, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Ack
+    assert(guest.poll(1000, reason) == PollResult::Handled); // Snapshot
+    assert(guest.snapshot().readyMask == 3);
+
+    GuestSession otherEndpoint;
+    assert(otherEndpoint.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::NoPacket);
+    assert(host.clientJoined());
+
+    const auto stableSequence = host.snapshotSequence();
+    std::this_thread::sleep_for(std::chrono::milliseconds(1100));
+    assert(host.poll(0, reason) == PollResult::NoPacket);
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshotSequence() == stableSequence);
+
+    std::cout << "authenticated host/join, A/B snapshots, NPSSET1 and other host WorldData, guest RM1 reassembly/retry/revisions/role binding, forgery and heartbeat checks passed\n";
+    return 0;
+}

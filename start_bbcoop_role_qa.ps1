@@ -138,6 +138,7 @@ foreach ($entry in $files) {
 if ($ReviewedScenario) {
     $world=Join-Path $mod 'scripts\states\world_state.nut'
     & (Join-Path $PSScriptRoot 'update_campaign_encounter_cancel_overlay_qa.ps1') $world
+    & (Join-Path $PSScriptRoot 'update_campaign_tactical_ownership_ui_qa.ps1') $mod
     & (Join-Path $PSScriptRoot 'update_campaign_safe_startup_peer_overlay_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_settlement_preflight_overlay_qa.ps1') $mod
 }

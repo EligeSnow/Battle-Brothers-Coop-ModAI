@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Управление только своим отрядом / Only control your own company
+
+- RU: На чужом ходу панель больше не отдаёт навыки союзника, курсор не предлагает прицеливание, а предыдущая подсветка снимается. Два локальных клиента подтвердили наличие своих навыков и отказ ввода за чужого бойца.
+- EN: Remote fighters no longer expose action skills, targeting is neutral, and stale previews are cleared. Both local clients confirmed their own skills remained available and another company’s input was rejected.
+
 ## Сверка противников в бою / Compare battle opponents
 
 - RU: Добавил проверку местности, противника, хода ИИ и урона на обеих сторонах. Тест общего разбойника прошёл; подмена урона штатно отклоняется.

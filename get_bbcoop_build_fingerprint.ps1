@@ -26,6 +26,7 @@ if ($ManualDemo -and !$ReviewedScenario) {throw 'Manual demo needs the reviewed 
 if ($ReviewedScenario) {
     $rows.Add('scenario.control:' + $(if($ManualDemo){'manual'}else{'automatic'}))
     foreach ($name in @('update_campaign_encounter_cancel_overlay_qa.ps1',
+                        'update_campaign_tactical_ownership_ui_qa.ps1',
                         'update_campaign_safe_startup_peer_overlay_qa.ps1',
                         'update_campaign_settlement_preflight_overlay_qa.ps1')) {
         $scriptPath=Join-Path $PSScriptRoot $name

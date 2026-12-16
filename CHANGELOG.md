@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выход одного бойца по сетевому подтверждению / Confirmed single-fighter retreat
+
+- RU: В отдельной двухклиентной сцене боец гостя прошёл к краю с расходом очков действия. Хост подтвердил выход, боец сохранился живым, бой не завершился, ход перешёл к бойцу хоста на обоих клиентах. Кнопка обычной кампании и выход целого отряда пока не включены.
+- EN: In an isolated two-client scene a guest fighter moved to the edge, paying action points. The host committed the withdrawal, the fighter survived, combat stayed active, and both clients advanced to the host fighter’s turn. The regular campaign button and whole-company withdrawal are not yet enabled.
+
 ## Ведущая роль отдельного боя / Per-encounter tactical authority
 
 - RU: В модели у каждого боя свой ведущий отряд. Если он выходит, управление переходит остающемуся; вернувшееся подкрепление не забирает его обратно. Проверено отдельно от сцены боя и глобальной паузы.

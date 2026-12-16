@@ -880,6 +880,32 @@ int __cdecl coopNativeTakeGuestTactical(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeArmRetreatInbox(void* vm)
+{
+    const char* reply = "UNAVAILABLE";
+    {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && gNetworkHost->snapshot().battleActive) {
+            gNetworkHost->enableRetreatInbox();
+            reply = "READY";
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativeTakeGuestRetreat(void* vm)
+{
+    std::string reply;
+    {
+        std::lock_guard lock(gHostMutex);
+        if (!gNetworkHost || !gNetworkHost->takeGuestRetreat(reply))
+            reply = "UNAVAILABLE";
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativePublishNpcPayloadSet(void* vm)
 {
     const auto reply = publishHostWorldData(
@@ -1249,7 +1275,11 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativePublishGuestTactical", &coopNativePublishGuestTactical);
     const bool guestTacticalTakeReady = guestTacticalPublishReady && registerCoopNative(
         vm, "coopNativeTakeGuestTactical", &coopNativeTakeGuestTactical);
-    const bool npcPayloadSetPublishReady = guestRosterRemoteReady && registerCoopNative(
+    const bool armRetreatReady = guestTacticalTakeReady && registerCoopNative(
+        vm, "coopNativeArmRetreatInbox", &coopNativeArmRetreatInbox);
+    const bool takeRetreatReady = armRetreatReady && registerCoopNative(
+        vm, "coopNativeTakeGuestRetreat", &coopNativeTakeGuestRetreat);
+    const bool npcPayloadSetPublishReady = takeRetreatReady && registerCoopNative(
         vm, "coopNativePublishNpcPayloadSet", &coopNativePublishNpcPayloadSet);
     const bool npcPayloadSetRemoteReady = npcPayloadSetPublishReady && registerCoopNative(
         vm, "coopNativeRemoteNpcPayloadSet", &coopNativeRemoteNpcPayloadSet);

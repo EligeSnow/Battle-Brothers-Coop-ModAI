@@ -58,14 +58,32 @@ Copy-Item -LiteralPath (Join-Path $b 'bb-coop-bridge.dll') -Destination $dll
 $mod=Join-Path $run 'mod'
 & (Join-Path $PSScriptRoot 'copy_bbcoop_runtime_scripts_qa.ps1') (Join-Path $b 'campaign-result-rejoin-mod') $mod
 & (Join-Path $PSScriptRoot 'set_bbcoop_checkpoint_menu_qa.ps1') (Join-Path $mod 'scripts\states\main_menu_state.nut') 'bbcoop_qa_campaign_journey'
-& (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') (Join-Path $mod 'scripts\states\world_state.nut')
-@(
-'this.getroottable().CoopQAColdRestoreLogicalHour <- 1;'
-'this.getroottable().CoopQAColdFourGuest <- true;'
-'this.getroottable().CoopQAColdVerifyNativeLoot <- true;'
-'this.getroottable().CoopQAColdVerifyWorldOpponentAbsent <- true;'
-'this.getroottable().CoopQAColdRestoreGear <- true;'
-) | Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Encoding utf8
+$previewResume=Join-Path $PSScriptRoot 'scoped-preview-resume.marker'
+$coldWorld=Join-Path $mod 'scripts\states\world_state.nut'
+$hour=1
+if(Test-Path -LiteralPath $previewResume -PathType Leaf){
+    if((Get-Item -LiteralPath $previewResume).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($previewResume).Trim() -cne 'BB-COOP-SCOPED-RESUME-1'){
+        throw 'The packaged co-op resume marker does not match.'
+    }
+    if($ExpectedSnapshot -cnotmatch ';tick=([012]);'){throw 'The saved logical clock is outside this preview.'}
+    $hour=[int]$Matches[1]
+    foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut')){
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
+    }
+    & (Join-Path $PSScriptRoot 'update_campaign_shared_pause_ui_qa.ps1') $coldWorld
+    & (Join-Path $PSScriptRoot 'update_campaign_scoped_resume_cold_qa.ps1') $coldWorld $ExpectedSnapshot $save.LocalTile
+}else{
+    & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') $coldWorld
+}
+$flags=@(
+    'this.getroottable().CoopQAColdFourGuest <- true;'
+    'this.getroottable().CoopQAColdVerifyNativeLoot <- true;'
+    'this.getroottable().CoopQAColdVerifyWorldOpponentAbsent <- true;'
+    'this.getroottable().CoopQAColdRestoreGear <- true;'
+)
+if($hour -gt 0){$flags+="this.getroottable().CoopQAColdRestoreLogicalHour <- $hour;"}
+$flags | Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Encoding utf8
 $opts=if($Role -ceq 'A'){
     $allow=$Private.ToString().ToLowerInvariant()
     @('mode=host','seed=20261206',"port=$Port","bind_ipv4=$LocalIPv4","allow_lan=$allow","peer_ipv4=$PeerIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')

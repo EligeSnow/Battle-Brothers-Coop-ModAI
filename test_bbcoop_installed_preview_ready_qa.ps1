@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint)
 $ErrorActionPreference='Stop'
+if($RunCheckpoint){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -17,8 +18,11 @@ $runner=Join-Path $project 'verify_bbcoop_preview_ready_runner_qa.ps1'
 $transfer=Join-Path $project 'start_bootstrap_transfer_qa.ps1'
 $rolePath=Join-Path $project 'start_bbcoop_role_qa.ps1'
 $actionProbe=Join-Path $project 'test_bbcoop_installed_preview_action_overlay_qa.ps1'
+$checkpointProbe=Join-Path $project 'update_campaign_scoped_resume_overlay_qa.ps1'
+$nativeCheckpoint=Test-Path -LiteralPath (Join-Path $project 'scoped-preview-resume.marker') -PathType Leaf
+$checkpointProbeStaged=$false
 $roleBackup=$null
-if((Test-Path -LiteralPath $runner) -or (Test-Path -LiteralPath $transfer) -or (Test-Path -LiteralPath $actionProbe)){
+if((Test-Path -LiteralPath $runner) -or (Test-Path -LiteralPath $transfer) -or (Test-Path -LiteralPath $actionProbe) -or (!$nativeCheckpoint -and (Test-Path -LiteralPath $checkpointProbe))){
     throw 'Refusing to overwrite an existing installation file.'
 }
 $old=[IO.File]::ReadAllText((Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1')).Replace([string][char]13,'')
@@ -54,10 +58,18 @@ if($RunGameActions){
         if($witness.Count -eq 2){break}
 '@
 }
+if($RunCheckpoint){
+    $ready='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($ready,@'
+            if($h -match 'COOP_PREVIEW_CHECKPOINT_REFUSED[^<]*'){throw $Matches[0]}
+            $cp=[regex]::Matches($h,"COOP_PREVIEW_CHECKPOINT_SAVED role=party_$s seq=\d+ local=-?\d+,-?\d+(?=<)")
+            if($cp.Count -ne 1){continue}
+'@+[Environment]::NewLine+$ready)
+}
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 $code=$code.Replace('    $end=(Get-Date).AddSeconds(125)','    $bothReady=$null; $end=(Get-Date).AddSeconds(160)')
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
-    $(if($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
+    $(if($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
 $form=$null
 try{
     [IO.File]::WriteAllText($runner,$code)
@@ -70,6 +82,12 @@ try{
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
             '    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod')
+        if($RunCheckpoint -and !$nativeCheckpoint){
+            [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
+            $checkpointProbeStaged=$true
+            $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
+                '    & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_overlay_qa.ps1'') (Join-Path $mod ''scripts\states\world_state.nut'')')
+        }
         [IO.File]::WriteAllText($rolePath,$launch)
     }
     Add-Type -AssemblyName System.Windows.Forms
@@ -91,5 +109,6 @@ try{
 finally{
     if($form){$form.Close();$form.Dispose()}
     if($null -ne $roleBackup){[IO.File]::WriteAllBytes($rolePath,$roleBackup)}
-    foreach($f in @($runner,$transfer,$actionProbe)){if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -LiteralPath $f}}
+    $cleanup=@($runner,$transfer,$actionProbe);if($checkpointProbeStaged){$cleanup+=$checkpointProbe}
+    foreach($f in $cleanup){if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -LiteralPath $f}}
 }

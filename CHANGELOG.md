@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Setup v5 Preview: продолжение после боя / Resume after the preview battle
+
+- RU: Хост и гость теперь подтверждают один контрольный снимок после боя и заново загружают каждый свой файл. На двух локальных клиентах проверены то же состояние боя, личное здоровье и экипировка, пауза только от хоста и движение гостя после продолжения. Это пробная версия, не подтверждение игры на двух физических ПК.
+- EN: Host and guest now agree on one post-battle checkpoint and reload their distinct saves. Two local clients verified the same battle outcome, private health and gear, host-only pause and guest movement after resume. This is a preview, not physical two-PC verification.
+
 ## Сохранение бойца после отступления / Save a withdrawn survivor
 
 - RU: После выхода бойца гостя оставшиеся выиграли бой. Боец остался жив в составе гостя, и оба локальных клиента подтвердили свои здоровье, снаряжение и добычу после полного перезапуска. Проверка касается одного вышедшего бойца, не отступления всей компании.

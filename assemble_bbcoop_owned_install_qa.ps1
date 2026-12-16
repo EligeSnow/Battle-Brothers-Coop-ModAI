@@ -73,6 +73,15 @@ if(Test-Path -LiteralPath $scopeMarker -PathType Leaf){
     }
     $runtime+=@('scoped-preview-v4.marker')+@(& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))
 }
+$resumeMarker=Join-Path $PSScriptRoot 'scoped-preview-resume.marker'
+if(Test-Path -LiteralPath $resumeMarker -PathType Leaf){
+    if(!(Test-Path -LiteralPath $scopeMarker -PathType Leaf) -or
+        (Get-Item -LiteralPath $resumeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($resumeMarker).Trim() -cne 'BB-COOP-SCOPED-RESUME-1'){
+        throw 'The packaged co-op resume marker does not match.'
+    }
+    $runtime+=@('scoped-preview-resume.marker','update_campaign_scoped_resume_overlay_qa.ps1','update_campaign_scoped_resume_cold_qa.ps1')
+}
 foreach($rel in ($runtime|Sort-Object -Unique)){
     $from=Join-Path $PSScriptRoot $rel
     $info=Get-Item -LiteralPath $from

@@ -89,6 +89,22 @@ if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
     }
 }
+$resumeMarker=Join-Path $PSScriptRoot 'scoped-preview-resume.marker'
+if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf) -and
+    (Test-Path -LiteralPath $resumeMarker -PathType Leaf)){
+    if((Get-Item -LiteralPath $resumeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+        [IO.File]::ReadAllText($resumeMarker).Trim() -cne 'BB-COOP-SCOPED-RESUME-1'){
+        throw 'The packaged co-op resume marker does not match.'
+    }
+    foreach($name in @('scoped-preview-resume.marker','start_bbcoop_resume_role_qa.ps1',
+        'update_campaign_scoped_resume_overlay_qa.ps1','update_campaign_scoped_resume_cold_qa.ps1')){
+        $file=Join-Path $PSScriptRoot $name
+        if((Get-Item -LiteralPath $file).Attributes -band [IO.FileAttributes]::ReparsePoint){
+            throw 'A co-op resume input refers outside the reviewed package.'
+        }
+        $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
+    }
+}
 $manifestReader=Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1'
 $rows.Add('co-op.runtime-manifest:'+(Get-FileHash -LiteralPath $manifestReader -Algorithm SHA256).Hash)
 foreach ($entry in (& $manifestReader $mod)) {

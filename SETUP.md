@@ -5,6 +5,12 @@
 В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
 
 
+### Setup v5 Preview: продолжение
+
+v5 устанавливается отдельно от v4. После пробного боя дождитесь, пока оба клиента вернутся на карту и создадут контрольную точку. Закройте обе игры. На том же ПК, который был хостом, откройте **Battle Brothers - Co-op** и выберите «Продолжить». Гость находит эту комнату из своей установки v5. Сохранения и продолжение от v4 и v5 не смешиваются.
+
+Это проверка загрузки и движения после одного боя, не обещание полноценной долгой кампании. Физические два ПК и ручной визуальный прогон пока не подтверждены.
+
 ### Setup v4 Preview
 
 Пробная сборка для **одного подготовленного совместного боя**, не полная кампания. На каждом ПК нужен один и тот же Setup и установленная GOG 1.5.0.15. По умолчанию v4 создаёт свою папку `Battle Brothers Co-op v4`; v3, обычная игра и её сохранения не перезаписываются.
@@ -26,6 +32,12 @@
 
 This repository contains source code, not the finished EXE. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
 
+
+### Setup v5 Preview: continuing
+
+v5 installs beside v4. After the preview battle, wait for both clients to return to the map and write a checkpoint, then close both games. Open the **Battle Brothers - Co-op** shortcut on the original host PC and choose Continue. The guest finds that room from their v5 install. Do not mix the version-specific v4 and v5 saves or resume rooms.
+
+This covers resuming and moving after one battle, not an unrestricted campaign. Two physical PCs and manual visual verification are still unconfirmed.
 
 ### Setup v4 Preview
 

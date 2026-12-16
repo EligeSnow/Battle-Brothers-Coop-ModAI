@@ -25,7 +25,7 @@ struct CheckpointTransportStamp {
     std::uint64_t seed{};
     std::uint64_t snapshotSequence{};
     std::uint64_t worldTick{};
-    std::array<std::uint64_t, transport::kWorldDataKindCount> hostWorldData{};
+    std::array<std::uint64_t, transport::kCheckpointWorldDataKindCount> hostWorldData{};
     std::uint64_t guestRoster{};
     std::uint64_t guestCommand{};
     bool operator==(const CheckpointTransportStamp&) const = default;

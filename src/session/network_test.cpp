@@ -83,7 +83,7 @@ void checkWorldDataReassembly() {
     assert(assembler.accept(setB, complete, reason) && complete);
     assert(assembler.document(WorldDataKind::NpcPayloadSet).text == npcSet);
     assert(assembler.document(WorldDataKind::Roster).text == roster);
-    assert(!makeWorldDataChunk(static_cast<WorldDataKind>(6), 1,
+    assert(!makeWorldDataChunk(static_cast<WorldDataKind>(kWorldDataKindCount + 1), 1,
                                npcSet, 0, empty, reason));
     assert(!makeWorldDataChunk(WorldDataKind::Npc, 4,
                                std::string(kMaxWorldDataBytes + 1, 'Z'),
@@ -937,6 +937,49 @@ void checkScopedGuestVictory() {
     std::cout << "BB_SCOPED_GUEST_VICTORY=PASS\n";
 }
 
+void checkVisibleHostileMapNetwork() {
+    constexpr std::uint64_t seed = 17931;
+    std::string reason;
+    const std::string secret(32, 'm');
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, secret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, secret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    const std::string npc = "N1;seq=1;seed=17931;count=0";
+    const std::string view1 = "HM1;seq=1;seed=17931;count=1;701,9,-4,1";
+    const std::string view2 = "HM1;seq=2;seed=17931;count=1;701,10,-4,1";
+    const std::string view3 = "HM1;seq=3;seed=17931;count=1;701,11,-4,1";
+    assert(host.publishWorldData(WorldDataKind::Npc, npc, reason));
+    assert(host.publishWorldData(WorldDataKind::HostileMap, view1, reason));
+    assert(guest.publishGuestRoster("RM1|party_B|17931|1|0\n", reason));
+    const auto drain = [&](std::uint64_t revision) {
+        for (int i = 0; i < 140; ++i) {
+            assert(host.poll(10, reason) != PollResult::Error);
+            assert(guest.poll(10, reason) != PollResult::Error);
+            if (host.worldDataAckedRevision(WorldDataKind::HostileMap) == revision &&
+                host.worldDataAckedRevision(WorldDataKind::Npc) == 1 &&
+                guest.guestRosterAckedRevision() == 1) return true;
+        }
+        return false;
+    };
+    assert(drain(1));
+    assert(guest.worldData(WorldDataKind::HostileMap).text == view1);
+    assert(guest.worldData(WorldDataKind::Npc).text == npc);
+    const auto stable = host.checkpointTransportStamp();
+    assert(stable && guest.checkpointTransportStamp() == stable);
+    assert(host.publishWorldData(WorldDataKind::HostileMap, view2, reason));
+    assert(host.publishWorldData(WorldDataKind::HostileMap, view3, reason));
+    assert(host.checkpointTransportStamp() == stable); // volatile markers aren't saved state
+    assert(drain(3));
+    assert(guest.worldData(WorldDataKind::HostileMap).revision == 3 &&
+           guest.worldData(WorldDataKind::HostileMap).text == view3);
+    assert(guest.worldData(WorldDataKind::Npc).revision == 1 && guest.checkpointTransportStamp() == stable);
+    std::cout << "BB_VISIBLE_HOSTILE_MAP_NETWORK=PASS\n";
+}
+
 void checkGuestRetreatDelivery() {
     constexpr std::uint64_t seed = 12123;
     const std::string fixtureSecret(32, 'r');
@@ -991,6 +1034,7 @@ int main(int argc, char** argv) {
     checkIndependentEncounterSnapshots();
     checkGuestWorldEncounterIntent();
     checkScopedGuestVictory();
+    checkVisibleHostileMapNetwork();
     checkNpcEntityStreamNetwork();
     checkWorldDataReassembly();
     checkNpcPayloadSetNetwork();

@@ -30,9 +30,11 @@ enum class PacketType : std::uint8_t {
 
 enum class WorldDataKind : std::uint8_t {
     Npc = 1, Contract = 2, Roster = 3, NpcPayloadSet = 4,
-    NpcEntityStream = 5
+    NpcEntityStream = 5, HostileMap = 6
 };
-constexpr std::size_t kWorldDataKindCount = 5;
+// The additional map stream is an ephemeral visual projection, never saved.
+constexpr std::size_t kCheckpointWorldDataKindCount = 5;
+constexpr std::size_t kWorldDataKindCount = 6;
 constexpr std::size_t kMaxWorldDataBytes = 16 * 1024;
 constexpr std::size_t kWorldDataChunkBytes = 1024;
 

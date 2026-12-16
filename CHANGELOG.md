@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Отдельный поток отметок противников / Separate hostile-marker channel
+
+- RU: Видимые отметки противников получили собственный сетевой поток. Новый снимок заменяет устаревший, не подменяя составы или контракты и не задерживая сохранение. Проверены пять Release-тестов; игровые отметки проверяются отдельно.
+- EN: Visible hostile markers have a separate network stream. A newer snapshot replaces stale positions without changing rosters or contracts or blocking saves. Five Release tests passed; native markers are tested separately.
+
 ## Выбор противника на карте / Selecting an opponent on the map
 
 - RU: Изолированный прогон вызвал тот же обработчик, который используется при выборе отметки на карте. Собственный отряд отклоняется; после подтверждённого приближения гость отправляет запрос на правильного противника без ручного ввода. Обычная кампания пока не включает этот маршрут.

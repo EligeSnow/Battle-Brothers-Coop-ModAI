@@ -478,7 +478,7 @@ bool decodeWorldMapSnapshot(std::span<const std::uint8_t> bytes,
 bool validWorldDataKind(WorldDataKind kind) {
     return kind == WorldDataKind::Npc || kind == WorldDataKind::Contract ||
            kind == WorldDataKind::Roster || kind == WorldDataKind::NpcPayloadSet ||
-           kind == WorldDataKind::NpcEntityStream;
+           kind == WorldDataKind::NpcEntityStream || kind == WorldDataKind::HostileMap;
 }
 
 std::uint16_t worldDataChunkCount(std::size_t bytes) {

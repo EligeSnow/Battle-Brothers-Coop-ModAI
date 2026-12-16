@@ -14,8 +14,8 @@
 #include <winsock2.h>
 
 namespace bbcoop::session {
-static_assert(persistence::kCheckpointWorldDataKinds == transport::kWorldDataKindCount,
-              "checkpoint frontier must track every host world-data channel");
+static_assert(persistence::kCheckpointWorldDataKinds == transport::kCheckpointWorldDataKindCount,
+              "checkpoint frontier must track every persistent host world-data channel");
 namespace {
 
 using Bytes = std::vector<std::uint8_t>;

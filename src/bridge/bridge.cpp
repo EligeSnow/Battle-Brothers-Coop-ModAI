@@ -763,6 +763,20 @@ std::string remoteWorldData(bbcoop::transport::WorldDataKind kind)
     return document.revision == 0 ? "UNAVAILABLE" : document.text;
 }
 
+int __cdecl coopNativePublishHostileMap(void* vm)
+{
+    const auto reply = publishHostWorldData(vm, bbcoop::transport::WorldDataKind::HostileMap, "HM1;seq=");
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeRemoteHostileMap(void* vm)
+{
+    const auto reply = remoteWorldData(bbcoop::transport::WorldDataKind::HostileMap);
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativePublishNpcManifest(void* vm)
 {
     const auto reply = publishHostWorldData(vm, bbcoop::transport::WorldDataKind::Npc,
@@ -1485,7 +1499,11 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeWorldPauseState", &coopNativeWorldPauseState);
     const bool peerWatchReady = worldPauseReady && registerCoopNative(
         vm, "coopNativePeerLink", &coopNativePeerLink);
-    const bool npcPublishReady = peerWatchReady && registerCoopNative(
+    const bool hostileMapPublishReady = peerWatchReady && registerCoopNative(
+        vm, "coopNativePublishHostileMap", &coopNativePublishHostileMap);
+    const bool hostileMapReadReady = hostileMapPublishReady && registerCoopNative(
+        vm, "coopNativeRemoteHostileMap", &coopNativeRemoteHostileMap);
+    const bool npcPublishReady = hostileMapReadReady && registerCoopNative(
         vm, "coopNativePublishNpcManifest", &coopNativePublishNpcManifest);
     const bool npcRemoteReady = npcPublishReady && registerCoopNative(
         vm, "coopNativeRemoteNpcManifest", &coopNativeRemoteNpcManifest);

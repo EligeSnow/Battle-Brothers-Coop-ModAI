@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подсказка при смене хода / Clear stale targeting on turn handoff
+
+- RU: Когда ход перестаёт принадлежать игроку, старая подсказка цели и указатель атаки сбрасываются. Оба локальных клиента прошли проверку состояния интерфейса; внешний вид вручную не проверялся.
+- EN: When a turn is no longer locally owned, the previous targeting tooltip and attack cursor are cleared. Both local clients passed the UI-state check; no manual visual review was performed.
+
 ## Свой бой хоста / Host-only encounter admission
 
 - RU: Сетевой слой выделяет новый номер отдельному бою хоста и не присоединяет гостя автоматически. Проверены отказ для неверного номера противника и запрет замены уже активного боя. Это сетевой тест; обычный вход хоста с карты ещё не подключён.

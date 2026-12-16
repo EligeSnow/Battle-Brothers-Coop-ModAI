@@ -33,6 +33,13 @@ $new=@'
 		if ("CoopTacticalOwnership" in root && root.CoopTacticalOwnership != null &&
 			!this.coopCanLocalInput(this.Tactical.TurnSequenceBar.getActiveEntity()))
 		{
+			// Discard the previous fighter's world-tile tooltip on a turn handoff.
+			if (this.m.LastTileHovered != null)
+			{
+				this.Tooltip.mouseLeaveTile();
+				this.m.LastTileHovered = null;
+				this.m.LastTileHoveredHadEntity = false;
+			}
 			this.Cursor.setCursor(this.Const.UI.Cursor.Hand);
 			return;
 		}

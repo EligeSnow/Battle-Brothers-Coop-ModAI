@@ -34,6 +34,13 @@ $b=@'
 					{
 						if (actor.isPlayerControlled() || actor.getID() != target.getID() || gate.m.LastEpoch != "3")
 							throw "SCOPED_AI_QA_TURN_ORDER";
+						this.m.LastTileHovered=actor.getTile();
+						this.m.LastTileHoveredHadEntity=true;
+						this.updateCursorAndTooltip();
+						if (this.m.LastTileHovered != null || this.m.LastTileHoveredHadEntity ||
+							this.Tactical.TurnSequenceBar.convertEntitySkillsToUIData(actor).len() != 0)
+							throw "SCOPED_AI_QA_STALE_HOVER";
+						this.logInfo("COOP_SCOPED_AI_QA_HOVER_CLEARED role="+state.Role);
 						d.EnemyTurn <- this.new("scripts/coop_scoped_ai_turn");
 						this.logInfo("COOP_SCOPED_AI_QA_STARTED role="+state.Role+" pause="+this.m.IsGamePaused+
 							" aiPause="+this.m.IsAIPaused+" finish="+this.m.IsBattleEnded+

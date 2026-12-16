@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Возврат на карту без остановки чужого боя / Map return while the other company stays in battle
+
+- RU: В подготовленном сетевом сценарии отступивший отряд гостя вернулся на карту без награды, а хост остался в бою с живым противником. Это проверка раздельных состояний, ещё не обычный путь кнопки Retreat в кампании.
+- EN: A prepared two-client scenario returned the withdrawn guest company to the map without a reward while the host remained in combat against a living opponent. This verifies separate client states, not the regular campaign Retreat button.
+
 ## Состояние отступивших бойцов / Withdrawn company settlement
 
 - RU: В отдельной сцене проверил применение подтверждённого здоровья отступивших к отряду гостя. Чужой состав, деньги и противник не меняются; неполный состав, изменённая квитанция и повтор отклоняются. Обычная кнопка и выход на карту не входят в этот тест.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка связи без игры / Connectivity check without the game
+
+- RU: Добавлена проверка двусторонней связи короткими тестовыми сообщениями. Она не запускает игру и не читает сохранения. Проверены два локальных адреса, отказ от публичного адреса и предварительная проверка обеих частных ролей.
+- EN: A two-way connectivity check exchanges short synthetic messages without starting the game or reading saves. Two loopback addresses, rejection of a public address, and both private-role preflights were verified.
+
 ## Проверка локального адреса / Local network address check
 
 - RU: Перед сетевым запуском проверяется, принадлежит ли указанный частный адрес этому компьютеру. Проверка не открывает соединение. Реальный адрес тестовой машины принят, неназначенный и публичный адреса отклонены.

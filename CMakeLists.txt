@@ -111,3 +111,18 @@ if(MSVC)
 endif()
 
 
+# Fixed synthetic two-peer connectivity check. No game files or launch.
+add_executable(bb-coop-peer-probe-qa
+  src/tools/peer_probe_qa.cpp
+  src/protocol/coop_protocol.cpp
+  src/transport/coop_transport.cpp
+  src/session/coop_host.cpp
+  src/session/network_session.cpp
+)
+target_compile_features(bb-coop-peer-probe-qa PRIVATE cxx_std_20)
+target_compile_definitions(bb-coop-peer-probe-qa PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_include_directories(bb-coop-peer-probe-qa PRIVATE src/protocol src/transport src/session)
+target_link_libraries(bb-coop-peer-probe-qa PRIVATE bcrypt ws2_32)
+if(MSVC)
+  target_compile_options(bb-coop-peer-probe-qa PRIVATE /W4 /permissive- /utf-8)
+endif()

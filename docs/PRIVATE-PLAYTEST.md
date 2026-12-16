@@ -27,3 +27,9 @@ For the trial patrol, select `-SharedPatrolDemo` on both roles and in the finger
 Добавьте `-CheckLocalInterface` к `-ValidateOnly`, чтобы проверить свой локальный частный адрес без подключения к напарнику. При реальном запуске эта проверка обязательна. Проверка не доказывает, что другой компьютер доступен.
 
 Add `-CheckLocalInterface` to `-ValidateOnly` to check your own private address without connecting to the other player. The actual launcher always checks it. This does not prove that the other computer is reachable.
+
+## Проверка связи до запуска игры / Connectivity before launching the game
+
+Соберите цель `bb-coop-peer-probe-qa`. Для запуска проверки без игры есть `start_bbcoop_peer_probe_qa.ps1`. Обе стороны указывают свою роль, свой частный адрес, адрес напарника и одинаковый порт. `-ValidateOnly` проверяет параметры без отправки пакетов. Для самого теста нужен отдельный одинаковый временный ключ для проверки связи. Не храните его в репозитории. Локальный прогон: `run_bbcoop_peer_probe_qa.ps1`.
+
+Build `bb-coop-peer-probe-qa` and use `start_bbcoop_peer_probe_qa.ps1` to check the connection without the game. Both sides provide their role, local private address, the other peer's address, and the same port. `-ValidateOnly` checks settings without sending packets. Both parties use the same separate temporary probe key; do not commit it. The automated local check is `run_bbcoop_peer_probe_qa.ps1`.

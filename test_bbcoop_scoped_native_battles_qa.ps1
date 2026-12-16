@@ -20,12 +20,14 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$UnifiedControls,
       [switch]$ActionChannel,
       [switch]$ScopedAI,
-      [switch]$ActionGuestMove)
+      [switch]$ActionGuestMove,
+      [switch]$RuntimeDriver)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
 if($Payout){$ScopedWin=$true}
 if($MixedEnemies -and $ScopedWin){throw 'Mixed enemy fixture does not use the one-strike outcome.'}
+if($RuntimeDriver){$ScopedAI=$true}
 if($ScopedAI -and $ActionGuestMove){throw 'Select one action-channel fixture.'}
 if($ScopedAI -or $ActionGuestMove){$ActionChannel=$true}
 if($ActionChannel){$UnifiedControls=$true}
@@ -143,6 +145,10 @@ try {
                 Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
             }
         }
+        if($RuntimeDriver){
+            StageCopy 'test_bbcoop_scoped_runtime_driver_overlay_qa.ps1'
+            Stage (Join-Path $source 'coop_scoped_battle_driver.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_scoped_battle_driver.nut')))
+        }
         if($MixedEnemies){
             StageCopy 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_hostile_troop_manifest.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_hostile_troop_manifest.nut')))
@@ -207,6 +213,9 @@ try {
         }
         if($ScopedAI){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_ai_overlay_qa.ps1'') $mod'
+        }
+        if($RuntimeDriver){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_runtime_driver_overlay_qa.ps1'') $mod'
         }
         if($MixedEnemies){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_mixed_enemy_overlay_qa.ps1'') $mod'
@@ -445,7 +454,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

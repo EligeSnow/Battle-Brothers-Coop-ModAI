@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Обычное управление в проверочном бою / Native input in the scoped battle test
+
+- RU: Общий боевой модуль теперь принимает стандартные игровые команды и сам не выбирает действия за игроков. На двух локальных клиентах проверены перемещение, удары, завершение хода и ответ штатного ИИ. Модуль пока не добавлен в установщик.
+- EN: The shared battle driver now listens to normal game input and never selects an action for a player. Movement, attacks, turn transitions and native AI retaliation passed on two local clients. The driver is not yet part of the installer.
+
 ## Перемещение гостя через общую очередь / Guest movement through the common queue
 
 - RU: После передачи хода гость передвинул своего бойца штатным способом. Хост и гость подтвердили одну клетку и одинаковую цену хода; чужая и повторная команды отклонены.

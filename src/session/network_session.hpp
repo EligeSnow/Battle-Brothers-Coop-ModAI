@@ -86,6 +86,9 @@ public:
     // Reads a delivered, authenticated guest request once. Delivery ACK is
     // not game acceptance; caller validates ownership/epoch before applying.
     bool takeGuestTactical(std::string& text);
+    // The scenario opts in once it has an independent retreat consumer.
+    void enableRetreatInbox() noexcept { retreatInboxEnabled_ = true; }
+    bool takeGuestRetreat(std::string& text);
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
@@ -123,6 +126,7 @@ private:
     transport::WorldDataDocument guestRosterDocument_;
     transport::WorldDataDocument guestTacticalDocument_;
     bool guestTacticalPending_{false};
+    bool retreatInboxEnabled_{false};
     std::uint8_t nextWorldDataKind_{0};
     bool clientJoined_{false};
 };

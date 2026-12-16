@@ -145,6 +145,10 @@ bool sendPeerPulse(transport::UdpPeer& socket, const transport::Endpoint& peer,
 
 bool isTimeout(const std::string& reason) { return reason == "receive timeout"; }
 
+bool isRetreatTacticalText(std::string_view text) {
+    return text.starts_with("TA1;") && text.find(";kind=retreat-edge;") != std::string_view::npos;
+}
+
 bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
     constexpr std::string_view battle = ";battle=";
     constexpr std::string_view epoch = ";epoch=";
@@ -187,6 +191,13 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
     if (!take(battle, max) || !take(epoch, max) || !take(company, 64) || !take(nonce, max))
         return false;
     if (text == ";kind=end-turn") return true;
+    constexpr std::string_view retreat = ";kind=retreat-edge";
+    if (text.starts_with(retreat)) {
+        text.remove_prefix(retreat.size());
+        if (!take(";x=", 255, true) || !take(";y=", 255, true)) return false;
+        return text == ";edge=north" || text == ";edge=south" ||
+               text == ";edge=west" || text == ";edge=east";
+    }
     constexpr std::string_view aiReceipt = ";kind=ai-receipt";
     if (text.starts_with(aiReceipt)) {
         text.remove_prefix(aiReceipt.size());
@@ -521,6 +532,11 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
                                     frame.payload.size());
         if (!validGuestTacticalText(text, host_->state().world().seed)) {
             reason = "invalid guest tactical command";
+            return PollResult::Error;
+        }
+        if (frame.sequence > guestTacticalDocument_.revision && isRetreatTacticalText(text) &&
+            (!retreatInboxEnabled_ || !host_->state().world().battleActive)) {
+            reason = "retreat orders require an active battle with a configured retreat consumer";
             return PollResult::Error;
         }
         if (frame.sequence > guestTacticalDocument_.revision && host_->state().world().battleActive) {
@@ -875,8 +891,16 @@ bool GuestSession::popNpcEntityStream(std::string& text) {
     return true;
 }
 
+bool HostSession::takeGuestRetreat(std::string& text) {
+    if (!retreatInboxEnabled_ || !guestTacticalPending_ ||
+        !isRetreatTacticalText(guestTacticalDocument_.text)) return false;
+    guestTacticalPending_ = false;
+    text = guestTacticalDocument_.text;
+    return true;
+}
+
 bool HostSession::takeGuestTactical(std::string& text) {
-    if (!guestTacticalPending_) return false;
+    if (!guestTacticalPending_ || isRetreatTacticalText(guestTacticalDocument_.text)) return false;
     text = guestTacticalDocument_.text;
     guestTacticalPending_ = false;
     return true;
@@ -884,7 +908,8 @@ bool HostSession::takeGuestTactical(std::string& text) {
 
 bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {
     reason.clear();
-    if (!joined_ || pulse_.state() == PeerLink::Lost || !validGuestTacticalText(text, seed_)) {
+    if (!joined_ || pulse_.state() == PeerLink::Lost || !validGuestTacticalText(text, seed_) ||
+        (isRetreatTacticalText(text) && !snapshot_.battleActive)) {
         reason = "guest not joined or invalid TA1 tactical command";
         return false;
     }

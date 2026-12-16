@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Доставка команды отступления / Retreat request delivery
+
+- RU: Добавил проверяемую доставку заявки гостя только в бою и только принимающему её обработчику. Повтор не создаёт вторую заявку; обычный обработчик атаки её не забирает. Сетевой набор Release прошёл. В интерфейсе игры заявка ещё не включена.
+- EN: A guest retreat request is delivered only during battle to an opted-in retreat consumer. Retries do not create an extra request, and the ordinary action consumer cannot take it. The Release networking suite passed. This is not yet enabled in the game UI.
+
 ## Проверка допуска к отступлению / Retreat admission check
 
 - RU: На двух локальных клиентах проверил запрет отступления из центра поля, за чужого бойца, не в свой ход, во время движения и на арене. На тестовой клетке края оба клиента рассчитали одинаковую отметку. Это проверка допуска; движение, выход и расчёт результата пока не включены.

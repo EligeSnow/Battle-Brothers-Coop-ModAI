@@ -712,7 +712,55 @@ void checkWorldPauseNetwork() {
     std::cout << "BB_HOST_PAUSE_WIRE=PASS\n";
 }
 
+void checkGuestRetreatDelivery() {
+    constexpr std::uint64_t seed = 12123;
+    const std::string fixtureSecret(32, 'r');
+    std::string reason, result;
+    HostSession host;
+    GuestSession guest;
+    assert(host.open(0, seed, fixtureSecret, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), seed, fixtureSecret, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    const std::string prefix = "TA1;seed=12123;battle=309002;epoch=4;company=party_B;slot=1;nonce=";
+    const auto request = prefix + "1;kind=retreat-edge;x=0;y=2;edge=west";
+    assert(!guest.publishGuestTactical(request, reason)); // world map, not a battle
+    host.enableRetreatInbox();
+    const Event start{EventKind::BeginBattle, PartyId::A, PartyId::A};
+    assert(host.publishHostEvent(1, start, reason));
+    assert(guest.poll(1000, reason) == PollResult::Handled);
+    assert(guest.snapshot().battleActive);
+    assert(!guest.publishGuestTactical(prefix + "01;kind=retreat-edge;x=0;y=2;edge=west", reason));
+    assert(!guest.publishGuestTactical(prefix + "1;kind=retreat-edge;x=256;y=2;edge=west", reason));
+    assert(!guest.publishGuestTactical(prefix + "1;kind=retreat-edge;x=0;y=2;edge=centre", reason));
+    assert(!guest.publishGuestTactical(request + ";extra=1", reason));
+    assert(guest.publishGuestTactical(request, reason));
+    const auto sync = [&](std::uint64_t revision) {
+        for (int attempts = 0; attempts < 120; ++attempts) {
+            assert(guest.poll(10, reason) != PollResult::Error);
+            assert(host.poll(10, reason) != PollResult::Error);
+            if (guest.guestTacticalAckedRevision() == revision) return true;
+        }
+        return false;
+    };
+    assert(sync(1));
+    assert(!host.takeGuestTactical(result)); // an attack consumer must not swallow a retreat
+    assert(host.takeGuestRetreat(result) && result == request);
+    assert(!host.takeGuestRetreat(result));
+    assert(guest.publishGuestTactical(request, reason));
+    assert(!host.takeGuestRetreat(result)); // identical retry does not schedule another retreat
+    const auto next = prefix + "2;kind=end-turn";
+    assert(guest.publishGuestTactical(next, reason));
+    assert(sync(2));
+    assert(!host.takeGuestRetreat(result));
+    assert(host.takeGuestTactical(result) && result == next);
+    std::cout << "BB_GUEST_RETREAT_DELIVERY=PASS\n";
+}
+
 int main(int argc, char** argv) {
+    checkGuestRetreatDelivery();
+    if (argc == 2 && std::string_view(argv[1]) == "--retreat-only") return 0;
     checkWorldPauseNetwork();
     if (argc == 2 && std::string_view(argv[1]) == "--pause-only") return 0;
     checkNpcEntityStreamNetwork();

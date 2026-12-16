@@ -55,7 +55,15 @@ $role=[Windows.Forms.ComboBox]::new()
 $role.DropDownStyle='DropDownList';$role.Dock='Fill'
 $null=$role.Items.Add('����');$null=$role.Items.Add('�����');$role.SelectedIndex=0
 $layout.Controls.Add($role,1,1)
-$local=AddText '��� ���� IPv4' 2
+$null=AddLabel '��� ���� IPv4' 2
+$local=[Windows.Forms.ComboBox]::new()
+$local.DropDownStyle='DropDown';$local.Dock='Fill'
+$layout.Controls.Add($local,1,2)
+if (!$SelfTest) {
+    $choices=@(& (Join-Path $PSScriptRoot 'get_bbcoop_private_interfaces_qa.ps1'))
+    foreach($ip in $choices) {$null=$local.Items.Add($ip)}
+    if($choices.Count -eq 1){$local.SelectedIndex=0}
+}
 $peer=AddText '����� IPv4 ����୨��' 3
 $bootstrapPort=AddText '���� ��।�� ���' 4 '54554'
 $gamePort=AddText '���� ����' 5 '54555'

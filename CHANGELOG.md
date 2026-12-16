@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Выбор локального IPv4 / Local IPv4 selection
+
+- RU: Панель предлагает только подходящие частные IPv4, уже назначенные этому ПК. При единственном варианте подставляет его. Проверка не открывает соединение и не отправляет адреса.
+- EN: The panel now offers eligible private IPv4 addresses already assigned to this PC and autofills a single candidate. This check does not connect or send addresses.
+
 ## Создать или подключиться из меню / Host and Join actions from the menu
 
 - RU: В окне Co-op появились кнопки Host и Join. Разрешённая привязка текущего профиля Windows направляет только два фиксированных действия в панель, ничего не подключая автоматически. Проверены обе роли в тестах и открытие окна гостя через Windows. Привязка удаляется отдельно.

@@ -39,3 +39,9 @@ Build `bb-coop-peer-probe-qa` and use `start_bbcoop_peer_probe_qa.ps1` to check 
 `-JourneyAgreementDemo` включает тестовый патруль, короткий маршрут после боя и запись отдельной точки после согласования клиентами. Укажите этот режим у обоих игроков, при вычислении отпечатка и в `-ValidateOnly`. Отпечаток обычного патруля не подходит. Автоматический сценарий проверен с двумя раздельно запущенными клиентами на одном ПК. Это не произвольное сохранение кампании и не доказательство работы на двух физических ПК.
 
 `-JourneyAgreementDemo` includes the trial patrol, a short post-battle route and a separate checkpoint once both clients agree. Use the same switch for both roles, their fingerprints and `-ValidateOnly`. The basic patrol fingerprint will not match. The automatic scenario has been verified with separately launched clients on one PC. It does not enable arbitrary campaign saves or demonstrate operation on two physical PCs.
+
+## Совместимость при соединении / Compatibility at connection time
+
+Ключи закрытого запуска дополнительно привязаны к локальному отпечатку. Если сборки различаются, общий временный ключ сам по себе не позволит подключиться. Обновите скрипты с обеих сторон. Автоматические локальные проверки: `run_bbcoop_peer_probe_qa.ps1 -ExerciseBundleBinding` и `run_bbcoop_peer_probe_qa.ps1 -RejectBundleMismatch`.
+
+Private launch keys are also bound to the local fingerprint. If builds differ, a shared temporary key is not enough to connect. Update the scripts on both sides. Automated local checks: `run_bbcoop_peer_probe_qa.ps1 -ExerciseBundleBinding` and `run_bbcoop_peer_probe_qa.ps1 -RejectBundleMismatch`.

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка одинаковой сборки при соединении / Build match at connection time
+
+- RU: В закрытом режиме ключи передачи мира и игры теперь привязаны к отпечатку сборки. Два локальных процесса с одним временным ключом и одинаковым отпечатком соединились; с разными отпечатками соединение не установилось. Для закрытого теста обновиться нужно обоим игрокам.
+- EN: Private mode now binds the world-transfer and game keys to the build fingerprint. Two local processes with the same temporary key and fingerprint connected; different fingerprints prevented the connection. Both players must update for a private playtest.
+
 ## Проверка сохранения при раздельном запуске / Standalone checkpoint scenario
 
 - RU: Добавлен `-JourneyAgreementDemo` для раздельного запуска хоста и гостя. Два локальных адреса успешно прошли сценарий; проверка запуска без сети приняла обе роли и отклонила отпечаток другого режима. Два физических ПК пока не проверены.

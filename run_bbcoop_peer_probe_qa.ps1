@@ -1,14 +1,29 @@
 [CmdletBinding()]
-param([switch]$RejectWrongKey)
+param([switch]$RejectWrongKey,[switch]$ExerciseBundleBinding,[switch]$RejectBundleMismatch)
 
 $ErrorActionPreference='Stop'
+if (@(@($RejectWrongKey,$ExerciseBundleBinding,$RejectBundleMismatch) | Where-Object {$_}).Count -gt 1) {
+    throw 'Choose one probe mode.'
+}
 $root='C:\Games\Battle Brothers - COOP TEST'
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
 $exe=Join-Path $b 'bb-coop-peer-probe-qa.exe'
 $run=Join-Path $b ('peer-probe-'+[guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $run | Out-Null
 $previous=$env:BBCOOP_PEER_PROBE_KEY
-$env:BBCOOP_PEER_PROBE_KEY=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$raw=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+$env:BBCOOP_PEER_PROBE_KEY=$raw
+$guestBound=$null
+if ($ExerciseBundleBinding -or $RejectBundleMismatch) {
+    $derive=Join-Path $PSScriptRoot 'get_bbcoop_private_session_keys_qa.ps1'
+    $bootstrap=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
+    $hostBundle='11'*32
+    $guestBundle=if($RejectBundleMismatch){'22'*32}else{$hostBundle}
+    $h=& $derive -Fingerprint $hostBundle -BootstrapKey $bootstrap -SessionKey $raw
+    $g=& $derive -Fingerprint $guestBundle -BootstrapKey $bootstrap -SessionKey $raw
+    $env:BBCOOP_PEER_PROBE_KEY=$h.Session
+    $guestBound=$g.Session
+}
 $hostProcess=$null; $guest=$null
 try {
     $hostLog=Join-Path $run 'host.log'
@@ -26,10 +41,11 @@ try {
     if ($RejectWrongKey) {
         $env:BBCOOP_PEER_PROBE_KEY=[Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     }
+    if ($guestBound) { $env:BBCOOP_PEER_PROBE_KEY=$guestBound }
     $guest=Start-Process -FilePath $exe -ArgumentList @('guest','loopback','127.0.0.1','127.0.0.2',$port) -WindowStyle Hidden -PassThru -RedirectStandardOutput $guestLog -RedirectStandardError (Join-Path $run 'guest.err')
     $env:BBCOOP_PEER_PROBE_KEY=$previous
     if (!$guest.WaitForExit(22000) -or !$hostProcess.WaitForExit(22000)) {throw 'The temporary loopback probes did not finish.'}
-    if ($RejectWrongKey) {
+    if ($RejectWrongKey -or $RejectBundleMismatch) {
         $hostFailure=Get-Content -LiteralPath (Join-Path $run 'host.err') -Raw
         $guestFailure=Get-Content -LiteralPath (Join-Path $run 'guest.err') -Raw
         if ($guest.ExitCode -eq 0 -or $hostProcess.ExitCode -eq 0 -or
@@ -38,7 +54,8 @@ try {
             (Get-Content -LiteralPath $hostLog,$guestLog -Raw) -match 'BB_PEER_PROBE_(HOST|GUEST)=PASS') {
             throw 'Both participants must refuse the intentionally mismatched keys.'
         }
-        'BB_PEER_PROBE_WRONG_KEY=PASS unauthenticated peer refused'
+        if ($RejectBundleMismatch) { 'BB_PEER_PROBE_BUNDLE_MISMATCH=PASS same input key, different build refused' }
+        else { 'BB_PEER_PROBE_WRONG_KEY=PASS unauthenticated peer refused' }
         return
     }
     if ($guest.ExitCode -ne 0 -or $hostProcess.ExitCode -ne 0) {
@@ -53,7 +70,8 @@ try {
     if ($LASTEXITCODE -eq 0 -or ($public -join ' ') -notmatch 'outside the selected test scope') {
         throw 'The probe would have allowed a non-private interface.'
     }
-    'BB_PEER_PROBE_LOOPBACK=PASS both directions; no game or save files'
+    if ($ExerciseBundleBinding) { 'BB_PEER_PROBE_SAME_BUNDLE=PASS both peers authenticated' }
+    else { 'BB_PEER_PROBE_LOOPBACK=PASS both directions; no game or save files' }
 } finally {
     $env:BBCOOP_PEER_PROBE_KEY=$previous
     foreach($p in @($hostProcess,$guest)) {

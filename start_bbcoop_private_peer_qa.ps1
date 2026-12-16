@@ -74,20 +74,30 @@ if ($env:BBCOOP_BOOTSTRAP_KEY -cnotmatch '^[0-9A-Fa-f]{64}$' -or
     throw 'Provide two different, temporary 32-byte keys via the designated environment variables.'
 }
 if (Get-Process BattleBrothers -ErrorAction SilentlyContinue) { throw 'Close existing Battle Brothers windows before starting a role.' }
-if ($Role -eq 'A') {
-    "BB_PRIVATE_HOST_WORLD_SHA256=$WorldSha256"
-    & $helper --host-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $SourceRun
-    if ($LASTEXITCODE -ne 0) { throw 'Encrypted source transfer failed; the game was not started.' }
-} else {
-    $stage=Join-Path $b ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
-    New-Item -ItemType Directory -Path $stage | Out-Null
-    $output=@(& $helper --guest-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $stage)
-    $code=$LASTEXITCODE
-    $output | Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Encoding ascii
-    $world=Join-Path $stage 'received-host.sav'
-    if ($code -ne 0 -or !(Test-Path -LiteralPath $world) -or
-        (Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256) {
-        throw 'Received world did not match the reviewed host image; the game was not started.'
+$originalBootstrap=$env:BBCOOP_BOOTSTRAP_KEY
+$originalSession=$env:BBCOOP_SESSION_KEY
+$keys=& (Join-Path $PSScriptRoot 'get_bbcoop_private_session_keys_qa.ps1') -Fingerprint $bundle -BootstrapKey $originalBootstrap -SessionKey $originalSession
+try {
+    $env:BBCOOP_BOOTSTRAP_KEY=$keys.Bootstrap
+    $env:BBCOOP_SESSION_KEY=$keys.Session
+    if ($Role -eq 'A') {
+        "BB_PRIVATE_HOST_WORLD_SHA256=$WorldSha256"
+        & $helper --host-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $SourceRun
+        if ($LASTEXITCODE -ne 0) { throw 'Encrypted source transfer failed; the game was not started.' }
+    } else {
+        $stage=Join-Path $b ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $stage | Out-Null
+        $output=@(& $helper --guest-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $stage)
+        $code=$LASTEXITCODE
+        $output | Set-Content -LiteralPath (Join-Path $stage 'receiver.log') -Encoding ascii
+        $world=Join-Path $stage 'received-host.sav'
+        if ($code -ne 0 -or !(Test-Path -LiteralPath $world) -or
+            (Get-FileHash -LiteralPath $world).Hash -ne $WorldSha256) {
+            throw 'Received world did not match the reviewed host image; the game was not started.'
+        }
     }
+    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo
+} finally {
+    $env:BBCOOP_BOOTSTRAP_KEY=$originalBootstrap
+    $env:BBCOOP_SESSION_KEY=$originalSession
 }
-& $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo

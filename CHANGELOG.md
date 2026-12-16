@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Перезапуск после раздельной оплаты / Cold restart after separate payouts
+
+- RU: Два свежих клиента открыли свои сохранения из динамического боя. У каждого сохранились деньги, количество бойцов и отметка о полученной награде. Повторная выплата после загрузки заблокирована.
+- EN: Two fresh clients opened their own scoped battle saves. Private money, roster size, and the paid marker survived the restart. The same reward remains blocked after loading.
+
 ## Раздельная награда и сохранения / Private payouts and saves
 
 - RU: В динамическом тесте каждый отряд получил свою долю денег и припасов, а повторное начисление было отклонено. Создались два отдельных сохранения. Повторное открытие этих конкретных сохранений проверяется отдельно.

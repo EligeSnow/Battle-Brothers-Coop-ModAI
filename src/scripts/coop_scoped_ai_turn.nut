@@ -11,8 +11,31 @@ this.coop_scoped_ai_turn <- {
             _ctx.Epoch != _ctx.Gate.m.LastEpoch || _ctx.Epoch.len() > 6 ||
             _ctx.Enemy.getID() != _ctx.Gate.m.ActiveActorId ||
             _ctx.Gate.ownerOf(_ctx.Enemy.getID()) != null || _ctx.Enemy.isPlayerControlled()) return false;
-        this.m.Ctx=_ctx;
+        local list="Enemies" in _ctx ? _ctx.Enemies : [{Actor=_ctx.Enemy,Slot=1}];
+        local slot=this.findEnemy(_ctx.Enemy,list);
+        if (slot == null) return false;
+        this.m.Ctx=clone _ctx;
+        this.m.Ctx.EnemyList <- list;
+        this.m.Ctx.EnemySlot <- slot;
         return true;
+    },
+
+    // Resolve by stable roster slot, not by process-local actor ID on the wire.
+    function findEnemy( _actor, _enemies )
+    {
+        if (_actor == null || _actor.isPlayerControlled() || typeof _enemies != "array" ||
+            _enemies.len() < 1 || _enemies.len() > 64) return null;
+        local result=null, ids={}, slots={};
+        foreach (row in _enemies)
+        {
+            if (row.Actor == null || typeof row.Slot != "integer" || row.Slot < 1 || row.Slot > 64) return null;
+            local id=row.Actor.getID();
+            if (id in ids || row.Slot in slots) return null;
+            ids[id] <- true;
+            slots[row.Slot] <- true;
+            if (id == _actor.getID()) result=row.Slot;
+        }
+        return result;
     },
 
     function update( _root, _tactical, _time, _const, _runAI, _seed )
@@ -23,14 +46,24 @@ this.coop_scoped_ai_turn <- {
         {
             if (c.Gate.m.AdvancePermitEpoch != null || actor.getID() == c.Enemy.getID()) return null;
             local owner=c.Gate.ownerOf(actor.getID()), next=(c.Epoch.tointeger()+1).tostring();
-            if (owner == null || !c.Gate.recordHostTurn(actor,next)) throw "scoped-ai-next-owner";
-            foreach (row in c.Rows)
-                if (row.Actor != null && row.Actor.getID() == actor.getID() && row.Company == owner)
-                {
-                    this.m.Finished=true;
-                    return { Owner=owner, Slot=row.Slot, Epoch=next, Before=this.m.Before, After=this.m.After };
-                }
-            throw "scoped-ai-next-slot";
+            local slot=null;
+            if (owner == null)
+            {
+                slot=this.findEnemy(actor,c.EnemyList);
+                owner="enemy";
+            }
+            else
+            {
+                foreach (row in c.Rows)
+                    if (row.Actor != null && row.Actor.getID() == actor.getID() && row.Company == owner)
+                    {
+                        if (slot != null) throw "scoped-ai-duplicate-next-actor";
+                        slot=row.Slot;
+                    }
+            }
+            if (slot == null || !c.Gate.recordHostTurn(actor,next)) throw "scoped-ai-next-slot";
+            this.m.Finished=true;
+            return { Owner=owner, Slot=slot, Epoch=next, Before=this.m.Before, After=this.m.After };
         }
         if (actor.getID() != c.Enemy.getID() || c.Gate.m.LastEpoch != c.Epoch || actor.isPlayerControlled())
             throw "scoped-ai-wrong-turn";
@@ -40,7 +73,7 @@ this.coop_scoped_ai_turn <- {
             this.m.Before=this.new("scripts/coop_campaign_enemy_turn_qa").sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
             if (this.m.Before == null) throw "scoped-ai-no-baseline";
             this.m.BeforeAt=_time.getRealTimeF();
-            _seed("BB-COOP-AI:"+seed+":"+c.Battle+":"+c.Epoch);
+            _seed("BB-COOP-AI:"+seed+":"+c.Battle+":"+c.Epoch+":"+c.EnemySlot);
         }
         if (_time.getRealTimeF()-this.m.BeforeAt > 24.0) throw "scoped-ai-timeout stage="+(this.m.After == null ? "native" : "compare")+
             " decoded="+(this.m.CompareRev == null ? 0 : 1)+" ready="+this.m.AckSeen+" release="+(this.m.ReleaseRev == null ? 0 : 1);
@@ -56,9 +89,9 @@ this.coop_scoped_ai_turn <- {
         }
         local a=this.m.After;
         local body="seed="+seed+";battle="+c.Battle+";epoch="+c.Epoch+
-            ";enemy="+a.x+","+a.y+","+a.ap+","+a.fatigue+a.body;
+            ";enemy="+c.EnemySlot+","+a.x+","+a.y+","+a.ap+","+a.fatigue+a.body;
         local doc="NPSB1;rev=0;SCOPED_AI_RESULT1;"+body;
-        local release="NPSB1;rev=0;SCOPED_AI_RELEASE1;seed="+seed+";battle="+c.Battle+";epoch="+c.Epoch;
+        local release="NPSB1;rev=0;SCOPED_AI_RELEASE1;seed="+seed+";battle="+c.Battle+";epoch="+c.Epoch+";enemy="+c.EnemySlot;
         local proof="TA1;seed="+seed+";battle="+c.Battle+";epoch="+c.Epoch+
             ";company=party_B;slot=1;nonce=16384;kind=ai-receipt;ap="+a.ap+";fat="+a.fatigue+";stamp="+a.sum;
         if (c.Role == "party_A")

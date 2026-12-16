@@ -82,7 +82,7 @@ this.coop_scoped_battle_driver <- {
             if (enemy == null) throw "scoped-driver-unregistered-actor";
             this.m.AI=this.new("scripts/coop_scoped_ai_turn");
             if (!this.m.AI.configure({ Role=ctx.Role, Battle=ctx.Battle, Enemy=enemy, Epoch=gate.m.LastEpoch,
-                Rows=ctx.Rows, Gate=gate })) throw "scoped-driver-cannot-start-ai";
+                Rows=ctx.Rows, Gate=gate, Enemies=ctx.Enemies })) throw "scoped-driver-cannot-start-ai";
             return null;
         }
         catch (e)

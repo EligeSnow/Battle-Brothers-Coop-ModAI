@@ -29,7 +29,8 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$RuntimeRetreat,
       [switch]$RetreatOutcome,
       [switch]$CompanyWithdraw,
-      [switch]$IndependentAfterWithdraw)
+      [switch]$IndependentAfterWithdraw,
+      [switch]$ConsecutiveAI)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
@@ -45,6 +46,10 @@ if($FlowPayout){$DriverPayout=$true}
 if($DriverPayout){$RuntimeRanged=$true; $Pursuit=$true}
 if($RuntimeRanged){$RuntimeDriver=$true}
 if($RuntimeDriver){$ScopedAI=$true}
+if($ConsecutiveAI){
+    if($RuntimeDriver -or $RuntimeRetreat -or $RuntimeRanged){throw 'Use the consecutive AI fixture independently.'}
+    $ScopedAI=$true
+}
 if($ScopedAI -and $ActionGuestMove){throw 'Select one action-channel fixture.'}
 if($ScopedAI -or $ActionGuestMove){$ActionChannel=$true}
 if($ActionChannel){$UnifiedControls=$true}
@@ -256,7 +261,7 @@ try {
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_action_guest_move_overlay_qa.ps1'') $mod'
         }
         if($ScopedAI){
-            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_ai_overlay_qa.ps1'') $mod'
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_ai_overlay_qa.ps1'') $mod'+$(if($ConsecutiveAI){' -Consecutive'}else{''})
         }
         if($RuntimeDriver){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_runtime_driver_overlay_qa.ps1'') $mod'
@@ -621,7 +626,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($IndependentAfterWithdraw){'BB_SCOPED_INDEPENDENT_AFTER_WITHDRAWAL=PASS'}elseif($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($IndependentAfterWithdraw){'BB_SCOPED_INDEPENDENT_AFTER_WITHDRAWAL=PASS'}elseif($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ConsecutiveAI){'BB_SCOPED_CONSECUTIVE_NATIVE_AI=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$Consecutive)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -83,4 +83,65 @@ $new=@'
 			return;
 '@
 $t=Replace-One $t $old $new
+if($Consecutive) {
+    $scene=Join-Path $root 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut'
+    $c=[IO.File]::ReadAllText($scene).Replace([string][char]13,'')
+    $a='        this.m.QAEnemy = enemy;'
+    $b=@'
+        this.m.QAEnemy = enemy;
+        local square=this.Tactical.getTileSquare(12,14);
+        square.removeObject();
+        if (!square.IsEmpty) throw "SCOPED_AI_QA_SECOND_CELL_OCCUPIED";
+        local follower=this.Tactical.spawnEntity(plan.EnemyScript,12,14-12/2);
+        follower.setFaction(this.Const.Faction.Bandits);
+        follower.getItems().clear();
+        follower.getItems().equip(this.new("scripts/items/weapons/wooden_stick"));
+        follower.getBaseProperties().Initiative=enemy.getBaseProperties().Initiative-1;
+        follower.getBaseProperties().ActionPoints=4;
+        follower.getBaseProperties().MeleeSkill=90;
+        follower.getSkills().update();
+        follower.setActionPoints(4);
+        this.m.QAFollower <- follower;
+'@
+    $c=Replace-One $c $a ($b.Replace([string][char]13,''))
+    $t=Replace-One $t 'Epoch="3", Rows=rows, Gate=gate}))' 'Epoch="3", Rows=rows, Gate=gate, Enemies=[{Actor=target,Slot=1},{Actor=this.m.Scenario.m.QAFollower,Slot=2}]}))'
+    $t=Replace-One $t 'finished.Epoch != "4" || finished.Owner != "party_B" || finished.Slot != 3 ||' 'finished.Epoch != "4" || finished.Owner != "enemy" || finished.Slot != 2 ||'
+    $t=Replace-One $t 'gate.canLocalOrder(turnbar.getActiveEntity(),turnbar.getActiveEntity(),"4") != (state.Role == "party_B"))' 'gate.canLocalOrder(turnbar.getActiveEntity(),turnbar.getActiveEntity(),"4"))'
+    $a=@'
+						this.logInfo("COOP_SCOPED_AI_QA_FINISHED role="+state.Role+" AI1;ap="+before.ap+":"+after.ap+
+							";hp="+before.hp+":"+after.hp+";armor="+before.armor+":"+after.armor+
+							";enemy="+after.x+","+after.y+";next="+finished.Owner+":"+finished.Slot+";epoch="+finished.Epoch);
+						d.Phase=5;
+					}
+				}
+'@
+    $b=@'
+						local follower=this.m.Scenario.m.QAFollower;
+						local enemies=[{Actor=target,Slot=1},{Actor=follower,Slot=2}];
+						d.FirstAI <- "first="+after.x+","+after.y+","+after.sum;
+						d.FollowerTurn <- this.new("scripts/coop_scoped_ai_turn");
+						local next={Role=state.Role,Battle=state.Encounter,Enemy=follower,Epoch="4",Rows=rows,Gate=gate,Enemies=enemies};
+						local corrupt=clone next; corrupt.Enemies=[{Actor=target,Slot=1},{Actor=follower,Slot=1}];
+						if (this.new("scripts/coop_scoped_ai_turn").configure(corrupt) || !d.FollowerTurn.configure(next))
+							throw "SCOPED_AI_QA_FOLLOWER_CONFIGURE";
+						d.Phase=5;
+					}
+				}
+				else if (d.Phase == 5)
+				{
+					local done=d.FollowerTurn.update(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
+						function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
+					if (done != null)
+					{
+						if (done.Epoch != "5" || done.Owner != "party_B" || done.Slot != 3)
+							throw "SCOPED_AI_QA_FOLLOWER_NEXT";
+						this.logInfo("COOP_SCOPED_AI_QA_FINISHED role="+state.Role+" "+d.FirstAI+
+							";second="+done.After.x+","+done.After.y+","+done.After.sum+";next="+done.Owner+":"+done.Slot+";epoch="+done.Epoch);
+						d.Phase=6;
+					}
+				}
+'@
+    $t=Replace-One $t ($a.Replace([string][char]13,'')) ($b.Replace([string][char]13,''))
+    [IO.File]::WriteAllText($scene,$c)
+}
 [IO.File]::WriteAllText($f,$t)

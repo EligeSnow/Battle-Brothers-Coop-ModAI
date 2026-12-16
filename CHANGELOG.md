@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Несколько ходов врагов подряд / Consecutive enemy turns
+
+- RU: Бой больше не останавливается, когда после одного врага очередь переходит к другому. В подготовленном сценарии два локальных клиента подтвердили оба штатных хода, их результаты и передачу очереди бойцу гостя. Повторяющиеся номера врагов отклоняются. В выпущенный Setup v5 это изменение не входит.
+- EN: Combat no longer stops on a handoff between two enemies. In a prepared scenario both local clients agreed on two consecutive native AI turns, their results, and return of control to a guest fighter. Duplicate enemy slots are rejected. The released Setup v5 does not contain this change.
+
 ## Подключение подкрепления по сети / Joining as reinforcement over the network
 
 - RU: В подготовленном локальном бою гость отправляет подписанный запрос с карты. Хост принимает его только после начала боя; два бойца появляются на одинаковых свободных клетках западного края у обоих клиентов. Проверены сохранение текущего хода и отказ на повтор запроса. Идентификатор противника в этом прогоне тестовый; обычная кампания и Setup v5 не изменились.

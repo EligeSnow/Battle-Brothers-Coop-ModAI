@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Правила допуска на арену / Arena lineup rules
+
+- RU: Проверил общие лимиты для двух отрядов: до трёх бойцов в обычном матче и до пяти в турнире. Бойцу нужен ошейник, дубли не допускаются. Вход в арену и проведение боя ещё не подключены.
+- EN: Tested shared limits of three fighters in standard matches and five in tournaments. Each fighter needs an arena collar and duplicate fighters are rejected. Arena entry and combat are not yet integrated.
+
 ## Повторный запуск из отдельной установки / Restart from an isolated install
 
 - RU: Тест повторной загрузки теперь работает из тестовой установки, а не только из дерева разработки. После полного закрытия обе роли восстановили свои файлы, позиции и экипировку; неверная сессия и сборка отклонены.

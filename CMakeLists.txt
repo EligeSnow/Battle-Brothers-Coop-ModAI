@@ -155,7 +155,11 @@ endif()
 add_executable(bb-coop-battle-assignments-test src/session/battle_assignments_test.cpp)
 target_compile_features(bb-coop-battle-assignments-test PRIVATE cxx_std_20)
 
+add_executable(bb-coop-arena-lineup-test src/session/arena_lineup_test.cpp)
+target_compile_features(bb-coop-arena-lineup-test PRIVATE cxx_std_20)
+
 set(BBCOOP_TEST_TARGETS
+  bb-coop-arena-lineup-test
   bb-coop-battle-assignments-test
 
   bb-coop-protocol-test

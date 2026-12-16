@@ -14,7 +14,7 @@ $out=Join-Path $stage 'native'
 $null=New-Item -Path $out -ItemType Directory -Force
 $runtime=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
     'bb-coop-bootstrap-wire-qa.exe','bb-coop-peer-probe-qa.exe','bb-coop-pair-archive-qa.exe')
-$tests=@('bb-coop-protocol-test','bb-coop-transport-test','bb-coop-host-test','bb-coop-network-test','bb-coop-recovery-test')
+$tests=@('bb-coop-protocol-test','bb-coop-transport-test','bb-coop-host-test','bb-coop-network-test','bb-coop-recovery-test','bb-coop-battle-assignments-test','bb-coop-arena-lineup-test')
 $targets=@($runtime | ForEach-Object {[IO.Path]::GetFileNameWithoutExtension($_)})+$tests
 & $compiler.Source -S $source -B $build -G 'Visual Studio 17 2022' -A Win32
 if ($LASTEXITCODE -ne 0) {throw 'Install the Visual Studio 2022 x86 build tools and CMake before preparing the native build.'}

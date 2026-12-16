@@ -95,8 +95,38 @@ try {
     $env:BBCOOP_SESSION_KEY=$keys.Session
     if ($Role -eq 'A') {
         "BB_PRIVATE_HOST_WORLD_SHA256=$WorldSha256"
-        & $helper --host-private-qa $LocalIPv4 $PeerIPv4 $BootstrapPort $SourceRun
-        if ($LASTEXITCODE -ne 0) { throw 'Encrypted source transfer failed; the game was not started.' }
+        $hostReport=Join-Path $b 'bootstrap-host-diagnostic.log'
+        Set-Content -LiteralPath $hostReport -Value 'HOST-TRANSFER-START' -Encoding ascii
+        $wire=[Diagnostics.ProcessStartInfo]::new($helper)
+        $wire.UseShellExecute=$false
+        $wire.CreateNoWindow=$true
+        $wire.RedirectStandardError=$true
+        $wire.RedirectStandardOutput=$true
+        foreach($argument in @('--host-private-qa',$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$SourceRun)){
+            $wire.ArgumentList.Add($argument)
+        }
+        try{$sender=[Diagnostics.Process]::Start($wire)}
+        catch{
+            Set-Content -LiteralPath $hostReport -Value 'HOST-TRANSFER-START-FAILED' -Encoding ascii
+            throw 'HOST-TRANSFER-START-FAILED'
+        }
+        try{
+            $stdOut=$sender.StandardOutput.ReadToEndAsync()
+            $stdErr=$sender.StandardError.ReadToEndAsync()
+            $sender.WaitForExit()
+            $code=$sender.ExitCode
+            $output=$stdOut.GetAwaiter().GetResult()
+            $errorText=$stdErr.GetAwaiter().GetResult()
+        }finally{$sender.Dispose()}
+        $status=if($code -eq 0 -and $output -match '(?m)^BOOTSTRAP_DELIVERED bytes='){
+            'HOST-TRANSFER-OK'
+        }elseif($errorText -match 'delivery timeout'){
+            'HOST-ACK-TIMEOUT'
+        }elseif($errorText -match 'WSA ([0-9]{4,6})'){
+            'HOST-UDP-'+$Matches[1]
+        }else{'HOST-TRANSFER-FAILED'}
+        Set-Content -LiteralPath $hostReport -Value "$status;exit=$code" -Encoding ascii
+        if($status -cne 'HOST-TRANSFER-OK'){throw $status}
     } else {
         $stage=Join-Path $b ('bootstrap-transfer-'+[guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $stage | Out-Null
@@ -152,7 +182,20 @@ try {
     $identityArgs=@{}
     if($SessionTag){$identityArgs=@{SessionTag=$SessionTag;SessionBuild=$bundle}}
     if($AnchorHwnd){$identityArgs.AnchorHwnd=$AnchorHwnd}
-    & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo @identityArgs
+    try {
+        & $roleLauncher -Role $Role -WorldImage $world -WorldSha256 $WorldSha256 -LocalIPv4 $LocalIPv4 -PeerIPv4 $PeerIPv4 -Port $GamePort -Private -Visible:$Visible -ReviewedScenario:$ReviewedScenario -ManualDemo:$ManualDemo -SharedPatrolDemo:$SharedPatrolDemo -JourneyAgreementDemo:$JourneyAgreementDemo -CoopMenuDemo:$CoopMenuDemo @identityArgs
+        if($Role -ceq 'A'){Add-Content -LiteralPath $hostReport -Value 'HOST-ROLE-OK' -Encoding ascii}
+    } catch {
+        if($Role -ceq 'A'){
+            $where=$_.InvocationInfo
+            $name=if($where.ScriptName){[IO.Path]::GetFileName($where.ScriptName)}else{'unknown'}
+            $type=$_.Exception.GetType().Name
+            if($name -cnotmatch '^[A-Za-z0-9_.-]+$'){$name='unknown'}
+            if($type -cnotmatch '^[A-Za-z0-9_]+$'){$type='unknown'}
+            Add-Content -LiteralPath $hostReport -Value ("HOST-ROLE-FAILED;script={0};line={1};type={2}" -f $name,$where.ScriptLineNumber,$type) -Encoding ascii
+        }
+        throw
+    }
 } finally {
     $env:BBCOOP_BOOTSTRAP_KEY=$originalBootstrap
     $env:BBCOOP_SESSION_KEY=$originalSession

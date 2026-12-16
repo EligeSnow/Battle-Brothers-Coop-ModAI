@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Последнее подтверждение передачи и журнал хоста / Final transfer acknowledgement and host diagnostics
+
+- RU: Получатель сохраняет проверенный мир и ещё кратко отвечает на повторы подтверждения. Хост пишет безопасный код этапа даже до создания игровой папки. Локальная передача с поздним хостом и проверкой SHA-256 прошла; отказ хоста на двух ПК ещё диагностируется.
+- EN: The receiver saves the verified world and briefly answers retransmissions. The host writes a safe stage code even before creating the game folder. The delayed-host loopback transfer passed with SHA-256 verification; the two-PC host failure is still being diagnosed.
+
 ## Запуск роли в переносимой среде / Role launch in the portable runtime
 
 - RU: Запуск хоста и гостя больше не зависит от отсутствующего CimCmdlets. Для подтверждения изолированного клиента проверяются PID, путь к игре и загруженный мост кооператива. Проверка в чистой переносимой среде дошла до намеренной проверки рабочего стола, не запуская игру.

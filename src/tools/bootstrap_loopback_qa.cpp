@@ -414,6 +414,15 @@ void guestProcess(std::uint16_t port, const std::filesystem::path& destination,
             if (receiver.hasAllBytes()) {
                 require(receiver.complete(),"bootstrap SHA-256 verification failed");
                 stageReceived(destination,receiver.contents());
+                // Keep the receiver alive briefly after saving the verified image.
+                // A private link can lose the last ACK, and the sender will
+                // retransmit the completed revision. GuestSession re-ACKs it.
+                const auto graceEnd=std::chrono::steady_clock::now()+1500ms;
+                while (std::chrono::steady_clock::now()<graceEnd) {
+                    // Once the file is verified, a sender closing its transfer
+                    // socket is expected and cannot invalidate the saved bytes.
+                    if (guest.poll(25,why)==PollResult::Error) break;
+                }
                 std::cout << "BOOTSTRAP_VERIFIED cipher=AES-256-GCM bytes=" << receiver.contents().size()
                           << " SHA256=" << toHex(digest(receiver.contents())) << '\n';
                 return;

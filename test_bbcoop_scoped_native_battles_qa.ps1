@@ -24,12 +24,14 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$RuntimeDriver,
       [switch]$MovingPursuit,
       [switch]$RuntimeRanged,
-      [switch]$DriverPayout)
+      [switch]$DriverPayout,
+      [switch]$FlowPayout)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
 if($Payout){$ScopedWin=$true}
 if($MixedEnemies -and $ScopedWin){throw 'Mixed enemy fixture does not use the one-strike outcome.'}
+if($FlowPayout){$DriverPayout=$true}
 if($DriverPayout){$RuntimeRanged=$true; $Pursuit=$true}
 if($RuntimeRanged){$RuntimeDriver=$true}
 if($RuntimeDriver){$ScopedAI=$true}
@@ -162,6 +164,10 @@ try {
                 Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
             }
         }
+        if($FlowPayout){
+            StageCopy 'test_bbcoop_scoped_flow_payout_overlay_qa.ps1'
+            Stage (Join-Path $source 'coop_scoped_victory_flow.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_scoped_victory_flow.nut')))
+        }
         if($MixedEnemies){
             StageCopy 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_hostile_troop_manifest.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_hostile_troop_manifest.nut')))
@@ -236,6 +242,9 @@ try {
         }
         if($DriverPayout){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_driver_payout_overlay_qa.ps1'') $mod'
+        }
+        if($FlowPayout){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_flow_payout_overlay_qa.ps1'') $mod'
         }
         if($MixedEnemies){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_mixed_enemy_overlay_qa.ps1'') $mod'
@@ -515,7 +524,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

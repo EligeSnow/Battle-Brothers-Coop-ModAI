@@ -1007,6 +1007,16 @@ std::optional<std::uint64_t> HostSession::admitVerifiedGuestWorldEncounter(
     return id;
 }
 
+std::optional<std::uint64_t> HostSession::admitVerifiedHostWorldEncounter(std::uint32_t opponent) {
+    if (!host_ || opponent == 0 || opponent > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) ||
+        !clientJoined_ || peerLink() == PeerLink::Lost) return std::nullopt;
+    const auto previous = host_->battles().lastAdmissionId();
+    if (previous == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
+    const auto id = previous + 1;
+    if (!admitVerifiedEncounter(id, opponent, protocol::PartyId::A, false)) return std::nullopt;
+    return id;
+}
+
 bool HostSession::admitVerifiedGuestReinforcement(
     const WorldEncounterRequest& request, CombatEdge verifiedEdge) {
     if (!dismissGuestWorldEncounter(request) || !host_ || request.joinEncounter == 0 ||

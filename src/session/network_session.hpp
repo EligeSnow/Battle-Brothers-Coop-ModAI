@@ -102,6 +102,9 @@ public:
     bool dismissGuestWorldEncounter(const WorldEncounterRequest& request) noexcept;
     // The host supplies the checked reinforcement edge at a safe tactical boundary.
     bool admitVerifiedGuestReinforcement(const WorldEncounterRequest& request, CombatEdge verifiedEdge);
+    // Called by the local native host adapter after it resolves the actual
+    // hostile and nearby host position. Does not enlist the guest.
+    std::optional<std::uint64_t> admitVerifiedHostWorldEncounter(std::uint32_t opponent);
     void enableScopedVictoryInbox() noexcept { scopedVictoryInboxEnabled_ = true; }
     bool takeGuestScopedVictory(ScopedVictory& victory);
     // Caller has verified that its local native tactical outcome has the

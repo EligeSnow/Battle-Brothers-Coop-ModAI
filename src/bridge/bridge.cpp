@@ -1082,6 +1082,26 @@ int __cdecl coopNativeTakeGuestWorldEncounter(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeAdmitVerifiedHostWorldEncounter(void* vm)
+{
+    std::string text, reply = "REJECT";
+    std::uint64_t opponent = 0;
+    if (readNativeStringArgument(vm, text, 10) && !text.empty() && text[0] != '0' &&
+        parseUnsigned(text, opponent) && opponent <= std::numeric_limits<std::int32_t>::max()) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto id = gNetworkHost->admitVerifiedHostWorldEncounter(static_cast<std::uint32_t>(opponent));
+            if (id) {
+                reply = "ADMITTED:" + std::to_string(*id);
+                pollNetworkLocked();
+            }
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativeDecideGuestWorldEncounter(void* vm)
 {
     std::string command, reply = "REJECT";
@@ -1511,7 +1531,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeTakeGuestWorldEncounter", &coopNativeTakeGuestWorldEncounter);
     const bool worldDecisionReady = worldConsumeReady && registerCoopNative(
         vm, "coopNativeDecideGuestWorldEncounter", &coopNativeDecideGuestWorldEncounter);
-    const bool victoryInboxReady = worldDecisionReady && registerCoopNative(
+    const bool localAdmissionReady = worldDecisionReady && registerCoopNative(
+        vm, "coopNativeAdmitVerifiedHostWorldEncounter", &coopNativeAdmitVerifiedHostWorldEncounter);
+    const bool victoryInboxReady = localAdmissionReady && registerCoopNative(
         vm, "coopNativeArmScopedVictoryInbox", &coopNativeArmScopedVictoryInbox);
     const bool victoryPublishReady = victoryInboxReady && registerCoopNative(
         vm, "coopNativePublishScopedVictory", &coopNativePublishScopedVictory);

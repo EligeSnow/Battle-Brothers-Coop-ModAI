@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Свой бой хоста / Host-only encounter admission
+
+- RU: Сетевой слой выделяет новый номер отдельному бою хоста и не присоединяет гостя автоматически. Проверены отказ для неверного номера противника и запрет замены уже активного боя. Это сетевой тест; обычный вход хоста с карты ещё не подключён.
+- EN: The network layer assigns a fresh identity to a host-only encounter without automatically enlisting the guest. It rejects invalid enemy IDs and replacement of an active encounter. This is a network test; normal host entry from the world map is not yet wired.
+
 ## Несколько ходов врагов подряд / Consecutive enemy turns
 
 - RU: Бой больше не останавливается, когда после одного врага очередь переходит к другому. В подготовленном сценарии два локальных клиента подтвердили оба штатных хода, их результаты и передачу очереди бойцу гостя. Повторяющиеся номера врагов отклоняются. В выпущенный Setup v5 это изменение не входит.

@@ -810,10 +810,14 @@ void checkGuestWorldEncounterIntent() {
     assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
     assert(guest.poll(1000, reason) == PollResult::Handled);
     host.enableWorldEncounterInbox();
-    assert(host.admitVerifiedEncounter(77, 701, PartyId::A, false));
+    assert(!host.admitVerifiedHostWorldEncounter(0));
+    assert(!host.admitVerifiedHostWorldEncounter(2147483648u));
+    assert(host.admitVerifiedHostWorldEncounter(701) == 1);
+    assert(!host.admitVerifiedHostWorldEncounter(702)); // cannot change fights while active
+    assert(host.snapshot().bEncounter.id == 0); // does not enlist the guest
     assert(host.poll(0, reason) == PollResult::NoPacket);
     assert(guest.poll(1000, reason) == PollResult::Handled);
-    const WorldEncounterRequest q{guest.snapshotSequence(), 701, -123, 0, 77, 1};
+    const WorldEncounterRequest q{guest.snapshotSequence(), 701, -123, 0, 1, 1};
     const auto text = encodeWorldEncounterRequest(seed,q);
     WorldEncounterRequest observed{};
     assert(decodeWorldEncounterRequest(text, seed, observed) && observed == q);
@@ -846,7 +850,7 @@ void checkGuestWorldEncounterIntent() {
     assert(!host.takeGuestWorldEncounter(observed));
     // Delivery cannot start a fight or admit an actor until the host verifies
     // live game evidence independently.
-    assert(host.snapshot().aEncounter.id == 77 && host.snapshot().bEncounter.id == 0);
+    assert(host.snapshot().aEncounter.id == 1 && host.snapshot().bEncounter.id == 0);
     auto newFight = q;
     newFight.opponent = 702;
     newFight.joinEncounter = 0;
@@ -864,15 +868,15 @@ void checkGuestWorldEncounterIntent() {
     newFight.nonce = 3;
     assert(guest.publishGuestWorldEncounter(newFight, reason) && sync(3));
     assert(host.takeGuestWorldEncounter(observed) && observed == newFight);
-    assert(host.admitVerifiedGuestWorldEncounter(newFight, false) == 78);
+    assert(host.admitVerifiedGuestWorldEncounter(newFight, false) == 2);
     assert(!host.admitVerifiedGuestWorldEncounter(newFight, false)); // one use
-    assert(host.snapshot().bEncounter.id == 78 && host.snapshot().bEncounter.opponentId == 702);
+    assert(host.snapshot().bEncounter.id == 2 && host.snapshot().bEncounter.opponentId == 702);
     assert(host.poll(0, reason) == PollResult::NoPacket);
     assert(guest.poll(1000, reason) == PollResult::Handled);
     newFight.observedSnapshot = guest.snapshotSequence();
     newFight.nonce = 3;
     assert(!guest.publishGuestWorldEncounter(newFight, reason));
-    assert(host.settleVerifiedEncounter(78, PartyId::B));
+    assert(host.settleVerifiedEncounter(2, PartyId::B));
     assert(host.poll(0, reason) == PollResult::NoPacket);
     assert(guest.poll(1000, reason) == PollResult::Handled);
     auto join = q;
@@ -889,7 +893,7 @@ void checkGuestWorldEncounterIntent() {
     assert(host.takeGuestWorldEncounter(observed) && observed == join);
     assert(host.admitVerifiedGuestReinforcement(join, bbcoop::session::CombatEdge::East));
     assert(!host.admitVerifiedGuestReinforcement(join, bbcoop::session::CombatEdge::West));
-    assert(host.snapshot().aEncounter.id == 77 && host.snapshot().bEncounter.id == 77 &&
+    assert(host.snapshot().aEncounter.id == 1 && host.snapshot().bEncounter.id == 1 &&
            host.snapshot().bEncounter.entry == 2 && host.snapshot().bEncounter.edge == 2);
     std::cout << "BB_GUEST_WORLD_REINFORCEMENT_INTENT=PASS\n";
     std::cout << "BB_GUEST_WORLD_ENCOUNTER_INTENT=PASS\n";

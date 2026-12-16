@@ -19,6 +19,9 @@ param(
     [switch]$ContractPreview,
     [switch]$ContractPreviewUI,
     [switch]$ContractPreviewDetails,
+    [switch]$ContractVote,
+    [switch]$DeclineContractVote,
+    [switch]$GuestDeclinesContractVote,
     [switch]$SharedPatrol,
     [switch]$PostPatrolTravel,
     [switch]$JourneyCheckpoint,
@@ -29,7 +32,7 @@ param(
 )
 
 $ErrorActionPreference='Stop'
-if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog,$ContractCatalogUI,$ContractRefresh,$LatestContractCatalogUI,$ContractPreview,$ContractPreviewUI,$ContractPreviewDetails,$SharedPatrol,$DeclineSharedPatrol,$PostPatrolTravel,$JourneyCheckpoint,$AgreeJourneyCheckpoint,$RejectJourneyAgreement) | Where-Object { $_ }).Count -gt 1) {
+if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog,$ContractCatalogUI,$ContractRefresh,$LatestContractCatalogUI,$ContractPreview,$ContractPreviewUI,$ContractPreviewDetails,$ContractVote,$DeclineContractVote,$GuestDeclinesContractVote,$SharedPatrol,$DeclineSharedPatrol,$PostPatrolTravel,$JourneyCheckpoint,$AgreeJourneyCheckpoint,$RejectJourneyAgreement) | Where-Object { $_ }).Count -gt 1) {
     throw 'Select only one test scenario.'
 }
 if (($HostDeclinesOffer -or $DeclineSharedPatrol -or $RejectJourneyAgreement) -and $TransferGuestSave) {throw 'No guest save transfer is expected in the selected negative scenario.'}
@@ -107,7 +110,7 @@ try {
     if ($received.Count -ne 1) { throw 'No unique authenticated bootstrap image was returned' }
     $image=$received[0].Substring('BB_BOOTSTRAP_RECEIVED='.Length)
 
-    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog -and !$ContractCatalogUI -and !$ContractRefresh -and !$LatestContractCatalogUI -and !$ContractPreview -and !$ContractPreviewUI -and !$ContractPreviewDetails -and !$SharedPatrol -and !$DeclineSharedPatrol -and !$PostPatrolTravel -and !$JourneyCheckpoint -and !$AgreeJourneyCheckpoint -and !$RejectJourneyAgreement) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog -ContractCatalogUI:($ContractCatalogUI -or $LatestContractCatalogUI) -ContractRefresh:($ContractRefresh -or $LatestContractCatalogUI) -ContractPreview:$ContractPreview -ContractPreviewUI:$ContractPreviewUI -ContractPreviewDetails:$ContractPreviewDetails -SharedPatrol:($SharedPatrol -or $DeclineSharedPatrol) -DeclineOffer:$DeclineSharedPatrol -PostPatrolTravel:$PostPatrolTravel -JourneyCheckpoint:$JourneyCheckpoint -AgreeJourneyCheckpoint:$AgreeJourneyCheckpoint -RejectJourneyAgreement:$RejectJourneyAgreement)
+    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog -and !$ContractCatalogUI -and !$ContractRefresh -and !$LatestContractCatalogUI -and !$ContractPreview -and !$ContractPreviewUI -and !$ContractPreviewDetails -and !$ContractVote -and !$DeclineContractVote -and !$GuestDeclinesContractVote -and !$SharedPatrol -and !$DeclineSharedPatrol -and !$PostPatrolTravel -and !$JourneyCheckpoint -and !$AgreeJourneyCheckpoint -and !$RejectJourneyAgreement) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog -ContractCatalogUI:($ContractCatalogUI -or $LatestContractCatalogUI) -ContractRefresh:($ContractRefresh -or $LatestContractCatalogUI) -ContractPreview:$ContractPreview -ContractPreviewUI:$ContractPreviewUI -ContractPreviewDetails:$ContractPreviewDetails -ContractVote:$ContractVote -DeclineContractVote:$DeclineContractVote -GuestDeclinesContractVote:$GuestDeclinesContractVote -SharedPatrol:($SharedPatrol -or $DeclineSharedPatrol) -DeclineOffer:$DeclineSharedPatrol -PostPatrolTravel:$PostPatrolTravel -JourneyCheckpoint:$JourneyCheckpoint -AgreeJourneyCheckpoint:$AgreeJourneyCheckpoint -RejectJourneyAgreement:$RejectJourneyAgreement)
     $out | Write-Output
     $run1=Read-QARunPath $out
     if ($DeclineSharedPatrol) {
@@ -135,6 +138,8 @@ try {
         & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $run1
     } elseif ($GuestMarket) {
         & (Join-Path $PSScriptRoot 'verify_campaign_guest_market_qa.ps1') $run1
+    } elseif ($ContractVote -or $DeclineContractVote -or $GuestDeclinesContractVote) {
+        & (Join-Path $PSScriptRoot 'verify_campaign_contract_vote_qa.ps1') $run1
     } elseif ($ContractCatalog -or $ContractCatalogUI -or $ContractRefresh -or $LatestContractCatalogUI -or $ContractPreview -or $ContractPreviewUI -or $ContractPreviewDetails) {
         & (Join-Path $PSScriptRoot 'verify_campaign_contract_catalog_qa.ps1') $run1
     } elseif ($SharedPatrol) {

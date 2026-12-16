@@ -286,6 +286,19 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(13, 120));
     assert(host.takeGuestTactical(received) && received == checkpoint);
     assert(!host.takeGuestTactical(received));
+    const std::string intent = "QV1;seed=123456;rev=2;offer=987;nonce=14;vote=";
+    assert(!guest.publishGuestTactical(intent + "2", reason));
+    assert(!guest.publishGuestTactical(intent + "01", reason));
+    assert(!guest.publishGuestTactical(intent + "1;extra=1", reason));
+    assert(!guest.publishGuestTactical("QV1;seed=123456;rev=0;offer=987;nonce=14;vote=1", reason));
+    assert(guest.publishGuestTactical(intent + "1", reason));
+    assert(awaitAck(14, 120));
+    assert(host.takeGuestTactical(received) && received == intent + "1");
+    assert(!host.takeGuestTactical(received));
+    assert(guest.publishGuestTactical("QV1;seed=123456;rev=2;offer=987;nonce=15;vote=0", reason));
+    assert(awaitAck(15, 120));
+    assert(host.takeGuestTactical(received) && received.ends_with(";vote=0"));
+    assert(!host.takeGuestTactical(received));
     const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
         constexpr std::uint64_t seed = 123456;
         const std::string secret = "campaign-world-phase-qa-fixture";
@@ -319,7 +332,9 @@ void checkGuestTacticalDelivery() {
                         "contract previews are world-phase only");
     rejectsDuringBattle("QS1;seed=123456;generation=3;snapshot=19;nonce=1",
                         "checkpoint consent is world-phase only");
-    std::cout << "authenticated tactics, encounter receipts, and world-only previews and checkpoint consent passed\n";
+    rejectsDuringBattle("QV1;seed=123456;rev=2;offer=987;nonce=1;vote=1",
+                        "contract votes are world-phase only");
+    std::cout << "authenticated tactics, encounter receipts, and world-only previews, votes and checkpoint consent passed\n";
 }
 
 void checkNpcPayloadSetNetwork() {

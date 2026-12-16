@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Совместный выбор предложения / Shared contract choice
+
+- RU: Гость может предложить хосту обсудить настоящее задание из списка. Оба голосуют за одно предложение; проверены согласие, отказ хоста и отказ гостя. Отказ гостя не открывает окно хоста. Голосование не принимает задание.
+- EN: The guest can ask the host to discuss a real offer from the catalog. Both vote on the same offer. Agreement, host refusal and guest refusal were verified; guest refusal does not open a host prompt. The vote does not accept a quest.
+
 ## Проверка одинаковой сборки при соединении / Build match at connection time
 
 - RU: В закрытом режиме ключи передачи мира и игры теперь привязаны к отпечатку сборки. Два локальных процесса с одним временным ключом и одинаковым отпечатком соединились; с разными отпечатками соединение не установилось. Для закрытого теста обновиться нужно обоим игрокам.

@@ -13,7 +13,8 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$MixedEnemies,
       [switch]$Step,
       [switch]$Handoff,
-      [switch]$MapClick)
+      [switch]$MapClick,
+      [switch]$HostileMarkers)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
@@ -24,6 +25,7 @@ if($MixedEnemies -and $Step){throw 'Select the independent step fixture.'}
 if($Step -and $ScopedWin){throw 'The step fixture does not use the one-strike outcome.'}
 if($MixedEnemies -or $Step){$Dynamic=$true}
 if($ScopedWin){$Dynamic=$true}
+if($HostileMarkers){$MapClick=$true}
 if($MapClick){$Dynamic=$true}
 if($Dynamic){$Intent=$true}
 if($Intent){$WorldGate=$true}
@@ -96,6 +98,12 @@ try {
             StageCopy 'test_bbcoop_world_map_click_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_guest_world_attack.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_guest_world_attack.nut')))
         }
+        if($HostileMarkers){
+            StageCopy 'test_bbcoop_hostile_world_markers_overlay_qa.ps1'
+            foreach($leaf in @('coop_hostile_world_markers.nut','coop_remote_hostile_marker.nut')){
+                Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
+            }
+        }
         if($Step){
             StageCopy 'test_bbcoop_scoped_native_step_overlay_qa.ps1'
             Stage (Join-Path $source 'coop_scoped_native_step.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_scoped_native_step.nut')))
@@ -137,6 +145,9 @@ try {
         }
         if($MapClick){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_world_map_click_overlay_qa.ps1'') $mod'
+        }
+        if($HostileMarkers){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_hostile_world_markers_overlay_qa.ps1'') $mod'
         }
         if($Step){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_native_step_overlay_qa.ps1'') $mod'
@@ -225,6 +236,16 @@ try {
 '@
         $at='            $controller=if($s -ceq "A"){1}else{0}'
         $replacement=$replacement.Replace($at,$selection+[Environment]::NewLine+$at)
+    }
+    if($HostileMarkers){
+        $markerProof=@'
+            if($h -match '\bHOSTILE_MAP_QA_[A-Z_]+'){throw $Matches[0]}
+            if($s -ceq "A" -and ($h -notmatch 'COOP_HOSTILE_MAP_QA_HOST count=2 seq=1(?=<)' -or
+               $h -notmatch 'COOP_HOSTILE_MAP_QA_HOST count=2 seq=2(?=<)')){continue}
+            if($s -ceq "B" -and $h -notmatch 'COOP_HOSTILE_MAP_QA_GUEST count=2 moved=1 primary=unchanged(?=<)'){continue}
+'@
+        $at='            $controller=if($s -ceq "A"){1}else{0}'
+        $replacement=$replacement.Replace($at,$markerProof+[Environment]::NewLine+$at)
     }
     if($ScopedWin){
         $replacement=@'
@@ -317,7 +338,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

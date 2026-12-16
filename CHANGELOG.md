@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Живые отметки противников на карте / Live hostile map markers
+
+- RU: Гость получил отметки двух настоящих вражеских отрядов хоста. После нового снимка одна отметка переместилась, другая осталась на месте и вела к нужному бою. Отметки не запускают лишний ИИ и не сохраняются как отдельные отряды. Пока это проверено в тестовой кампании.
+- EN: The guest received two markers for the host's real hostile companies. A newer snapshot moved one marker while the other stayed in place and identified the right encounter. Markers do not run duplicate AI or serialize as armies. This is verified in a prepared campaign.
+
 ## Отдельный поток отметок противников / Separate hostile-marker channel
 
 - RU: Видимые отметки противников получили собственный сетевой поток. Новый снимок заменяет устаревший, не подменяя составы или контракты и не задерживая сохранение. Проверены пять Release-тестов; игровые отметки проверяются отдельно.

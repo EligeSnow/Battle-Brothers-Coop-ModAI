@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подключение подкрепления по сети / Joining as reinforcement over the network
+
+- RU: В подготовленном локальном бою гость отправляет подписанный запрос с карты. Хост принимает его только после начала боя; два бойца появляются на одинаковых свободных клетках западного края у обоих клиентов. Проверены сохранение текущего хода и отказ на повтор запроса. Идентификатор противника в этом прогоне тестовый; обычная кампания и Setup v5 не изменились.
+- EN: In a prepared local battle the guest sends an authenticated request from the world map. The host admits it only after combat starts, and two fighters appear on the same free west-edge tiles on both clients. The active turn stays intact and replay is rejected. The opponent ID in this run is synthetic; normal campaign play and Setup v5 are unchanged.
+
 ## Два боя после отхода отряда / Two battles after company withdrawal
 
 - RU: В прогоне на двух локальных клиентах гость вывел свой отряд, прошёл по карте и вошёл в отдельный бой с другим противником. Штатная атака гостя сняла здоровье врагу, а хост остался в первом бою. Это проверка подготовленного сценария, не часть Setup v5.

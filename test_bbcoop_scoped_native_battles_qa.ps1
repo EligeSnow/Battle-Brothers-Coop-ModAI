@@ -326,8 +326,9 @@ try {
                 throw $Matches[0]
             }
             $proof=[regex]::Matches($h, "COOP_REINFORCE_QA_DEPLOYED role=party_$s (RF1;[^<]+)(?=<)")
-            if($proof.Count -eq 1 -and ($s -ceq "B" -or
-                ($h -match "COOP_REINFORCE_QA_ACTIVE encounter=4101 nextOwner=party_A"))){
+            if($proof.Count -eq 1 -and (($s -ceq "B" -and $h -match "COOP_REINFORCE_QA_WORLD_INTENT role=party_B") -or
+                ($s -ceq "A" -and $h -match "COOP_REINFORCE_QA_ACTIVE encounter=4101 nextOwner=party_A" -and
+                 $h -match "COOP_REINFORCE_QA_HOST_VERIFIED encounter=4101"))){
                 $witness+=$proof[0].Groups[1].Value
             }
         }

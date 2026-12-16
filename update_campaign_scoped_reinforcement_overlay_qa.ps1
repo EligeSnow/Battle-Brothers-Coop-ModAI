@@ -18,14 +18,40 @@ $a=@'
 						root.coopNativeScopedLoopbackFixture("beginB") != "ACK")
 '@
 $b=@'
-					if (root.coopNativeScopedLoopbackFixture("beginA") != "ACK")
+					if (root.coopNativeArmWorldEncounterInbox() != "READY" ||
+						root.coopNativeScopedLoopbackFixture("beginA") != "ACK")
 '@
 $w=Replace-One $w $a $b
 $a='				if (wire.find(";A=4101,5101,0,0,A;B=4102,5102,0,0,B") == null) return;'
 $b=@'
 				local leadOnly = wire.find(";A=4101,5101,0,0,A;B=0,0,0,0,A") != null;
 				local reinforced = wire.find(";A=4101,5101,0,0,A;B=4101,5101,2,4,A") != null;
+
+				if (s.Role == "party_B" && leadOnly && !("ReinforcementIntentSent" in s))
+				{
+					// The isolated 5101 opponent is a fixture ID. Use the real
+					// authenticated guest position and current encounter revision.
+					local codec=this.new("scripts/coop_encounter_snapshot"), view=codec.decode(wire);
+					local world=codec.pieces(root.coopNativeWorldSnapshot(),59);
+					if (!this.isVisible() || world.len() != 6 || world[4].find("B=") != 0 || view == null)
+						return;
+					local player=this.getPlayer(), tile=player == null ? null : player.getTile();
+					if (tile == null) return;
+					local xy=tile.Coords, arrival=""+xy.X+","+xy.Y;
+					if (world[4] != "B="+arrival)
+					{
+						root.coopNativePublishPosition(arrival);
+						return;
+					}
+					local request="WQ1;seed="+root.coopNativeSessionSeed()+";rev="+view.Revision+
+						";opponent=5101;x="+xy.X+";y="+xy.Y+";join=4101;nonce=1";
+					if (root.coopNativePublishWorldEncounter(request) != "QUEUED") return;
+					s.ReinforcementIntentSent <- true;
+					this.logInfo("COOP_REINFORCE_QA_WORLD_INTENT role=party_B");
+				}
 				if (!reinforced && (s.Role == "party_B" || !leadOnly)) return;
+				if (s.Role == "party_B" && !("ReinforcementIntentSent" in s))
+					throw "REINFORCE_QA_GUEST_WITHOUT_INTENT";
 '@
 $w=Replace-One $w $a $b
 $s=Replace-One $s '        local guest = this.m.Role == "party_B";' '        local guest = false; // Both peers reproduce the same opening scene.'
@@ -63,13 +89,27 @@ $replacement=@'
 			{
 				if (wire.find(";A=4101,5101,0,0,A;B=0,0,0,0,A") == null ||
 					this.Tactical.getNavigator().isTravelling(actor)) throw "REINFORCE_QA_START_NOT_VERIFIED";
-				this.logInfo("COOP_REINFORCE_QA_ACTIVE encounter=4101 nextOwner=party_A");
-				if (root.coopNativeScopedLoopbackFixture("joinB") != "ACK") throw "REINFORCE_QA_ADMISSION";
+				if (!trial.Proved)
+				{
+					trial.Proved=true;
+					this.logInfo("COOP_REINFORCE_QA_ACTIVE encounter=4101 nextOwner=party_A");
+				}
+				local request=root.coopNativeTakeGuestWorldEncounter();
+				if (request == "UNAVAILABLE") return;
+				local codec=this.new("scripts/coop_encounter_snapshot"), f=codec.pieces(request,59);
+				local world=codec.pieces(root.coopNativeWorldSnapshot(),59);
+				if (f.len() != 8 || f[3] != "opponent=5101" || f[6] != "join=4101" || world.len() != 6 ||
+					world[4] != "B="+f[4].slice(2)+","+f[5].slice(2))
+					throw "REINFORCE_QA_AUTHENTICATED_SCOPE";
+				if (root.coopNativeDecideGuestWorldEncounter("reinforce-west|"+request) != "REINFORCED:4101" ||
+					root.coopNativeDecideGuestWorldEncounter("reinforce-west|"+request) != "REJECT")
+					throw "REINFORCE_QA_ADMISSION";
 				trial.Sent = true;
+				this.logInfo("COOP_REINFORCE_QA_HOST_VERIFIED encounter=4101");
 				return;
 			}
 			if (wire.find(";A=4101,5101,0,0,A;B=4101,5101,2,4,A") == null) return;
-			if (trial.Role == "party_B" && root.coopNativeScopedLoopbackFixture("joinB") != "REJECT")
+			if (trial.Role == "party_B" && root.coopNativeDecideGuestWorldEncounter("reinforce-west|invalid") != "REJECT")
 				throw "REINFORCE_QA_GUEST_ADMITTED";
 			local core = this.new("scripts/coop_reinforcement_deployment");
 			local q = { Assignment="4101", ActiveEncounter="4101", Epoch="1", Company="party_B",

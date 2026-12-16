@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Одинаковая версия моста из разных папок / Reproducible bridge build
+
+- RU: Две сборки Release в разных каталогах дали побайтово одинаковый мост при одинаковых исходниках и компиляторе. Путь к папке сборки больше не меняет отпечаток в этом проверенном варианте.
+- EN: Two Release builds in different folders produced identical bridge binaries from the same source and toolchain. The build directory no longer changes the fingerprint in the verified setup.
+
 ## Видимость несовместимых игр / Show incompatible games
 
 - RU: Игра с другим отпечатком видна в LAN-списке, но подключиться к ней нельзя. Панель объясняет, что надо обновить обе копии, вместо того чтобы бесконечно искать сервер.

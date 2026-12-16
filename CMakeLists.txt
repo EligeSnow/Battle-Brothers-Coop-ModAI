@@ -79,6 +79,10 @@ target_link_libraries(bb-coop-desktop-check PRIVATE ole32 uuid)
 if(MSVC)
   target_compile_options(bb-coop-compat-check PRIVATE /W4 /permissive- /utf-8)
   target_compile_options(bb-coop-bridge PRIVATE /W4 /permissive- /utf-8)
+  # Players can build the same Release bridge in different folders without
+  # differing fingerprints caused only by timestamps or link metadata.
+  target_compile_options(bb-coop-bridge PRIVATE $<$<CONFIG:Release>:/Brepro>)
+  target_link_options(bb-coop-bridge PRIVATE $<$<CONFIG:Release>:/Brepro> $<$<CONFIG:Release>:/INCREMENTAL:NO>)
   target_compile_options(bb-coop-transport-test PRIVATE /W4 /permissive- /utf-8)
   target_compile_options(bb-coop-host-test PRIVATE /W4 /permissive- /utf-8)
   target_compile_options(bb-coop-network-test PRIVATE /W4 /permissive- /utf-8)
@@ -161,3 +165,4 @@ foreach(target IN LISTS BBCOOP_TEST_TARGETS)
     set_tests_properties(${target} PROPERTIES TIMEOUT 65)
   endif()
 endforeach()
+

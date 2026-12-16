@@ -17,3 +17,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
 cmake --build build --config Release --target bb-coop-protocol-test bb-coop-transport-test bb-coop-host-test bb-coop-network-test bb-coop-recovery-test --parallel
 ctest --test-dir build -C Release -j 5 --output-on-failure
 ```
+
+Для раздельной сборки используйте одинаковые исходники и версию MSVC, режим **Release** и x86. На тесте две независимые папки выпуска дали один SHA-256 для `bb-coop-bridge.dll`. Это не означает, что разные версии MSVC или разные оверлеи совместимы.
+
+When building separately, use matching source, MSVC version, **Release**, and x86. In the verified setup, two independent build folders yielded the same SHA-256 for `bb-coop-bridge.dll`. This does not imply compatibility across toolchain versions or different gameplay overlays.

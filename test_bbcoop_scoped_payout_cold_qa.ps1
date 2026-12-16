@@ -3,7 +3,8 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [Parameter(Mandatory=$true)][string]$PreviousA,
       [Parameter(Mandatory=$true)][string]$PreviousB,
       [Parameter(Mandatory=$true)][string]$ColdOverlayRoot,
-      [Parameter(Mandatory=$true)][string]$Bridge)
+      [Parameter(Mandatory=$true)][string]$Bridge,
+      [switch]$VerifySurvivors)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
@@ -40,11 +41,17 @@ foreach($role in @('A','B')){
     $log=Get-Content -Raw -LiteralPath (Join-Path $data 'log.html')
     $proof=[regex]::Matches($log,"COOP_SCOPED_PAYOUT_QA_WORLD role=party_$role share=([0-9]+,[0-9]+,[0-9]+,[0-9]+) money=(\d+):(\d+) (WV1;seed=(\d+);id=(\d+);opponent=(\d+);epoch=(\d+);digest=(\d+);nonce=(\d+))(?=<)")
     if($proof.Count -ne 1){throw 'Expected one verified payout before cold restart'}
+    $owned=$null
+    if($VerifySurvivors){
+        $result=[regex]::Matches($log,"COOP_DRIVER_PAYOUT_QA_STATE role=party_$role (STATE1[0-9,:;|\-]{1,2042})(?=<)")
+        if($result.Count -ne 1){throw 'Missing exact state of the local survivors'}
+        $owned=$result[0].Groups[1].Value
+    }
     $save=Join-Path $data "savegames\bbcoop_qa_scoped_result_$role.sav"
     $g=$proof[0].Groups
     $records[$role]=@{
         Save=$save; Hash=(Get-FileHash -LiteralPath $save).Hash; Room=$m.sessionTag;
-        Share=$g[1].Value; Funds=$g[3].Value; Wire=$g[4].Value;
+        Share=$g[1].Value; Funds=$g[3].Value; Wire=$g[4].Value; Owned=$owned;
         Seed=$g[5].Value; Encounter=$g[6].Value; Opponent=$g[7].Value;
     }
 }
@@ -100,6 +107,11 @@ try{
         foreach($leaf in @('coop_encounter_snapshot.nut','coop_scoped_campaign_payout.nut','coop_campaign_loot_qa.nut')){
             Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf")
         }
+        if($VerifySurvivors){
+            foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut')){
+                Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
+            }
+        }
         $world=Join-Path $mod 'scripts\states\world_state.nut'
         $text=[IO.File]::ReadAllText($world).Replace("`r`n","`n")
         $oldCompany='		if (company != (role == "party_A" ? "Coop QA A" : "Coop QA B")) return;'
@@ -118,6 +130,14 @@ try{
 			throw "SCOPED_COLD_QA_UNSAVED_PAYOUT";
 		this.logInfo("COOP_SCOPED_COLD_QA_PAID role="+role+" money="+this.World.Assets.getMoney()+" repeat=blocked");
 '@
+        if($VerifySurvivors){
+            $statePatch=@'
+		local snapshot=this.new("scripts/coop_scoped_survivor_state").witnessOwn(this.World.getPlayerRoster());
+		if (snapshot == null || snapshot != "__OWNED__") throw "SCOPED_COLD_QA_SURVIVOR_STATE";
+		this.logInfo("COOP_SCOPED_COLD_QA_SURVIVORS role="+role+" healthAndGear=match");
+'@
+            $patch+=[Environment]::NewLine+$statePatch.Replace('__OWNED__',$record.Owned)
+        }
         $patch=$patch.Replace('__SEED__',$record.Seed).Replace('__ID__',$record.Encounter).
             Replace('__OPPONENT__',$record.Opponent).Replace('__RECEIPT__',$record.Wire).
             Replace('__TOTAL__',($total -join ',')).Replace('__ROLE__',$role).Replace('__FUNDS__',$record.Funds)
@@ -147,6 +167,7 @@ try{
             if(!(Test-Path -LiteralPath $log)){continue}
             $h=Get-Content -Raw -LiteralPath $log -ErrorAction SilentlyContinue
             if($h -match '\bSCOPED_COLD_QA_[A-Z_]+|Script Error'){throw $Matches[0]}
+            if($VerifySurvivors -and $h -notmatch "COOP_SCOPED_COLD_QA_SURVIVORS role=party_$role healthAndGear=match(?=<)"){continue}
             if($h -match "COOP_SCOPED_COLD_QA_PAID role=party_$role money=$($records[$role].Funds) repeat=blocked(?=<)") {++$done}
         }
         if($done -eq 2){break}
@@ -154,7 +175,7 @@ try{
     }while((Get-Date) -lt $end)
     if($done -ne 2){throw 'Cold scoped payout was not proven in both clients'}
     "BB_SCOPED_PAYOUT_COLD_RUN=$run"
-    'BB_SCOPED_PAYOUT_COLD=PASS'
+    if($VerifySurvivors){'BB_SCOPED_SURVIVOR_COLD=PASS'}else{'BB_SCOPED_PAYOUT_COLD=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

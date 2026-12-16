@@ -13,7 +13,8 @@ $fn=@'
 	function coopBlocksLocalRetreat()
 	{
 		// Native scenario flee exits just this client, leaving the other tactically active.
-		return "CoopQACampaignEncounter" in this.getroottable();
+		local root=this.getroottable();
+		return "CoopQACampaignEncounter" in root || "CoopScopedNative" in root;
 	}
 
 	function coopShowLocalRetreatUnavailable( _tag = null )

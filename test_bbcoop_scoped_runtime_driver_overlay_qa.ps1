@@ -17,6 +17,10 @@ $i=$t.IndexOf('					state.ActionDriver <- { Phase=0, Attempted=-1, At=this.Time.
 $j=$t.IndexOf([char]10+'				}'+[char]10+'				local d=state.ActionDriver;',$i,[StringComparison]::Ordinal)
 if($i -lt 0 -or $j -le $i){throw 'Scoped driver setup seam missing'}
 $b=@'
+					if (!this.coopBlocksLocalRetreat()) throw "SCOPED_DRIVER_QA_UNSAFE_RETREAT";
+					this.flee();
+					if (this.m.IsFleeing || this.m.IsBattleEnded || this.World.State.isVisible())
+						throw "SCOPED_DRIVER_QA_RETREAT_CHANGED_SCENE";
 					local driver=this.new("scripts/coop_scoped_battle_driver");
 					if (!driver.start({Gate=gate,Battle=state.Encounter,Role=state.Role,
 						Rows=rows,Enemies=[{Slot=1,Actor=target}]},root,this.Tactical,this.Const))

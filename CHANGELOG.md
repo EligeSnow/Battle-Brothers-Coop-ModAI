@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Полный тест боя и личных сохранений / Full combat and private-save test
+
+- RU: В одном прогоне гость дошёл до врага, оба отряда действовали, штатный ИИ ответил, а гость завершил бой выстрелом. Ранение и износ применяются только к своим бойцам. После полного перезапуска оба клиента подтвердили подходящее состояние здоровья, экипировки и раздельную добычу. Старый односторонний выход через Retreat заблокирован и в этом режиме.
+- EN: One local run covered pursuit, both players' actions, native enemy retaliation and a finishing bolt. Damage and wear apply only to owned fighters. After a full restart, both clients confirmed exact health, gear and their own share of loot. The unsafe single-client Retreat exit is blocked here too.
+
 ## Выстрел гостя из арбалета / Guest crossbow shot
 
 - RU: После хода ИИ гость выстрелил из своего арбалета. Оба клиента подтвердили попадание, одинаковый урон, затрату 3 ОД и разряженное оружие; колчан не тратит болт до перезарядки. Пока это тест попадания, не всех случаев стрельбы и промаха.

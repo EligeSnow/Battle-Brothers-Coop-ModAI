@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подключение паузы в игре / In-game shared pause
+
+- RU: Кнопка паузы и её клавиатурный обработчик используют одно правило хоста. В игровом тесте гость не смог продолжить мир через свои кнопки, затем хост продолжил и оба клиента прошли бой. Ускорение времени пока отключено в кооперативе.
+- EN: The pause button and keyboard route use the same host authority. In the local game test, guest controls could not resume the world; the host resumed and both clients completed combat. Fast-forward is disabled in co-op until speed replication is supported.
+
 ## Модель участия в нескольких боях / Multi-encounter assignment model
 
 - RU: Добавил и проверил модель, в которой отряды могут быть в разных боях, вступать вместе, приходить подкреплением с края и выходить из боя независимо. Модель ещё не подключена к игровым сценам и сетевой сессии.

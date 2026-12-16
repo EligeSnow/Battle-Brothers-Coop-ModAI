@@ -140,6 +140,7 @@ if ($ReviewedScenario) {
     & (Join-Path $PSScriptRoot 'update_campaign_encounter_cancel_overlay_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_tactical_ownership_ui_qa.ps1') $mod
     & (Join-Path $PSScriptRoot 'update_campaign_retreat_guard_qa.ps1') $mod
+    & (Join-Path $PSScriptRoot 'update_campaign_shared_pause_ui_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_safe_startup_peer_overlay_qa.ps1') $world
     & (Join-Path $PSScriptRoot 'update_campaign_settlement_preflight_overlay_qa.ps1') $mod
 }

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Вход в бой с фактическим противником / Scoped entry using the actual opponent
+
+- RU: После запроса гостя оба тестовых клиента открыли сцену по настоящему отряду на карте, с выданным на ходу назначением и двумя приватными составами. Первая команда доступна только владельцу бойца. Завершение такого боя и обычный клик на карте пока не подключены к этому маршруту.
+- EN: Following a guest request, both test clients opened a native tactical scene tied to the actual world company, a newly assigned scope, and both private rosters. Only the opening fighter’s owner could issue the first order. Finishing this scoped fight and entering through a regular map click are not wired into this route yet.
+
 ## Одноразовое решение хоста / One-time host approval
 
 - RU: Хост может подтвердить только последний доставленный запрос и только на указанного в нём противника. Старое подтверждение, подмена цели, повторная выдача боя и подмена подкрепления новым боем отклоняются. Проверены четыре Release-теста.

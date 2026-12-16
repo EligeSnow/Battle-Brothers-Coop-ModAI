@@ -1065,6 +1065,38 @@ int __cdecl coopNativeTakeGuestWorldEncounter(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeDecideGuestWorldEncounter(void* vm)
+{
+    std::string command, reply = "REJECT";
+    if (readNativeStringArgument(vm, command, 172)) {
+        const auto delimiter = command.find('|');
+        if (delimiter != std::string::npos) {
+            const std::string_view text(command);
+            const auto decision = text.substr(0, delimiter);
+            const auto wire = text.substr(delimiter + 1);
+            std::lock_guard lock(gHostMutex);
+            pollNetworkLocked();
+            bbcoop::session::WorldEncounterRequest request;
+            if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A &&
+                bbcoop::session::decodeWorldEncounterRequest(wire, gSettings.seed, request)) {
+                if (decision == "dismiss") {
+                    if (gNetworkHost->dismissGuestWorldEncounter(request)) reply = "DISMISSED";
+                } else if (decision == "solo" || decision == "together") {
+                    // The local game adapter, not the guest packet, verifies
+                    // distance, actual hostile identity, and shared consent.
+                    const auto id = gNetworkHost->admitVerifiedGuestWorldEncounter(request, decision == "together");
+                    if (id) {
+                        reply = "ADMITTED:" + std::to_string(*id);
+                        pollNetworkLocked();
+                    }
+                }
+            }
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
 int __cdecl coopNativeEncounterSnapshot(void* vm)
 {
     std::string reply = "UNAVAILABLE";
@@ -1356,7 +1388,9 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativePublishWorldEncounter", &coopNativePublishWorldEncounter);
     const bool worldConsumeReady = worldRequestReady && registerCoopNative(
         vm, "coopNativeTakeGuestWorldEncounter", &coopNativeTakeGuestWorldEncounter);
-    const bool stateReady = worldConsumeReady && registerCoopNative(
+    const bool worldDecisionReady = worldConsumeReady && registerCoopNative(
+        vm, "coopNativeDecideGuestWorldEncounter", &coopNativeDecideGuestWorldEncounter);
+    const bool stateReady = worldDecisionReady && registerCoopNative(
         vm, "coopNativeSessionState", &coopNativeSessionState);
     const bool assetsReady = stateReady && registerCoopNative(
         vm, "coopNativePublishCompanyAssets", &coopNativePublishCompanyAssets);

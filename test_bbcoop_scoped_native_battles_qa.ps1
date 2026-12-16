@@ -6,10 +6,12 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$Arena,
       [switch]$Tournament,
       [switch]$WorldGate,
-      [switch]$Intent)
+      [switch]$Intent,
+      [switch]$Dynamic)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
+if($Dynamic){$Intent=$true}
 if($Intent){$WorldGate=$true}
 if(($Reinforcement -and $Arena) -or ($WorldGate -and ($Reinforcement -or $Arena))){
     throw 'Select a single QA scenario.'
@@ -75,6 +77,7 @@ try {
     if($WorldGate){
         StageCopy 'test_bbcoop_world_combat_admission_overlay_qa.ps1'
         if($Intent){StageCopy 'test_bbcoop_world_encounter_intent_overlay_qa.ps1'}
+        if($Dynamic){StageCopy 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1'}
         Stage (Join-Path $source 'coop_world_combat_admission.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_combat_admission.nut')))
     }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
@@ -93,6 +96,9 @@ try {
         $extra='    & (Join-Path $PSScriptRoot ''test_bbcoop_world_combat_admission_overlay_qa.ps1'') $mod'
         if($Intent){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_world_encounter_intent_overlay_qa.ps1'') $mod'
+        }
+        if($Dynamic){
+            $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_dynamic_world_battle_overlay_qa.ps1'') $mod'
         }
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
@@ -146,7 +152,20 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
-    if($WorldGate){
+    if($Dynamic){
+        $replacement=@'
+            if($h -match '\bDYNAMIC_QA_[A-Z_]+|the index [^<]* does not exist'){throw $Matches[0]}
+            $controller=if($s -ceq "A"){1}else{0}
+            $proof=[regex]::Matches($h,"COOP_DYNAMIC_QA_READY role=party_$s localControls=$controller (DYN1;[^<]+)(?=<)")
+            if($proof.Count -eq 1 -and ($s -ceq "B" -or
+                ($h -match 'COOP_DYNAMIC_QA_HOST_ADMITTED encounter=\d+ opponent=\d+(?=<)'))){
+                $witness+=$proof[0].Groups[1].Value
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+    }
+    if($WorldGate -and !$Dynamic){
         $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
         $before=@'
             if($s -ceq "A" -and $h -notmatch 'COOP_WORLD_GATE_QA_PASS nativeHostile=true nearbyConsent=true(?=<)'){continue}
@@ -175,7 +194,7 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Единое управление в бою / Unified tactical input
+
+- RU: Один адаптер проверяет перемещение, передачу хода и удар. В одном прогоне хост передвинул своего бойца и передал ход, а гость атаковал своим. Оба клиента подтвердили одинаковые клетку, смену владельца хода и результат удара. Этот адаптер пока проверен в подготовленном бою.
+- EN: One input adapter validates movement, end-turn and melee. In one prepared native battle the host moved and passed the turn, then the guest attacked with their fighter. Both clients agreed on the tile, active owner and strike outcome.
+
 ## Сохранение с сетевыми отметками / Saving with network markers
 
 - RU: В одном прогоне гость дошёл до противника, оба сыграли бой, получили свою долю добычи и создали отдельные сохранения. Сетевые отметки удаляются перед сохранением; после него другие вражеские отряды снова видны, а побеждённый не появляется из старого снимка карты.

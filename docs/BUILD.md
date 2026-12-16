@@ -21,3 +21,7 @@ ctest --test-dir build -C Release -j 5 --output-on-failure
 Для раздельной сборки используйте одинаковые исходники и версию MSVC, режим **Release** и x86. На тесте две независимые папки выпуска дали один SHA-256 для `bb-coop-bridge.dll`. Это не означает, что разные версии MSVC или разные оверлеи совместимы.
 
 When building separately, use matching source, MSVC version, **Release**, and x86. In the verified setup, two independent build folders yielded the same SHA-256 for `bb-coop-bridge.dll`. This does not imply compatibility across toolchain versions or different gameplay overlays.
+
+Если нужен отдельный воспроизводимый набор файлов мода, запустите `prepare_bbcoop_native_playtest_qa.ps1`. Он собирает Release x86, запускает тесты и печатает путь к новой папке с манифестом SHA-256. Это только нативные файлы мода; сценарии и исходный мир всё ещё подготавливаются локально.
+
+For a separate reproducible set of mod binaries, run `prepare_bbcoop_native_playtest_qa.ps1`. It builds Release x86, runs the tests, and prints a fresh directory with a SHA-256 manifest. This stages only the native mod binaries; game scripts and the source world are still prepared locally.

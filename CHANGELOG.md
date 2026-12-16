@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверенная сборка для второго ПК / Verified native build for a second PC
+
+- RU: Один скрипт собирает файлы мода в Release x86, запускает пять тестов и сверяет SHA-256 подготовленных файлов. Проверен на Windows. Он не меняет текущую установку и не упаковывает игровые файлы.
+- EN: One script builds the Release x86 mod binaries, runs five tests and verifies the hashes of the staged files. Verified on Windows. It does not modify the active installation or package game assets.
+
 ## Одно окно лобби / One lobby window
 
 - RU: Повторное открытие Co-op возвращает к уже открытому лобби, а не запускает второй поиск на том же порту. Сигнал активации и блокировка второго экземпляра проверены в Windows.

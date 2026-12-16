@@ -1,5 +1,5 @@
 // Commit native post-battle state to the matching local company only.
-// This path covers surviving actors and unchanged inventory layout.
+// Compare each fallen slot and keep gear updates scoped to surviving actors.
 this.coop_scoped_survivor_state <- {
     function health( _hp, _cap )
     {
@@ -26,13 +26,22 @@ this.coop_scoped_survivor_state <- {
             if (!(row.Company in by) || row.Slot != by[row.Company].len()+1 || row.Slot > 64 ||
                 typeof row.WorldActorId != "integer" || row.WorldActorId == 0 ||
                 typeof row.NameHex != "string" || row.NameHex.len() == 0 ||
-                row.Actor == null || !row.Actor.isAlive()) return null;
-            local detached=!row.Actor.isPlacedOnMap();
-            if (detached && !(row.Actor.getID() in offmap)) return null;
-            if (detached) delete offmap[row.Actor.getID()];
+                row.Actor == null) return null;
             local identity=row.Company+":"+row.WorldActorId;
             if (identity in seen) return null;
             seen[identity] <- true;
+            if (!row.Actor.isAlive())
+            {
+                // A dead actor can retain its last grid position until the
+                // local death animation clears it. That is not a survivor.
+                if (row.Actor.getID() in offmap) return null;
+                by[row.Company].push({Id=row.WorldActorId,Name=row.NameHex,Fallen=true});
+                canon+=";"+identity+","+row.Slot+","+row.NameHex+",fallen";
+                continue;
+            }
+            local detached=!row.Actor.isPlacedOnMap();
+            if (detached && !(row.Actor.getID() in offmap)) return null;
+            if (detached) delete offmap[row.Actor.getID()];
             local actor=row.Actor, hp=actor.getHitpoints(), cap=actor.getHitpointsMax();
             local entries=itemState.items(actor,itemCodec), rest=[];
             if (!this.health(hp,cap) || entries == null) return null;
@@ -55,12 +64,18 @@ this.coop_scoped_survivor_state <- {
         local names=this.new("scripts/coop_tactical_roster_manifest"),
             itemCodec=this.new("scripts/coop_tactical_kit_state"),
             itemState=this.new("scripts/coop_tactical_gear_result");
-        local hpOps=[], edits=[], armorLost=0, hpLost=0;
+        local hpOps=[], edits=[], fallen=[], armorLost=0, hpLost=0;
         for (local i=0;i<here.len();++i)
         {
             local actor=here[i], target=wanted[i];
             if (actor == null || !actor.isAlive() || actor.getID() != target.Id ||
-                names.hexName(actor.getName()) != target.Name || actor.getHitpointsMax() != target.Cap ||
+                names.hexName(actor.getName()) != target.Name) return null;
+            if ("Fallen" in target && target.Fallen)
+            {
+                fallen.push({Actor=actor,ID=target.Id});
+                continue;
+            }
+            if (actor.getHitpointsMax() != target.Cap ||
                 !this.health(actor.getHitpoints(),target.Cap) || !this.health(target.HP,target.Cap) ||
                 target.HP > actor.getHitpoints()) return null;
             hpLost+=actor.getHitpoints()-target.HP;
@@ -80,7 +95,8 @@ this.coop_scoped_survivor_state <- {
                     edits.push({object=entries[j].actorItem,before=before,after=after});
             }
         }
-        return { Gear={codec=itemCodec,edits=edits}, Health=hpOps, HP=hpLost, Armor=armorLost };
+        if (hpOps.len() == 0) return null; // no empty company in the preview
+        return { Gear={codec=itemCodec,edits=edits}, Health=hpOps, HP=hpLost, Armor=armorLost, Fallen=fallen };
     },
 
     function apply( _plan )
@@ -98,6 +114,25 @@ this.coop_scoped_survivor_state <- {
             }
         }
         _plan.Applied <- true;
+        return true;
+    },
+
+    function removeFallen( _plan, _roster )
+    {
+        if (_plan == null || _roster == null || !("Applied" in _plan) || "Pruned" in _plan) return false;
+        // The local roster is still the pre-battle roster. Verify all the
+        // identities before removing any of the confirmed native casualties.
+        local original=_roster.getSize(), entries=_roster.getAll(), found={};
+        if (original != _plan.Health.len()+_plan.Fallen.len() || _plan.Health.len() < 1) return false;
+        foreach (actor in entries) found[actor.getID()] <- actor;
+        foreach (loss in _plan.Fallen)
+            if (!(loss.ID in found) || found[loss.ID] != loss.Actor) return false;
+        foreach (loss in _plan.Fallen) _roster.remove(loss.Actor);
+        if (_roster.getSize() != _plan.Health.len()) return false;
+        local remaining={};
+        foreach (actor in _roster.getAll()) remaining[actor.getID()] <- true;
+        foreach (loss in _plan.Fallen) if (loss.ID in remaining) return false;
+        _plan.Pruned <- true;
         return true;
     },
 

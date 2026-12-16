@@ -2,7 +2,7 @@
 // the transport compares it, and the local world commits only its own rows.
 this.coop_scoped_victory_flow <- {
     m={ Ctx=null, Armed=false, Reported=false, Confirmed=false, Closed=false, Applied=false,
-        Survivors=null, Credit=null, Request=null, Result=null },
+        Survivors=null, Credit=null, Request=null, Result=null, Routed=false },
 
     function arm( _root, _ctx )
     {
@@ -19,10 +19,11 @@ this.coop_scoped_victory_flow <- {
 
     function acceptNative( _root, _rows, _entities, _const, _gate, _assets, _flags, _retreatRoster=null )
     {
-        local ctx=this.m.Ctx;
+        local ctx=this.m.Ctx, native=_entities.getCombatResult();
+        local routed=native == _const.Tactical.CombatResult.EnemyRetreated;
         if (!this.m.Armed || this.m.Result != null || _gate == null || _gate.m.BattleId != ctx.Encounter ||
             _gate.m.LocalCompany != ctx.Role || _gate.m.LastEpoch == "0" ||
-            _entities.getCombatResult() != _const.Tactical.CombatResult.EnemyDestroyed ||
+            (!routed && native != _const.Tactical.CombatResult.EnemyDestroyed) ||
             _assets.getMoney() != ctx.Money) return false;
         local codec=this.new("scripts/coop_encounter_snapshot"), view=codec.decode(_root.coopNativeEncounterSnapshot());
         if (view == null || view.A.Id != ctx.Encounter || view.B.Id != ctx.Encounter ||
@@ -30,13 +31,16 @@ this.coop_scoped_victory_flow <- {
             view.A.Authority != "party_B" || view.B.Authority != "party_B") return false;
         local proof=this.new("scripts/coop_scoped_survivor_state").capture(_rows,_retreatRoster);
         if (proof == null) return false;
-        local seed=_root.coopNativeSessionSeed(), doc="WV1;seed="+seed+";id="+ctx.Encounter+
-            ";opponent="+ctx.Opponent+";epoch="+_gate.m.LastEpoch+";digest="+proof.Digest+";nonce=91";
+        local seed=_root.coopNativeSessionSeed();
+        local finalDigest=(proof.Digest*3+(routed ? 2 : 1))%65521;
+        local doc="WV1;seed="+seed+";id="+ctx.Encounter+
+            ";opponent="+ctx.Opponent+";epoch="+_gate.m.LastEpoch+";digest="+finalDigest+";nonce=91";
         local request={Role=ctx.Role,Seed=seed,Encounter=ctx.Encounter,Opponent=ctx.Opponent,
-            Receipt=doc,Total=ctx.Loot};
+            Receipt=doc,Total=routed ? [0,0,0,0] : ctx.Loot};
         local payout=this.new("scripts/coop_scoped_campaign_payout"), tx=payout.prepare(request,_assets,_flags);
         if (tx == null || payout.apply(request,tx,view,_assets,_flags) != null ||
             _assets.getMoney() != ctx.Money) return false;
+        this.m.Routed=routed;
         this.m.Survivors=proof;
         this.m.Request=request;
         this.m.Credit=tx;
@@ -81,6 +85,9 @@ this.coop_scoped_victory_flow <- {
             survivor.rollback(localPlan);
             return null;
         }
+        // Death is committed only after both native clients agreed on the win
+        // and this local payout has been accepted. Failure cannot write a save.
+        if (!survivor.removeFallen(localPlan,_roster)) return null;
         this.m.Applied=true;
         return { Paid=paid, Local=localPlan };
     }

@@ -38,13 +38,37 @@ this.coop_scoped_ai_turn <- {
         return result;
     },
 
+    function sample( _rows, _enemy, _head, _body )
+    {
+        local alive=[], fallen=[];
+        foreach (row in _rows)
+        {
+            if (row.Actor == null) return null;
+            if (row.Actor.isAlive()) alive.push(row);
+            else fallen.push(row);
+        }
+        local result=this.new("scripts/coop_campaign_enemy_turn_qa").sample(alive,_enemy,_head,_body);
+        if (result == null) return null;
+        foreach (row in fallen)
+        {
+            result.body+=";"+row.Company+":"+row.Slot+",fallen";
+            result.sum=(result.sum*31+row.Slot*23+(row.Company == "party_A" ? 5 : 11))%65521;
+        }
+        return result;
+    },
+
     function update( _root, _tactical, _time, _const, _runAI, _seed )
     {
         local c=this.m.Ctx, bar=_tactical.TurnSequenceBar, actor=bar.getActiveEntity();
         if (c == null || this.m.Finished || actor == null) return null;
         if (this.m.PendingNext)
         {
-            if (c.Gate.m.AdvancePermitEpoch != null || actor.getID() == c.Enemy.getID()) return null;
+            if (c.Gate.m.AdvancePermitEpoch != null)
+            {
+                if (actor.getID() == c.Enemy.getID()) bar.initNextTurn(true);
+                return null;
+            }
+            if (actor.getID() == c.Enemy.getID()) return null;
             local owner=c.Gate.ownerOf(actor.getID()), next=(c.Epoch.tointeger()+1).tostring();
             local slot=null;
             if (owner == null)
@@ -70,7 +94,7 @@ this.coop_scoped_ai_turn <- {
         local seed=_root.coopNativeSessionSeed();
         if (this.m.Before == null)
         {
-            this.m.Before=this.new("scripts/coop_campaign_enemy_turn_qa").sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+            this.m.Before=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
             if (this.m.Before == null) throw "scoped-ai-no-baseline";
             this.m.BeforeAt=_time.getRealTimeF();
             _seed("BB-COOP-AI:"+seed+":"+c.Battle+":"+c.Epoch+":"+c.EnemySlot);
@@ -83,8 +107,20 @@ this.coop_scoped_ai_turn <- {
             local agent=actor.getAIAgent();
             if (agent == null) throw "scoped-ai-no-agent";
             if (!agent.isFinished()) return null;
-            local a=this.new("scripts/coop_campaign_enemy_turn_qa").sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
-            if (a == null) throw "scoped-ai-no-result";
+            local a=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+            if (a == null)
+            {
+                if (!_tactical.Entities.isCombatFinished() &&
+                    (!actor.isAlive() || !actor.isPlacedOnMap()))
+                    _tactical.Entities.checkCombatFinished(true);
+                if (_tactical.Entities.isCombatFinished() &&
+                    _tactical.Entities.getCombatResult() == _const.Tactical.CombatResult.EnemyRetreated)
+                {
+                    this.m.Finished=true;
+                    return { Terminal=true };
+                }
+                throw "scoped-ai-no-result";
+            }
             this.m.After=a;
         }
         local a=this.m.After;

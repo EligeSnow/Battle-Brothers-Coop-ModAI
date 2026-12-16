@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Потеря бойца и исход боя / Fallen fighter and shared outcome
+
+- RU: Два локальных клиента подтвердили один исход боя с тремя врагами. Среди потерь оказался один боец гостя и ни одного бойца хоста; старые координаты погибшего больше не влияют на результат. Боевые итоги и согласованная точка записались без ошибки в последнем прогоне записи. Полный цикл установки и повторной загрузки проверяется отдельно.
+- EN: Two local clients agreed on one result from a three-enemy battle. Only the guest lost a fighter, and the corpse's stale tile no longer affects settlement. Both clients wrote the result and their aligned checkpoint without errors in the latest save run. Installation and cold restart are validated separately.
+
 ## Отложенный конец хода / Deferred end turn
 
 - RU: Если штатная игра откладывает подтверждённый конец хода, мод повторяет запрос, не обходя проверку анимации и не выдавая повторный ход. В прогоне на двух локальных клиентах первый вызов намеренно отложили; ход перешёл у обоих. Это проверенная правка исходников, не обновление Setup v5.

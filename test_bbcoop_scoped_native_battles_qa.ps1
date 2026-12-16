@@ -4,11 +4,14 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [Parameter(Mandatory=$true)][string]$FixtureBridge,
       [switch]$Reinforcement,
       [switch]$Arena,
-      [switch]$Tournament)
+      [switch]$Tournament,
+      [switch]$WorldGate)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
-if($Reinforcement -and $Arena){throw 'Select a single QA scenario.'}
+if(($Reinforcement -and $Arena) -or ($WorldGate -and ($Reinforcement -or $Arena))){
+    throw 'Select a single QA scenario.'
+}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -notmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -67,6 +70,10 @@ try {
             Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
         }
     }
+    if($WorldGate){
+        StageCopy 'test_bbcoop_world_combat_admission_overlay_qa.ps1'
+        Stage (Join-Path $source 'coop_world_combat_admission.nut') ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot 'src\scripts\coop_world_combat_admission.nut')))
+    }
     $start=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
     $content=[IO.File]::ReadAllText($start)
     $anchor='    & (Join-Path $PSScriptRoot ''update_campaign_journey_agreement_overlay_qa.ps1'') $world'
@@ -78,6 +85,9 @@ try {
     if($Arena) {
         $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''update_campaign_scoped_arena_overlay_qa.ps1'') $mod'
         if($Tournament){$extra+=' -Tournament'}
+    }
+    if($WorldGate){
+        $extra='    & (Join-Path $PSScriptRoot ''test_bbcoop_world_combat_admission_overlay_qa.ps1'') $mod'
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
 
@@ -130,7 +140,16 @@ try {
         if($witness.Count -eq 2){break}
 '@
     }
-    $code=[regex]::Replace($code,$needle,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $replacement})
+    if($WorldGate){
+        $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
+        $before=@'
+            if($s -ceq "A" -and $h -notmatch 'COOP_WORLD_GATE_QA_PASS nativeHostile=true nearbyConsent=true(?=<)'){continue}
+'@
+        if([regex]::Matches($code,[regex]::Escape($probe)).Count -ne 1){throw 'World gate verification seam missing'}
+        $code=$code.Replace($probe,$before+[Environment]::NewLine+$probe)
+    } else {
+        $code=[regex]::Replace($code,$needle,[System.Text.RegularExpressions.MatchEvaluator]{param($m) $replacement})
+    }
     $code=$code.Replace('Both isolated games did not reach the same agreed post-battle save.','Independent native battle witnesses were not observed.')
     $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves','BB_SCOPED_NATIVE_BATTLES=PASS')
     if($Reinforcement) {
@@ -142,6 +161,9 @@ try {
         if($Tournament) {
             $code=$code.Replace('(AR1;[^<]+)(?=<)','(AR1;format=tournament;slots=party_A:1,party_A:2,party_A:3,party_B:1,party_B:2)(?=<)')
         }
+    }
+    if($WorldGate){
+        $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS','BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved')
     }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
     Add-Type -AssemblyName System.Windows.Forms

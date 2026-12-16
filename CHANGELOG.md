@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка встречи с отрядом на карте / World encounter admission checks
+
+- RU: На настоящем отряде противника проверены подход обоих игроков, согласие на совместный бой, совпадение противника и его позиции, запрет второго назначения и проверка подкрепления. Общий бой и сохранение прошли повторно. Проверка пока подключена только к подготовленному сценарию.
+- EN: A live hostile company verified proximity, joint consent, opponent identity and position, duplicate-encounter refusal, and reinforcement eligibility. The shared battle and save passed again. The check is currently wired only into a prepared scenario.
+
 ## Разбор назначений боя в игровом движке / Encounter decoding in the game engine
 
 - RU: Скрипт читает назначение любой роли и сохраняет большие идентификаторы без округления. Оба клиента отвергли повреждённые и противоречивые записи и снова завершили проверку раздельных боёв. Вход из обычной кампании не изменён.

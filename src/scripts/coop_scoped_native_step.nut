@@ -27,8 +27,11 @@ this.coop_scoped_native_step <- {
         if (same != 1) return null;
 
         local from=actor.getTile(), target=_q.Target, neighbor=false;
-        if (!target.IsEmpty || !target.IsDiscovered || target.Type == _const.Tactical.TerrainType.Impassable)
-            return null;
+        // Breaking or entering enemy control can trigger opportunistic
+        // attacks. Do not do that until those reactions are replicated.
+        if (!target.IsEmpty || !target.IsDiscovered || target.Type == _const.Tactical.TerrainType.Impassable ||
+            from.hasZoneOfControlOtherThan(actor.getAlliedFactions()) ||
+            target.hasZoneOfControlOtherThan(actor.getAlliedFactions())) return null;
         for (local i=0; i<6; ++i)
             if (from.hasNextTile(i) && from.getNextTile(i).ID == target.ID) neighbor=true;
         if (!neighbor) return null;
@@ -84,7 +87,8 @@ this.coop_scoped_native_step <- {
         this.m.Running=null;
         local after=actor.getTile().SquareCoords, p=run.Plan;
         if (after.X != p.X || after.Y != p.Y || actor.getActionPoints() >= p.AP || actor.getFatigue() <= p.Fat)
-            throw "scoped-step-arrival";
+            throw "scoped-step-arrival expected="+p.X+","+p.Y+" actual="+after.X+","+after.Y+
+                " ap="+p.AP+":"+actor.getActionPoints()+" fat="+p.Fat+":"+actor.getFatigue();
         _tactical.TurnSequenceBar.updateEntity(actor.getID());
         return { X=after.X,Y=after.Y,AP=actor.getActionPoints(),Fat=actor.getFatigue() };
     }

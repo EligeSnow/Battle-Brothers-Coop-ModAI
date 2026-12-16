@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Передача хода и движение гостя / Turn handoff and guest movement
+
+- RU: В динамическом бою хост закончил свой ход, затем только гость смог передвинуть своего бойца. Оба клиента подтвердили одинаковую клетку и затраты. Перемещение через зоны контроля пока отклоняется, чтобы не рассинхронизировать ответные атаки.
+- EN: In a scoped fight, the host ended its turn and only the guest could then move its own fighter. Both clients confirmed the same destination and costs. Crossing enemy control zones is refused until reactive attacks can be synchronized.
+
 ## Синхронный шаг своего бойца / Synchronized owned tactical step
 
 - RU: В динамическом бою только владелец активного бойца смог подтвердить ход на соседнюю клетку. Оба игровых клиента получили одну и ту же клетку, остаток очков действий и усталость, а повтор команды отклонили. Дальние маршруты и полный обмен ходами пока не подключены.

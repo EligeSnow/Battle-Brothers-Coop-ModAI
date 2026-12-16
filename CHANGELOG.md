@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Параллельный прогон тестов / Parallel regression tests
+
+- RU: Пять независимых тестов можно запускать одновременно через CTest. В релизе теперь выполняются те же проверки, что и в отладочной сборке. Все пять прошли на Windows в режиме Release.
+- EN: Five independent tests can run together through CTest. Release builds now exercise the same checks as Debug. All five passed on Windows in Release mode.
+
 ## Кнопка локальной игры в тестовом меню / LAN button in the test menu
 
 - RU: В подготовленной тестовой копии появилась кнопка «LAN Co-op (test)». Без нажатия обе копии остаются в меню. Отдельно запущенные хост и гость прошли от автоматической проверки обработчика кнопки до боя и согласованной записи сохранений на одном ПК. Два физических ПК и Radmin VPN ещё не проверены.

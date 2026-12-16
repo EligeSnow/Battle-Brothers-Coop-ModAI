@@ -14,9 +14,6 @@ The commands below build and test the network core without running the game. In-
 
 ```powershell
 cmake -S . -B build -G "Visual Studio 17 2022" -A Win32
-cmake --build build --config Release --target bb-coop-protocol-test bb-coop-transport-test bb-coop-host-test bb-coop-network-test
-.\build\Release\bb-coop-protocol-test.exe
-.\build\Release\bb-coop-transport-test.exe
-.\build\Release\bb-coop-host-test.exe
-.\build\Release\bb-coop-network-test.exe
+cmake --build build --config Release --target bb-coop-protocol-test bb-coop-transport-test bb-coop-host-test bb-coop-network-test bb-coop-recovery-test --parallel
+ctest --test-dir build -C Release -j 5 --output-on-failure
 ```

@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.26)
 
 project(bb_coop_campaign LANGUAGES CXX)
+include(CTest)
 
 if(NOT WIN32)
   message(FATAL_ERROR "The bridge targets the 32-bit Windows Battle Brothers executable.")
@@ -121,9 +122,7 @@ target_compile_features(bb-coop-recovery-test PRIVATE cxx_std_20)
 target_compile_definitions(bb-coop-recovery-test PRIVATE UNICODE _UNICODE NOMINMAX)
 target_link_libraries(bb-coop-recovery-test PRIVATE bcrypt)
 if(MSVC)
-  target_compile_options(bb-coop-recovery-test PRIVATE /W4 /permissive- /utf-8 /UNDEBUG)
-else()
-  target_compile_options(bb-coop-recovery-test PRIVATE -UNDEBUG)
+  target_compile_options(bb-coop-recovery-test PRIVATE /W4 /permissive- /utf-8)
 endif()
 
 # Fixed synthetic two-peer connectivity check. No game files or launch.
@@ -141,3 +140,24 @@ target_link_libraries(bb-coop-peer-probe-qa PRIVATE bcrypt ws2_32)
 if(MSVC)
   target_compile_options(bb-coop-peer-probe-qa PRIVATE /W4 /permissive- /utf-8)
 endif()
+
+# Test programs use assert for both actions and proof checks. Release must
+# exercise the same cases as Debug, rather than compiling those calls out.
+set(BBCOOP_TEST_TARGETS
+  bb-coop-protocol-test
+  bb-coop-transport-test
+  bb-coop-host-test
+  bb-coop-network-test
+  bb-coop-recovery-test
+)
+foreach(target IN LISTS BBCOOP_TEST_TARGETS)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /UNDEBUG)
+  else()
+    target_compile_options(${target} PRIVATE -UNDEBUG)
+  endif()
+  if(BUILD_TESTING)
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES TIMEOUT 65)
+  endif()
+endforeach()

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Гостевой экран предложений / Guest contract catalog screen
+
+- RU: В тестовом сценарии гость увидел 23 предложения в десяти категориях на отдельном экране и закрыл его штатной кнопкой. После закрытия оба клиента прошли общий бой. Принятие контрактов ещё не подключено.
+- EN: In the test scenario, the guest opened a dedicated read-only screen listing 23 offers in ten categories and closed it with the native button. Both clients then finished a shared battle. Contract acceptance is not implemented.
+
 ## Список контрактов только для чтения / Read-only contract offer catalog
 
 - RU: Гость получил 23 текущих предложения хоста. Список сверяется и хранится отдельно, не изменяя контракты в его игре. Интерфейс и совместное принятие заданий пока не подключены.

@@ -13,11 +13,12 @@ param(
     [switch]$ProtectBattleSettlement,
     [switch]$GuestMarket,
     [switch]$ContractCatalog,
+    [switch]$ContractCatalogUI,
     [switch]$TransferGuestSave
 )
 
 $ErrorActionPreference='Stop'
-if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog) | Where-Object { $_ }).Count -gt 1) {
+if (@(@($EnemyTurn,$RangedTurn,$Offer,$Series,$GuestHire,$HostDeclinesOffer,$TrackPeerTravel,$ExtendedTravel,$ExpandHostRoster,$ProtectBattleSettlement,$GuestMarket,$ContractCatalog,$ContractCatalogUI) | Where-Object { $_ }).Count -gt 1) {
     throw 'Select only one test scenario.'
 }
 if ($HostDeclinesOffer -and $TransferGuestSave) {throw 'No post-battle save is expected in the host-decline scenario.'}
@@ -92,7 +93,7 @@ try {
     if ($received.Count -ne 1) { throw 'No unique authenticated bootstrap image was returned' }
     $image=$received[0].Substring('BB_BOOTSTRAP_RECEIVED='.Length)
 
-    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog)
+    $out=@(& (Join-Path $PSScriptRoot 'start_campaign_wire_import_qa.ps1') -SourceRun $SourceRun -ReceivedHostImage $image -WorldPhase:(!$EnemyTurn -and !$RangedTurn -and !$Offer -and !$Series -and !$GuestHire -and !$HostDeclinesOffer -and !$TrackPeerTravel -and !$ExtendedTravel -and !$ExpandHostRoster -and !$ProtectBattleSettlement -and !$GuestMarket -and !$ContractCatalog -and !$ContractCatalogUI) -EnemyTurn:$EnemyTurn -RangedTurn:$RangedTurn -OpponentOffer:$Offer -TwoBattles:$Series -GuestHire:$GuestHire -HostDeclinesOffer:$HostDeclinesOffer -TrackPeerTravel:$TrackPeerTravel -ExtendedTravel:$ExtendedTravel -ExpandHostRoster:$ExpandHostRoster -ProtectBattleSettlement:$ProtectBattleSettlement -GuestMarket:$GuestMarket -ContractCatalog:$ContractCatalog -ContractCatalogUI:$ContractCatalogUI)
     $out | Write-Output
     $run1=Read-QARunPath $out
     if ($HostDeclinesOffer) {
@@ -112,7 +113,7 @@ try {
         & (Join-Path $PSScriptRoot 'verify_campaign_settlement_preflight_qa.ps1') $run1
     } elseif ($GuestMarket) {
         & (Join-Path $PSScriptRoot 'verify_campaign_guest_market_qa.ps1') $run1
-    } elseif ($ContractCatalog) {
+    } elseif ($ContractCatalog -or $ContractCatalogUI) {
         & (Join-Path $PSScriptRoot 'verify_campaign_contract_catalog_qa.ps1') $run1
     } elseif ($Series) {
         & (Join-Path $PSScriptRoot 'verify_campaign_two_battles_qa.ps1') $run1

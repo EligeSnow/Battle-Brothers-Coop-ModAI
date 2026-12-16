@@ -15,7 +15,20 @@ foreach ($role in @('A','B')) {
         [int]$row[0].Groups[1].Value -le 0 -or [int]$row[0].Groups[2].Value -gt 16000) {
         throw "$role did not see a bounded, nonempty catalog before campaign travel."
     }
+    if ($m.contractCatalogUI) {
+        $shown=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_SCREEN_SHOWN role=party_$role count=(\d+) groups=(\d+)")
+        $closed=[regex]::Matches($text,"COOP_QA_CAMPAIGN_CONTRACT_SCREEN_CLOSED role=party_$role")
+        if ($role -eq 'A') {
+            if ($shown.Count -gt 0 -or $closed.Count -gt 0) {throw 'The host should not open the guest catalog UI.'}
+        } elseif ($shown.Count -ne 1 -or $closed.Count -ne 1 -or
+                  $shown[0].Groups[1].Value -cne $row[0].Groups[1].Value -or
+                  [int]$shown[0].Groups[2].Value -le 0 -or
+                  $shown[0].Index -le $row[0].Index -or $closed[0].Index -le $shown[0].Index -or
+                  $travel[0].Index -le $closed[0].Index) {
+            throw 'The guest did not open and close its read-only catalog before travelling.'
+        }
+    }
     $facts[$role]=($row[0].Groups.Value | Select-Object -Skip 1) -join ','
 }
 if ($facts.A -cne $facts.B) {throw 'The two clients did not see the same offer set.'}
-"BB_CONTRACT_CATALOG=PASS offers,bytes,digest=$($facts.A)"
+"BB_CONTRACT_CATALOG=PASS offers,bytes,digest=$($facts.A)"; if ($m.contractCatalogUI) { "BB_CONTRACT_CATALOG_UI=PASS" }

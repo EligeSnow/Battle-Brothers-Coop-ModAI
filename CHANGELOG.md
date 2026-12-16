@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подкрепление после первого движения / Reinforcement after an opening move
+
+- RU: В локальном прогоне хост сделал настоящий шаг в бою до запроса гостя. Клиент гостя воспроизвёл шаг с теми же координатами, очками действия и усталостью, затем оба добавили четыре бойца на одинаковый край. Проверено одно действие, не произвольная история боя.
+- EN: In a local playtest, the host made a native tactical move before the guest requested entry. The guest replayed the move to identical coordinates, action points and fatigue before both engines deployed the four reinforcements on the same edge. This verifies one action, not arbitrary battle history.
+
 ## Подкрепление у реального отряда на карте / Reinforcement at a native world party
 
 - RU: На двух локальных клиентах хост начал бой с настоящим вражеским отрядом на карте. Гость остался на карте, выбрал того же противника, и все четыре его бойца с родной экипировкой вошли с края на одинаковые клетки. Текущий ход и состояние бойцов хоста не изменились. Проверена ранняя безопасная точка, не вход в произвольный момент боя; это не функция выпущенного Setup.

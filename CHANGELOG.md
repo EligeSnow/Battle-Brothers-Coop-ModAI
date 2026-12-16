@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Список контрактов только для чтения / Read-only contract offer catalog
+
+- RU: Гость получил 23 текущих предложения хоста. Список сверяется и хранится отдельно, не изменяя контракты в его игре. Интерфейс и совместное принятие заданий пока не подключены.
+- EN: The guest received all 23 current offers from the host. The catalog is validated and cached separately without changing the guest's own contracts. A player-facing UI and co-op contract acceptance are not wired up yet.
+
 ## Промежуточные позиции на карте / Intermediate map positions
 
 - RU: На расширенном тестовом маршруте оба клиента увидели один и тот же маркер напарника на стартовой, промежуточной и конечной клетках. Затем прошли общий бой. Холодная загрузка восстановила разные конечные позиции, отряды и припасы.

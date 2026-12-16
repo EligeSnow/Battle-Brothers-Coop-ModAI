@@ -15,6 +15,8 @@ if ($from.protectBattleSettlement) {
     & (Join-Path $PSScriptRoot 'verify_campaign_guest_hire_qa.ps1') $old
 } elseif ($from.trackPeerTravel) {
     & (Join-Path $PSScriptRoot 'verify_campaign_live_travel_qa.ps1') $old
+} elseif ($from.contractCatalog) {
+    & (Join-Path $PSScriptRoot 'verify_campaign_contract_catalog_qa.ps1') $old
 } elseif ($from.variableRoster) {
     & (Join-Path $PSScriptRoot 'verify_campaign_variable_roster_qa.ps1') $old
 } elseif ($from.twoBattles) {

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка содержимого патча / Patch content audit
+
+- RU: Строки, совпадающие с оригиналом с точностью до отступов, теперь берутся из установленной копии. Все 140 файлов восстановились побайтово; дополнительная проверка не нашла в добавлениях трёх подряд содержательных строк из проверенных оригиналов. Публикуются только инструменты проверки, не созданный рецепт.
+- EN: Lines matching stock code after whitespace normalization are read from the installed game. All 140 files matched byte-for-byte; the audit found no remaining three-line runs from the reviewed originals in the insertions. Only the tools are published, not the generated patch recipe.
+
 ## Проверка кнопки установки / Setup button verified
 
 - RU: Автотест нажал «Установить» и проверил отдельную папку и ярлык. Добавлено описание Setup на русском и английском. Это исходники, не готовый дистрибутив.

@@ -81,8 +81,12 @@ END = {"none": b"", "lf": b"\n", "crlf": b"\r\n", "cr": b"\r"}
 def recipe_for(old: bytes, new: bytes) -> list[list]:
     known: dict[bytes, int] = {}
     base = lines(old)
+    normalized: dict[bytes, int] = {}
     for i, (body, _) in enumerate(base):
         known.setdefault(body, i)
+        stripped = body.strip(b" \t")
+        if stripped:
+            normalized.setdefault(stripped, i)
     instructions: list[list] = []
     next_copy = None
     insert = bytearray()
@@ -101,6 +105,19 @@ def recipe_for(old: bytes, new: bytes) -> list[list]:
         if next_copy is not None and next_copy < len(base) and base[next_copy][0] == body:
             best = next_copy
         if best is None:
+            trimmed = body.strip(b" \t")
+            stock_index = normalized.get(trimmed)
+            if stock_index is not None:
+                leading = len(body) - len(body.lstrip(b" \t"))
+                trailing = len(body) - len(body.rstrip(b" \t"))
+                if leading <= 256 and trailing <= 256:
+                    flush()
+                    instructions.append([
+                        "indent_ref", stock_index, body[:leading].decode("ascii"),
+                        body[len(body)-trailing:].decode("ascii") if trailing else "", ending,
+                    ])
+                    next_copy = None
+                    continue
             insert.extend(body + END[ending])
             next_copy = None
             continue
@@ -132,6 +149,14 @@ def apply_recipe(base: bytes, instructions: list[list]) -> bytes:
                 raise ValueError("invalid original line reference")
             for body, _ in rows[i:i + count]:
                 output.extend(body + END[end])
+        elif len(op) == 5 and op[0] == "indent_ref":
+            _, index, prefix, suffix, end = op
+            if (type(index) is not int or not 0 <= index < len(rows)
+                or not isinstance(prefix, str) or not re.fullmatch(r"[ \t]{0,256}", prefix)
+                or not isinstance(suffix, str) or not re.fullmatch(r"[ \t]{0,256}", suffix)
+                or end not in END):
+                raise ValueError("invalid indented original line reference")
+            output.extend(prefix.encode("ascii") + rows[index][0].strip(b" \t") + suffix.encode("ascii") + END[end])
         else:
             raise ValueError("unknown overlay instruction")
         if len(output) > MAX_FILE:
@@ -234,4 +259,3 @@ if __name__ == "__main__":
         main()
     except (ValueError, KeyError, TypeError, OSError) as exc:
         sys.exit(f"Battle Brothers overlay preparation stopped: {exc}")
-

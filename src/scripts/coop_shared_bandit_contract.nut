@@ -81,7 +81,7 @@ this.coop_shared_bandit_contract <- {
 
     function declineBeforeAdmission(_root)
     {
-        if (!this.matchesSession(_root) || this.m.Location != null) return false;
+        if (!this.matchesSession(_root) || this.m.Location != null || this.m.Contract != null) return false;
         this.m.Declined=true;
         this.m.LocalAccepted=false;
         this.m.PeerAccepted=false;

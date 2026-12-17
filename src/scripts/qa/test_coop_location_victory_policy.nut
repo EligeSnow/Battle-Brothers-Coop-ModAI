@@ -54,6 +54,8 @@ owner.Root.Encounter="E1;seq=7;A=6,77,1,0,B;B=6,77,0,0,B";
 require(!owner.API.retire(owner.Root,owner.Flow),"NO_WRITE_BEFORE_SCOPE_CLOSE");
 owner.Root.Encounter="E1;seq=8;A=0,0,0,0,A;B=0,0,0,0,A";
 require(owner.API.retire(owner.Root,owner.Flow),"OWNER_STOCK_CLEANUP");
+local c=owner.API.World.Contracts.getActiveContract();
+require(c.m.Destination == null && c.getActiveState().ID == "Running","RETIRED_TARGET_CLEARED_WITHOUT_PAYING");
 require(!owner.API.retire(owner.Root,owner.Flow) && owner.Site.Stock == 1 && owner.Site.Clear == 1 &&
     owner.Site.Mirror == 0,"NO_DUPLICATE_OWNER_RESULT");
 local guest=fixture("party_B","none");
@@ -67,7 +69,14 @@ require(guest.API.retire(guest.Root,guest.Flow) && guest.Site.Stock == 0 &&
     guest.Site.Mirror == 1 && guest.Site.Clear == 1,"GUEST_MIRROR_ONLY");
 local dual=fixture("party_B","normal"), boss=fixture("party_A","baron"),
     foreign=fixture("party_A","unrelated");
-require(!dual.API.prepare(dual.Plan,"party_B","6"),"GUEST_CONTRACT_CONFLICT");
+require(!dual.API.prepare(dual.Plan,"party_B","6"),"GUEST_CONTRACT_CONFLICT_IN_CURRENT_RUNTIME");
+require(dual.API.prepare(dual.Plan,"party_B","6",true),"GUEST_OWN_CONTRACT_OPT_IN");
+dual.Flow.m.Closed=true;
+dual.Flow.m.Applied=true;
+require(dual.API.retire(dual.Root,dual.Flow) && dual.Site.Stock == 0 &&
+    dual.Site.Mirror == 1,"GUEST_OWNER_ONLY_RETIRE_MIRROR");
+local own=dual.API.World.Contracts.getActiveContract();
+require(own.m.Destination == null && own.getActiveState().ID == "Running","GUEST_OWNER_NO_NETWORK_PAYMENT");
 require(!boss.API.prepare(boss.Plan,"party_A","6"),"SCRIPTED_LEADER_FENCED");
 require(!foreign.API.prepare(foreign.Plan,"party_A","6"),"OTHER_CONTRACT_FENCED");
 print("BB_LOCATION_VICTORY_POLICY_PASS\n");

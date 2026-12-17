@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyRaidContract)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -9,7 +9,7 @@ if ((Split-Path -Leaf $root) -cne 'mod' -or
 $f=Join-Path $root 'scripts\states\tactical_state.nut'
 $t=[IO.File]::ReadAllText($f).Replace([string][char]13,'')
 function Replace-One([string]$Text,[string]$Old,[string]$New) {
-    if([regex]::Matches($Text,[regex]::Escape($Old)).Count -ne 1){throw "Installed preview input seam changed"}
+    if([regex]::Matches($Text,[regex]::Escape($Old)).Count -ne 1){throw "Installed preview input seam changed: $Old"}
     $Text.Replace($Old,$New)
 }
 $a=@'
@@ -95,6 +95,26 @@ if(!$t.Contains($route.Replace([string][char]13,''))){
 							function(seed){this.Math.seedRandomString(seed);}.bindenv(this)));
 '@
     $b=$b.Replace('					if (outcome != null)','					this.coopRefreshKitAction(outcome);'+[Environment]::NewLine+'					if (outcome != null)')
+}
+if($VerifyRaidContract){
+    $a=@'
+					if (!("PreviewProbeAt" in state)) state.PreviewProbeAt <- this.Time.getRealTimeF();
+'@
+    $b0=@'
+					if ("LocationResult" in state && !("PreviewProbeAwake" in state))
+					{
+						// Only the disposable contract test shortens enemy HP.
+						// Keep real troops, equipment, movement, AI and attacks.
+						foreach(testEnemy in state.Enemies)
+							if (testEnemy.Actor.isAlive()) testEnemy.Actor.setHitpoints(this.Math.min(10,testEnemy.Actor.getHitpoints()));
+						state.PreviewProbeAwake <- true;
+						this.logInfo("COOP_STOCK_BANDIT_QA_RAID_STARTED role="+state.Role);
+					}
+					if (!("PreviewProbeAt" in state)) state.PreviewProbeAt <- this.Time.getRealTimeF();
+'@
+    $a=$a.Replace([string][char]13,'');$b0=$b0.Replace([string][char]13,'')
+    if([regex]::Matches($b.Replace([string][char]13,''),[regex]::Escape($a)).Count -ne 1){throw 'Stock raid probe init seam missing'}
+    $b=$b.Replace([string][char]13,'').Replace($a,$b0)
 }
 if($t.Contains($route.Replace([string][char]13,''))){
     $a=$route.Replace([string][char]13,'')

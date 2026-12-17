@@ -24,7 +24,7 @@ this.coop_location_victory <- {
         return c;
     },
 
-    function prepare(_plan,_role,_encounter)
+    function prepare(_plan,_role,_encounter,_allowGuestOwner=false)
     {
         if (this.m.Ticket != null ||
             typeof _encounter != "string" ||
@@ -39,7 +39,7 @@ this.coop_location_victory <- {
             // Another contract may install a scripted combat or replace the
             // garrison. The ordinary bandit contract advances on world update
             // when its actual destination ceases to exist.
-            if (_role != "party_A" || contract.getType() != "contract.drive_away_bandits" ||
+            if ((_role == "party_B" && !_allowGuestOwner) || contract.getType() != "contract.drive_away_bandits" ||
                 contract.getActiveState() == null || contract.getActiveState().ID != "Running" ||
                 contract.m.Flags.get("IsRobberBaronPresent")) return false;
             contractId=contract.getID();
@@ -78,6 +78,7 @@ this.coop_location_victory <- {
         if (_flow == null || !_flow.m.Applied) return false;
         local site=this.verifiedSiteForReturn(_root,_flow);
         if (site == null) return false;
+        local contract=this.m.Ticket.Contract == null ? null : this.matchingContract(site);
         this.m.Used=true;
         site.clearTroops();
         if (this.m.Ticket.Role == "party_A")
@@ -89,6 +90,12 @@ this.coop_location_victory <- {
             if (site.hasLabel("name")) site.getLabel("name").Visible=false;
             site.fadeOutAndDie();
         }
-        return !site.isAlive();
+        if (site.isAlive()) return false;
+        // Only the player who actually owns this exact stock contract
+        // retires its destination. The stock manager advances and pays
+        // that local contract; network authority does not confer payment.
+        if (contract != null && this.matchingContract(site) == contract)
+            contract.m.Destination=null;
+        return true;
     }
 };

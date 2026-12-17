@@ -36,7 +36,7 @@ this.coop_scoped_victory_flow <- {
         local doc="WV1;seed="+seed+";id="+ctx.Encounter+
             ";opponent="+ctx.Opponent+";epoch="+_gate.m.LastEpoch+";digest="+finalDigest+";nonce=91";
         local request={Role=ctx.Role,Seed=seed,Encounter=ctx.Encounter,Opponent=ctx.Opponent,
-            Receipt=doc,Total=routed ? [0,0,0,0] : ctx.Loot};
+            Receipt=doc,Total=routed && !("LocationLoot" in ctx && ctx.LocationLoot) ? [0,0,0,0] : ctx.Loot};
         local payout=this.new("scripts/coop_scoped_campaign_payout"), tx=payout.prepare(request,_assets,_flags);
         if (tx == null || payout.apply(request,tx,view,_assets,_flags) != null ||
             _assets.getMoney() != ctx.Money) return false;

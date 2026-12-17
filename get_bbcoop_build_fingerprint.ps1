@@ -89,6 +89,20 @@ if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
     }
 }
+$wanderers=Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker'
+if($ReviewedScenario -and (Test-Path -LiteralPath $wanderers)){
+    if(!(Test-Path -LiteralPath $scopeMarker -PathType Leaf)){
+        throw 'Map observation requires a reviewed co-op preview.'
+    }
+    $inventory=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))
+    foreach($name in (@('scoped-v9-wanderers.marker','start_bbcoop_role_qa.ps1','start_bbcoop_resume_role_qa.ps1')+$inventory)){
+        $file=Get-Item -LiteralPath (Join-Path $PSScriptRoot $name)
+        if($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+            throw 'Unexpected v9 map observation input.'
+        }
+        $rows.Add($name+':'+(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash)
+    }
+}
 $mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
 if($ReviewedScenario -and (Test-Path -LiteralPath $mixedMarker -PathType Leaf)){
     if((Get-Item -LiteralPath $mixedMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or

@@ -170,6 +170,11 @@ if ($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf))
         throw 'The packaged co-op preview marker does not match.'
     }
     & (Join-Path $PSScriptRoot 'update_campaign_scoped_preview_runtime_qa.ps1') $mod
+    if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker')){
+        $inventory=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))
+        if($inventory.Count -ne 4){throw 'The packaged map observation inventory is incomplete.'}
+        & (Join-Path $PSScriptRoot 'update_campaign_live_wanderers_overlay_qa.ps1') $mod
+    }
     $resumeMarker=Join-Path $PSScriptRoot 'scoped-preview-resume.marker'
     if(Test-Path -LiteralPath $resumeMarker -PathType Leaf){
         if((Get-Item -LiteralPath $resumeMarker).Attributes -band [IO.FileAttributes]::ReparsePoint -or

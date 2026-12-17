@@ -72,6 +72,11 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
     }
     & (Join-Path $PSScriptRoot 'update_campaign_shared_pause_ui_qa.ps1') $coldWorld
+    if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker')){
+        $inventory=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))
+        if($inventory.Count -ne 4){throw 'The packaged map observation inventory is incomplete.'}
+        & (Join-Path $PSScriptRoot 'update_campaign_live_wanderers_overlay_qa.ps1') $mod
+    }
     & (Join-Path $PSScriptRoot 'update_campaign_scoped_resume_cold_qa.ps1') $coldWorld $ExpectedSnapshot $save.LocalTile
 }else{
     & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') $coldWorld

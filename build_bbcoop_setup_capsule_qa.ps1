@@ -6,9 +6,12 @@ param(
     [Parameter(Mandatory=$true)][string]$RuntimeDirectory,
     [switch]$ScopedPreview,
     [switch]$ScopedResumePreview,
-    [switch]$ScopedMixedPreview
+    [switch]$ScopedMixedPreview,
+    [switch]$ScopedV9WanderersPilot,
+    [switch]$ScopedV9DeparturePilot
 )
 $ErrorActionPreference='Stop'
+if($ScopedV9WanderersPilot -or $ScopedV9DeparturePilot){$ScopedMixedPreview=$true}
 if($ScopedMixedPreview){$ScopedResumePreview=$true}
 if($ScopedResumePreview){$ScopedPreview=$true}
 $layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
@@ -135,6 +138,17 @@ try{
         $mixedMarker=Join-Path $stage 'scoped-preview-mixed.marker'
         [IO.File]::WriteAllText($mixedMarker,'BB-COOP-SCOPED-MIXED-1',[Text.Encoding]::ASCII)
         Add-PayloadFile $mixedMarker ($project+'scoped-preview-mixed.marker')
+    }
+    if($ScopedV9DeparturePilot){
+        $depart=Join-Path $stage 'scoped-v9-departure.marker'
+        [IO.File]::WriteAllText($depart,'BB-COOP-SCOPED-V9-DEPARTURE-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $depart ($project+'scoped-v9-departure.marker')
+    }
+    if($ScopedV9WanderersPilot){
+        $wanderers=Join-Path $stage 'scoped-v9-wanderers.marker'
+        [IO.File]::WriteAllText($wanderers,'BB-COOP-SCOPED-V9-WANDERERS-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $wanderers ($project+'scoped-v9-wanderers.marker')
+        $scripts+=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1') -ForSetup)
     }
     $scripts=@($scripts | Sort-Object -Unique)
     foreach($rel in $scripts){

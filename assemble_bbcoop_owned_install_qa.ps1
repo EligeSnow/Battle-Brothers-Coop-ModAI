@@ -91,6 +91,12 @@ if(Test-Path -LiteralPath $mixedMarker -PathType Leaf){
     }
     $runtime+='scoped-preview-mixed.marker'
 }
+if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker')){
+    if(!(Test-Path -LiteralPath $mixedMarker -PathType Leaf)){
+        throw 'Map observation candidate requires the reviewed mixed preview.'
+    }
+    $runtime+=@('scoped-v9-wanderers.marker')+@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))
+}
 foreach($rel in ($runtime|Sort-Object -Unique)){
     $from=Join-Path $PSScriptRoot $rel
     $info=Get-Item -LiteralPath $from

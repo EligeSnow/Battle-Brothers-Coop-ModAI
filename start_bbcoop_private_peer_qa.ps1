@@ -28,7 +28,12 @@ if ($CoopMenuDemo -and !$Visible) {throw 'The prepared LAN menu requires a visib
 if ($ManualDemo -and (!$ReviewedScenario -or !$Visible)) {throw 'Manual demo requires the reviewed visible scenario.'}
 $root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
 $b=Join-Path $root 'local\coop-campaign-1.5.0.15-build'
-$helper=Join-Path $b 'bb-coop-bootstrap-wire-qa.exe'
+$liveMenu=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-live.marker') -PathType Leaf
+$helper=Join-Path $b $(if($liveMenu){'bb-coop-campaign-transfer.exe'}else{'bb-coop-bootstrap-wire-qa.exe'})
+if($liveMenu -and (!(Test-Path -LiteralPath $helper -PathType Leaf) -or
+    ((Get-Item -LiteralPath $helper).Attributes -band [IO.FileAttributes]::ReparsePoint))){
+    throw 'The verified campaign transfer tool was not installed.'
+}
 $roleLauncher=Join-Path $PSScriptRoot 'start_bbcoop_role_qa.ps1'
 if ($BootstrapPort -eq $GamePort) { throw 'The bootstrap and game use separate UDP ports.' }
 function ConcretePrivate([string]$value) {
@@ -43,13 +48,14 @@ function ConcretePrivate([string]$value) {
         ($a[0] -eq 100 -and $a[1] -ge 64 -and $a[1] -le 127)
 }
 if (!(ConcretePrivate $LocalIPv4) -or !(ConcretePrivate $PeerIPv4) -or $LocalIPv4 -ceq $PeerIPv4) {
-    $probe=Join-Path $b 'bb-coop-peer-probe-qa.exe'
+    $probe=Join-Path $b $(if($liveMenu){'bb-coop-lan-route.exe'}else{'bb-coop-peer-probe-qa.exe'})
     if ($LocalIPv4 -notmatch '^26\.' -or $PeerIPv4 -notmatch '^26\.' -or
         !(Test-Path -LiteralPath $probe -PathType Leaf)) {
         throw 'Specify two different private LAN or verified Radmin addresses. Public/wildcard binding is not supported.'
     }
-    $scope=@(& $probe validate private $LocalIPv4 $PeerIPv4 $GamePort 2>&1)
-    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS') {
+    $scope=if($liveMenu){@(& $probe $LocalIPv4 $PeerIPv4 2>&1)}
+           else{@(& $probe validate private $LocalIPv4 $PeerIPv4 $GamePort 2>&1)}
+    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch $(if($liveMenu){'BB_COOP_LAN_ROUTE=PASS'}else{'BB_PEER_PROBE_SCOPE=PASS'})) {
         throw 'Radmin route not available: verify that both peers are in the same VPN network.'
     }
 }
@@ -102,7 +108,7 @@ try {
         $wire.CreateNoWindow=$true
         $wire.RedirectStandardError=$true
         $wire.RedirectStandardOutput=$true
-        foreach($argument in @('--host-private-qa',$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$SourceRun)){
+        foreach($argument in @($(if($liveMenu){'--host'}else{'--host-private-qa'}),$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$SourceRun)){
             $wire.ArgumentList.Add($argument)
         }
         try{$sender=[Diagnostics.Process]::Start($wire)}
@@ -135,7 +141,7 @@ try {
         $wire.CreateNoWindow=$true
         $wire.RedirectStandardError=$true
         $wire.RedirectStandardOutput=$true
-        foreach($argument in @('--guest-private-qa',$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$stage)){
+        foreach($argument in @($(if($liveMenu){'--join'}else{'--guest-private-qa'}),$LocalIPv4,$PeerIPv4,[string]$BootstrapPort,$stage)){
             $wire.ArgumentList.Add($argument)
         }
         try{$receiver=[Diagnostics.Process]::Start($wire)}

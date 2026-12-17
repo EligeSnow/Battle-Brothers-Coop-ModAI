@@ -73,6 +73,25 @@ if($installName -ceq 'Battle Brothers Co-op v7' -and (Test-Path -LiteralPath $wa
     [IO.File]::ReadAllText($waitModule).Contains('"wait-turn"')){
     $installName='Battle Brothers Co-op v8'
 }
+$liveMarker=Join-Path $PSScriptRoot 'scoped-v9-live.marker'
+if(Test-Path -LiteralPath $liveMarker -PathType Leaf){
+    $liveFile=Get-Item -LiteralPath $liveMarker
+    if($installName -cne 'Battle Brothers Co-op v8' -or
+       ($liveFile.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       [IO.File]::ReadAllText($liveFile.FullName).Trim() -cne 'BB-COOP-SCOPED-V9-LIVE-MENUS-1'){
+        throw 'Invalid Battle Brothers Co-op v9 package marker.'
+    }
+    $installName='Battle Brothers Co-op v9'
+    $preview=Join-Path $PSScriptRoot 'scoped-v9-player-preview.marker'
+    if(Test-Path -LiteralPath $preview -PathType Leaf){
+        if((Get-Item -LiteralPath $preview).Attributes -band [IO.FileAttributes]::ReparsePoint -or
+           [IO.File]::ReadAllText($preview).Trim() -cne 'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1'){
+            throw 'Invalid v9 player preview marker.'
+        }
+        $installName='Battle Brothers Co-op v9 Preview'
+        $window.Text='Battle Brothers Co-op v9 Preview'
+    }
+}
 $defaultDestination=Join-Path $env:LOCALAPPDATA $installName
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory
@@ -115,6 +134,9 @@ $start.Add_Click({
             $psi.ArgumentList.Add($argument)
         }
         if($ToolDirectory){$psi.ArgumentList.Add('-ToolDirectory');$psi.ArgumentList.Add($ToolDirectory)}
+        if($SelfTestInstall -and $installName -in @('Battle Brothers Co-op v9','Battle Brothers Co-op v9 Preview')){
+            $psi.ArgumentList.Add('-VerifyLiveCandidate')
+        }
         $install.Process=[Diagnostics.Process]::Start($psi)
         $install.Stdout=$install.Process.StandardOutput.ReadToEndAsync()
         $install.Stderr=$install.Process.StandardError.ReadToEndAsync()

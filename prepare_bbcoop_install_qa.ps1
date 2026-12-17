@@ -36,6 +36,14 @@ if($native.format -ne 1 -or $native.architecture -cne 'x86' -or $native.configur
 }
 $expectedNative=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
     'bb-coop-bootstrap-wire-qa.exe','bb-coop-peer-probe-qa.exe','bb-coop-pair-archive-qa.exe')
+$property=$native.PSObject.Properties['release_helpers']
+if($null -ne $property -and $property.Value -eq $true){
+    if($native.live_application_lane -ne $true -or $native.debug_application_lane -ne $false){
+        throw 'Live native files require Release application hooks with QA disabled.'
+    }
+    $expectedNative=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
+        'bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')
+}
 $expectedOverlay=@('campaign-peer-watch-mod','campaign-variable-roster-mod','campaign-result-rejoin-mod','campaign-save-roundtrip-mod')
 $entries=[Collections.Generic.List[object]]::new()
 $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)

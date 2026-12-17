@@ -24,9 +24,11 @@ if(($TrophyShadowQA -or $MarketShadowQA) -and $Private){throw 'Trophy shadow can
 $save=& $get -Role $Role -SessionTag $SessionTag -SessionBuild $SessionBuild -AllowLoopbackFixture:(!$Private) -AllowTrophyShadowFixture:$TrophyShadowQA -AllowMarketShadowFixture:$MarketShadowQA
 if($save.Snapshot -cne $ExpectedSnapshot){throw 'Both players must open the same agreed world snapshot.'}
 $scope=if($Private){'private'}else{'loopback'}
-$probe=Join-Path $b 'bb-coop-peer-probe-qa.exe'
-$check=@(& $probe validate $scope $LocalIPv4 $PeerIPv4 $Port 2>&1)
-if($LASTEXITCODE -ne 0 -or ($check -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS'){throw 'Resume endpoints are outside the verified network.'}
+$liveMenu=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-live.marker') -PathType Leaf
+if($liveMenu -and !$Private){throw 'The shipping co-op launcher only joins private LAN peers.'}
+$probe=Join-Path $b $(if($liveMenu){'bb-coop-lan-route.exe'}else{'bb-coop-peer-probe-qa.exe'})
+$check=if($liveMenu){@(& $probe $LocalIPv4 $PeerIPv4 2>&1)}else{@(& $probe validate $scope $LocalIPv4 $PeerIPv4 $Port 2>&1)}
+if($LASTEXITCODE -ne 0 -or ($check -join ' ') -notmatch $(if($liveMenu){'BB_COOP_LAN_ROUTE=PASS'}else{'BB_PEER_PROBE_SCOPE=PASS'})){throw 'Resume endpoints are outside the verified network.'}
 $existing=@(Get-Process BattleBrothers -ErrorAction SilentlyContinue)
 if($LocalPartnerRun){
     if($Role -cne 'B' -or $Private){throw 'An existing local partner belongs only to the loopback guest test.'}
@@ -80,6 +82,10 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
         & (Join-Path $PSScriptRoot 'update_campaign_live_wanderers_overlay_qa.ps1') $mod
     }
     & (Join-Path $PSScriptRoot 'update_campaign_scoped_resume_cold_qa.ps1') $coldWorld $ExpectedSnapshot $save.LocalTile
+    if($liveMenu){
+        & (Join-Path $PSScriptRoot 'stage_bbcoop_live_trophy_resume.ps1') -Mod $mod
+        & (Join-Path $PSScriptRoot 'stage_bbcoop_live_ui.ps1') -Mod $mod -Cold
+    }
 }else{
     & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') $coldWorld
 }

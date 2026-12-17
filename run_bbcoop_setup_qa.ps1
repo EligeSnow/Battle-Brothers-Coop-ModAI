@@ -4,10 +4,33 @@ param(
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [Parameter(Mandatory=$true)][string]$NativeDirectory,
     [Parameter(Mandatory=$true)][string]$Recipe,
-    [string]$ToolDirectory
+    [string]$ToolDirectory,
+    [switch]$VerifyLiveCandidate
 )
 $ErrorActionPreference='Stop'
 $layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
+$liveCandidate=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-live.marker')
+if($liveCandidate){
+    $game=Get-Item -LiteralPath (Resolve-Path -LiteralPath $GameDirectory).ProviderPath
+    $dest=[IO.Path]::GetFullPath($OutputDirectory)
+    if($VerifyLiveCandidate){
+        if($game.Name -cne 'Battle Brothers - COOP TEST' -or (Split-Path -Parent $dest) -cne $game.Parent.FullName -or
+           (Split-Path -Leaf $dest) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
+           (Test-Path -LiteralPath $dest)){throw 'Self-test requires a new isolated role folder.'}
+    }else{
+        $previewPath=Join-Path $PSScriptRoot 'scoped-v9-player-preview.marker'
+        if(!(Test-Path -LiteralPath $previewPath -PathType Leaf)){
+            throw 'This v9 QA candidate only supports the isolated self-test.'
+        }
+        $preview=Get-Item -LiteralPath $previewPath
+        $expected=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v9 Preview'
+        if(($preview.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+           [IO.File]::ReadAllText($preview.FullName).Trim() -cne 'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1' -or
+           $dest -cne $expected -or (Test-Path -LiteralPath $dest)){
+            throw 'The preview requires its own new local application folder.'
+        }
+    }
+}elseif($VerifyLiveCandidate){throw 'Missing the live v9 candidate marker.'}
 if(!$ToolDirectory){
     $download=& (Join-Path $PSScriptRoot 'get_bbcoop_setup_tools_qa.ps1')
     if($download -cnotmatch '^BB_SETUP_TOOL_DIRECTORY=(.+)$'){throw 'Verified mod tools were not staged.'}

@@ -8,9 +8,13 @@ param(
     [switch]$ScopedResumePreview,
     [switch]$ScopedMixedPreview,
     [switch]$ScopedV9WanderersPilot,
-    [switch]$ScopedV9DeparturePilot
+    [switch]$ScopedV9DeparturePilot,
+    [switch]$ScopedV9LiveCandidate,
+    [switch]$ScopedV9PlayerPreview
 )
 $ErrorActionPreference='Stop'
+if($ScopedV9PlayerPreview){$ScopedV9LiveCandidate=$true}
+if($ScopedV9LiveCandidate){$ScopedV9WanderersPilot=$true}
 if($ScopedV9WanderersPilot -or $ScopedV9DeparturePilot){$ScopedMixedPreview=$true}
 if($ScopedMixedPreview){$ScopedResumePreview=$true}
 if($ScopedResumePreview){$ScopedPreview=$true}
@@ -150,9 +154,23 @@ try{
         Add-PayloadFile $wanderers ($project+'scoped-v9-wanderers.marker')
         $scripts+=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1') -ForSetup)
     }
+    if($ScopedV9LiveCandidate){
+        $liveMarker=Join-Path $stage 'scoped-v9-live.marker'
+        [IO.File]::WriteAllText($liveMarker,'BB-COOP-SCOPED-V9-LIVE-MENUS-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $liveMarker ($project+'scoped-v9-live.marker')
+        if($ScopedV9PlayerPreview){
+            $playerMarker=Join-Path $stage 'scoped-v9-player-preview.marker'
+            [IO.File]::WriteAllText($playerMarker,'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1',[Text.Encoding]::ASCII)
+            Add-PayloadFile $playerMarker ($project+'scoped-v9-player-preview.marker')
+        }
+        $v9=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_live_files.ps1') -ForSetup)
+        if($v9.Count -ne 57 -or @($v9 | Sort-Object -Unique).Count -ne 57){throw 'Unexpected authored layer inventory.'}
+        $scripts+=$v9
+    }
     $scripts=@($scripts | Sort-Object -Unique)
     foreach($rel in $scripts){
-        if($rel -cnotmatch '^(?:src\\(?:scripts|ui|session)\\)?[A-Za-z0-9_-]+\.(?:ps1|nut|cs|js|md)$'){
+        if($rel -cnotmatch '^(?:src\\(?:scripts|ui|session)\\)?[A-Za-z0-9_-]+\.(?:ps1|nut|cs|js|md)$' -and
+           (!$ScopedV9LiveCandidate -or $rel -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut')){
             throw 'Unexpected setup source path.'
         }
         Add-PayloadFile (Join-Path $PSScriptRoot $rel) ($project+$rel)
@@ -160,6 +178,12 @@ try{
     $plan=Get-Content -Raw -LiteralPath (Join-Path $nd.FullName 'manifest.json')|ConvertFrom-Json
     $natives=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe','bb-coop-bootstrap-wire-qa.exe',
                'bb-coop-peer-probe-qa.exe','bb-coop-pair-archive-qa.exe')
+    if($ScopedV9LiveCandidate){
+        if($plan.release_helpers -ne $true -or $plan.debug_application_lane -ne $false -or
+           $plan.live_application_lane -ne $true){throw 'Candidate requires the live Release tools without QA modes.'}
+        $natives=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
+                  'bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')
+    }
     if($plan.files.Count -ne $natives.Count -or $plan.architecture -cne 'x86' -or $plan.configuration -cne 'Release'){
         throw 'Unexpected native package manifest.'
     }
@@ -180,7 +204,8 @@ foreach($name in $seen){
         throw 'The capsule must not include original game files, logs, saves, or secrets.'
     }
 }
-$setup=Join-Path $stage 'Battle Brothers Co-op Setup.exe'
+$setup=Join-Path $stage $(if($ScopedV9PlayerPreview){'Battle Brothers Co-op v9 Preview Setup.exe'}
+    elseif($ScopedV9LiveCandidate){'Battle Brothers Co-op v9 QA Candidate.exe'}else{'Battle Brothers Co-op Setup.exe'})
 $csc=Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 & $csc /nologo /target:winexe /platform:anycpu /reference:System.IO.Compression.dll /reference:System.Windows.Forms.dll `
     "/resource:$zipPath,BattleBrothersCoop.SetupPayload" "/out:$setup" (Join-Path $PSScriptRoot 'src\tools\bbcoop_setup_bootstrap_qa.cs')

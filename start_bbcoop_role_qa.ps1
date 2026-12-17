@@ -53,9 +53,11 @@ function Assert-CoopAddress([string]$value) {
     }
 }
 if ($Private -and $LocalIPv4 -match '^26\.' -and $PeerIPv4 -match '^26\.') {
-    $probe=Join-Path $build 'bb-coop-peer-probe-qa.exe'
-    $scope=@(& $probe validate private $LocalIPv4 $PeerIPv4 $Port 2>&1)
-    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch 'BB_PEER_PROBE_SCOPE=PASS') {
+    $liveMenu=Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-live.marker') -PathType Leaf
+    $probe=Join-Path $build $(if($liveMenu){'bb-coop-lan-route.exe'}else{'bb-coop-peer-probe-qa.exe'})
+    $scope=if($liveMenu){@(& $probe $LocalIPv4 $PeerIPv4 2>&1)}
+           else{@(& $probe validate private $LocalIPv4 $PeerIPv4 $Port 2>&1)}
+    if ($LASTEXITCODE -ne 0 -or ($scope -join ' ') -notmatch $(if($liveMenu){'BB_COOP_LAN_ROUTE=PASS'}else{'BB_PEER_PROBE_SCOPE=PASS'})) {
         throw 'Radmin route not available for this role.'
     }
 } else {
@@ -182,6 +184,13 @@ if ($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf))
             throw 'The packaged co-op resume marker does not match.'
         }
         & (Join-Path $PSScriptRoot 'update_campaign_scoped_resume_overlay_qa.ps1') (Join-Path $mod 'scripts\states\world_state.nut')
+        if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-live.marker') -PathType Leaf){
+            if(!$Private -or !$ManualDemo){throw 'Live v9 only starts the verified manual LAN path.'}
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_live_location.ps1') -Mod $mod
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_live_ui.ps1') -Mod $mod
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_live_shared_admission.ps1') -Mod $mod
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_live_trophies.ps1') -Mod $mod
+        }
     }
 }
 if ($ManualDemo) {

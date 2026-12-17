@@ -39,9 +39,10 @@ $entries=@(foreach($row in @($p.files)){
     @{File=$f.FullName;Path=('native/'+$row.file);Hash=$row.sha256.ToLowerInvariant()}
 })
 $files=@(& (Join-Path $project.FullName 'get_bbcoop_v9_live_files.ps1') -ForSetup)
-if($files.Count -ne 47){throw 'Unexpected authored layer file count.'}
+if($files.Count -ne 57){throw 'Unexpected authored layer file count.'}
 $entries+=@(foreach($rel in $files){
-    if($rel -cnotmatch '^(?:src\\scripts\\)?[A-Za-z0-9_-]+[.](?:nut|ps1)$' -or
+    if(($rel -cnotmatch '^(?:src\\scripts\\)?[A-Za-z0-9_-]+[.](?:nut|ps1)$' -and
+        $rel -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut') -or
        $rel -match 'extract|fixture|probe|_qa[.]ps1$|_test[.]' -or
        !$seen.Add('mod/'+$rel)){throw 'Only authored publication files may enter the stage.'}
     $f=Checked (Join-Path $project.FullName $rel)

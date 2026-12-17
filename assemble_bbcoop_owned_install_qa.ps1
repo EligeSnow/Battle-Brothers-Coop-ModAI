@@ -10,6 +10,13 @@ $ErrorActionPreference='Stop'
 if(!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7){throw 'Use PowerShell 7 on Windows.'}
 $gameStage=Join-Path $PSScriptRoot 'stage_bbcoop_owned_game_qa.ps1'
 $prep=Join-Path $PSScriptRoot 'prepare_bbcoop_install_qa.ps1'
+$liveMarker=Join-Path $PSScriptRoot 'scoped-v9-live.marker'
+$releaseNative=Get-Content -Raw -LiteralPath (Join-Path $NativeDirectory 'manifest.json') | ConvertFrom-Json
+$liveStage=Test-Path -LiteralPath $liveMarker -PathType Leaf
+$releaseProperty=$releaseNative.PSObject.Properties['release_helpers']
+if($liveStage -ne ($null -ne $releaseProperty -and $releaseProperty.Value -eq $true)){
+    throw 'The live v9 marker and Release helpers must agree.'
+}
 $inputArgs=@{NativeDirectory=$NativeDirectory;OverlayDirectory=$OverlayDirectory;Recipe=$Recipe}
 $prepare=& $prep @inputArgs -Action Stage
 if($prepare -cnotmatch '^BB_PLAYTEST_READY_STAGE=(.+)$'){throw 'Verified co-op staging was not created.'}
@@ -97,6 +104,22 @@ if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker')
     }
     $runtime+=@('scoped-v9-wanderers.marker')+@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))
 }
+if($liveStage){
+    if(!(Test-Path -LiteralPath $mixedMarker -PathType Leaf)){throw 'Live v9 requires the scoped baseline.'}
+    $list=Join-Path $PSScriptRoot 'get_bbcoop_v9_live_files.ps1'
+    $inventory=@(& $list)
+    if($inventory.Count -ne 57 -or @($inventory | Sort-Object -Unique).Count -ne 57){
+        throw 'Unexpected v9 authored payload inventory.'
+    }
+    foreach($rel in $inventory){
+        if(($rel -cnotmatch '^(?:src\\scripts\\)?[A-Za-z0-9_-]+[.](?:nut|ps1)$' -and
+            $rel -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut') -or
+           $rel -match 'extract|fixture|probe|_qa[.]ps1$|_test[.]'){
+            throw 'Unexpected original or test data in authored v9 payload.'
+        }
+    }
+    $runtime+=@('scoped-v9-live.marker')+$inventory
+}
 foreach($rel in ($runtime|Sort-Object -Unique)){
     $from=Join-Path $PSScriptRoot $rel
     $info=Get-Item -LiteralPath $from
@@ -111,7 +134,9 @@ foreach($entry in (Get-ChildItem -LiteralPath $modStage -Force)){
     Move-Item -LiteralPath $entry.FullName -Destination (Join-Path $build $entry.Name)
 }
 # With neither vanilla source nor a save in the package, resume is offered only after actual play.
-$nativePaths=@('bb-coop-bootstrap-wire-qa.exe','bb-coop-bridge.dll','bb-coop-desktop-check.exe','bb-coop-launcher.exe')
+$nativePaths=@('bb-coop-bridge.dll','bb-coop-desktop-check.exe','bb-coop-launcher.exe')
+if($liveStage){$nativePaths+=@('bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')}
+else{$nativePaths+='bb-coop-bootstrap-wire-qa.exe'}
 foreach($name in $nativePaths){
     if(!(Test-Path -LiteralPath (Join-Path $build $name) -PathType Leaf)){
         throw "The verified mod bundle is incomplete: $name"

@@ -127,6 +127,46 @@ if($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf) -
         $rows.Add($name+':'+(Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash)
     }
 }
+$v9live=Join-Path $PSScriptRoot 'scoped-v9-live.marker'
+if($ReviewedScenario -and (Test-Path -LiteralPath $v9live)){
+    if(!(Test-Path -LiteralPath $scopeMarker -PathType Leaf) -or
+       !(Test-Path -LiteralPath $mixedMarker -PathType Leaf) -or
+       !(Test-Path -LiteralPath $resumeMarker -PathType Leaf) -or
+       !(Test-Path -LiteralPath $v9live -PathType Leaf)){
+        throw 'Live v9 menus require the complete verified co-op baseline.'
+    }
+    $list=Join-Path $PSScriptRoot 'get_bbcoop_v9_live_files.ps1'
+    $ri=Get-Item -LiteralPath $list
+    if($ri.PSIsContainer -or ($ri.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'The v9 live inventory must be local.'
+    }
+    $inventory=@(& $list)
+    if($inventory.Count -ne 57){throw 'Unexpected authored live-menu inventory count.'}
+    foreach($native in @('bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')){
+        $bin=Get-Item -LiteralPath (Join-Path $b $native)
+        if($bin.PSIsContainer -or ($bin.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+            throw 'The verified live LAN helper must be installed locally.'
+        }
+        $rows.Add($native+':'+(Get-FileHash -LiteralPath $bin.FullName -Algorithm SHA256).Hash)
+    }
+    foreach($name in (@('scoped-v9-live.marker')+$inventory)){
+        if($name -cnotmatch '^(?:src\\(?:scripts|ui)\\)?[A-Za-z0-9_-]+\.(?:ps1|nut|js|css|marker)$' -and
+            $name -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut'){
+            throw 'Unexpected v9 live runtime path.'
+        }
+        $file=Get-Item -LiteralPath (Join-Path $PSScriptRoot $name)
+        $base=(Resolve-Path -LiteralPath $PSScriptRoot).ProviderPath
+        if($file.PSIsContainer -or !$file.FullName.StartsWith($base+'\',[StringComparison]::OrdinalIgnoreCase)){
+            throw 'Unexpected staged live runtime file.'
+        }
+        for($part=$file;$part;$part=if($part -is [IO.FileInfo]){$part.Directory}else{$part.Parent}){
+            if($part.Attributes -band [IO.FileAttributes]::ReparsePoint){
+                throw 'A live v9 module points outside the verified package.'
+            }
+        }
+        $rows.Add($name+':'+(Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash)
+    }
+}
 $manifestReader=Join-Path $PSScriptRoot 'get_bbcoop_runtime_scripts_qa.ps1'
 $rows.Add('co-op.runtime-manifest:'+(Get-FileHash -LiteralPath $manifestReader -Algorithm SHA256).Hash)
 foreach ($entry in (& $manifestReader $mod)) {

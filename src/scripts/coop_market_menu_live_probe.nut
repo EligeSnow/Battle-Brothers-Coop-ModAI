@@ -44,8 +44,21 @@ this.coop_market_menu_live_probe <- {
         foreach(r in view.Rows)
         {
             if(r.ID!=_id) continue;
-            local answer=_screen.onCoopMarketPurchase([view.Revision,r.ID]);
-            if(answer==null || !answer.Accepted) throw "COOP_LIVE_MARKET_MENU_QA_PANEL";
+            if("coopDecorateStockRows" in _screen)
+            {
+                local marketUI=_screen.m.CoopRows;
+                if(marketUI==null || !(r.ID in marketUI.ByID)) throw "COOP_AUTHORED_MARKET_QA_ROW_MISSING";
+                local i=marketUI.ByID[r.ID];
+                if(!(i in marketUI.Active)) throw "COOP_AUTHORED_MARKET_QA_ROW_NOT_CLICKABLE";
+                _screen.onSwapItem([i,"world-town-screen-shop-dialog-module.shop",null,
+                    "world-town-screen-shop-dialog-module.stash"]);
+                if(_market.m.View.m.Pending==null) throw "COOP_AUTHORED_MARKET_QA_REJECT";
+            }
+            else
+            {
+                local answer=_screen.onCoopMarketPurchase([view.Revision,r.ID]);
+                if(answer==null || !answer.Accepted) throw "COOP_LIVE_MARKET_MENU_QA_PANEL";
+            }
             return r.Price;
         }
         return null;

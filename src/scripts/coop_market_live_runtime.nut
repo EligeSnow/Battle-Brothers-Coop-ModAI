@@ -191,7 +191,9 @@ this.coop_market_live_runtime <- {
         local m=this.m, p=this.scope();
         if(p==null) return;
         local rows=m.View.rows();
-        if(rows!=null && p.Screen.m.JSHandle!=null)
+        if("coopRefreshStockRows" in p.Screen)
+            p.Screen.coopRefreshStockRows();
+        else if(rows!=null && p.Screen.m.JSHandle!=null)
             p.Screen.m.JSHandle.asyncCall("loadCoopMarketRows",rows);
     },
     function present(_data)
@@ -248,7 +250,10 @@ this.coop_market_live_runtime <- {
                 return shape;
             });
         if(status=="COMMITTED" && shape!=null && screen.m.JSHandle!=null && this.scope()==p)
-            screen.m.JSHandle.asyncCall("loadFromData",shape);
+        {
+            if("coopRefreshStockRows" in screen) screen.coopRefreshStockRows(shape);
+            else screen.m.JSHandle.asyncCall("loadFromData",shape);
+        }
         return status;
     },
     function tick()

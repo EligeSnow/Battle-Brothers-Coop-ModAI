@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ExerciseMarket)
 $ErrorActionPreference='Stop'
 function Checked([string]$Path) {
     $file=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Path).ProviderPath
@@ -85,6 +85,25 @@ $modules=@('coop_live_contract_event_screen.nut','coop_live_market_shop_screen.n
     'coop_market_seller_escrow.nut','coop_market_sale_observer.nut','coop_market_resale.nut',
     'coop_market_live_view.nut','coop_market_live_host.nut','coop_market_live_guest.nut',
     'coop_market_native_purchase.nut','coop_market_ledger_storage.nut','coop_market_escrow_storage.nut')
+if($ExerciseMarket){
+    $modules+='coop_market_menu_live_probe.nut'
+    $driver=@'
+rootCold.CoopLiveMarketRuntime.tick();
+        if("CoopLiveMarketRuntime" in rootCold && "CoopScopedNative" in rootCold &&
+            rootCold.CoopScopedNative!=null && "Checkpoint" in rootCold.CoopScopedNative &&
+            rootCold.CoopScopedNative.Checkpoint.Done && this.isVisible() && !this.isInLoadingScreen())
+        {
+            if(!("CoopLiveMarketMenuProbe" in rootCold))
+            {
+                local p=this.new("scripts/coop_market_menu_live_probe");
+                if(!p.start(this.World,false)) throw "COOP_AUTHORED_MARKET_QA_NO_TOWN";
+                rootCold.CoopLiveMarketMenuProbe <- p;
+            }
+            rootCold.CoopLiveMarketMenuProbe.tick(rootCold,this);
+        }
+'@
+    $after=Change $after 'rootCold.CoopLiveMarketRuntime.tick();' $driver
+}
 foreach($name in $modules){
     $from=Checked (Join-Path $PSScriptRoot "src\scripts\$name")
     $to=Join-Path $r.FullName "scripts\$name"

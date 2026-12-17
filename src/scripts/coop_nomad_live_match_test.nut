@@ -28,7 +28,7 @@ function make(role,faction,tx=25)
         function getActiveState(){return {ID="Running"};},function getHome(){return weak(home);}
     };
     local mgr={Active=c,function getActiveContract(){return this.Active;}};
-    local world={Contracts=mgr,FactionManager={
+    local world={Day=true,function getTime(){return {IsDaytime=this.Day};},Contracts=mgr,FactionManager={
         function getFactionOfType(t){return {function getID(){return faction;}};}
     }};
     local rt={Link="LIVE",function coopNativeSessionSeed(){return "23";},

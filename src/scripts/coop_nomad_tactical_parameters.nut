@@ -9,8 +9,8 @@ this.coop_nomad_tactical_parameters <- {
         local _probe=_match.m.Profile.probe(_match.m.World,_match.m.Contract);
         if (_probe==null || _match.m.Site!=_probe.Site || _match.projection(_probe)!=_match.m.Snapshot) return null;
         local offer=this.new("scripts/coop_nomad_defender_offer");
-        local rows=offer.resolve(_match,_localCatalog,_sender,_wire);
-        if (rows==null || rows.len()<1 || rows.len()>24) return null;
+        local str=offer.resolve(_match,_localCatalog,_sender,_wire);
+        if (str==null || str.Troops.len()<1 || str.Troops.len()>24) return null;
         local s=_probe.Scene, tile=_probe.Site.getTile();
         if (tile==null || tile.TacticalType!=s.Terrain || tile.Coords.X!=_probe.Objective.TX ||
             tile.Coords.Y!=_probe.Objective.TY || _probe.Site.getFaction()!=s.FactionID) return null;
@@ -25,6 +25,6 @@ this.coop_nomad_tactical_parameters <- {
         interior.AdditionalRadius=s.AdditionalRadius;
         return {Offer=_match.m.Offer,Kind="N",X=tile.Coords.X,Y=tile.Coords.Y,
             Tile=tile,Terrain=s.Terrain,TerrainTemplate=s.TerrainTemplate,Locale=interior,
-            Troops=rows,Seed=_match.m.Seed};
+            Troops=str.Troops,Night=str.Night,Seed=_match.m.Seed};
     }
 };

@@ -3,9 +3,10 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyMarketShadow
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyMarketShadow,[switch]$VerifyLiveMarketLedger
 )
 $ErrorActionPreference='Stop'
+if($VerifyLiveMarketLedger){$VerifyMarketShadow=$true}
 if($VerifyMarketShadow -and ($VerifyRaidPayout -or $VerifyTrophyShadow -or $VerifyLatestRaid -or $VerifyMapMotion)){
     throw 'Verify market shadow independently.'
 }
@@ -171,8 +172,14 @@ try{
             '    & (Join-Path $PSScriptRoot ''test_bbcoop_preview_resume_motion_overlay_qa.ps1'') $coldWorld '''+$b.LocalTile+'''')
     }
     if($VerifyMarketShadow){
-        foreach($name in @('test_bbcoop_market_shadow_resume_overlay_qa.ps1',
-            'src\scripts\coop_market_checkpoint_receipt.nut','src\scripts\coop_market_item_codec.nut')){
+        $marketFiles=@('test_bbcoop_market_shadow_resume_overlay_qa.ps1',
+            'src\scripts\coop_market_checkpoint_receipt.nut','src\scripts\coop_market_item_codec.nut')
+        if($VerifyLiveMarketLedger){
+            $marketFiles+=@('src\scripts\coop_market_live_wire.nut','src\scripts\coop_market_resale.nut',
+                'src\scripts\coop_market_escrow_storage.nut','src\scripts\coop_market_ledger_storage.nut',
+                'src\scripts\coop_market_seller_escrow.nut')
+        }
+        foreach($name in $marketFiles){
             $from=Join-Path $PSScriptRoot $name
             $to=Join-Path $source $name
             if(!(Test-Path -LiteralPath $to)){
@@ -185,7 +192,8 @@ try{
         $seam='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_cold_qa.ps1'') $coldWorld $ExpectedSnapshot $save.LocalTile'
         if([regex]::Matches($resumeScript,[regex]::Escape($seam)).Count -ne 1){throw 'Missing market resume stage point.'}
         $resumeScript=$resumeScript.Replace($seam,$seam+[Environment]::NewLine+
-            '    & (Join-Path $PSScriptRoot ''test_bbcoop_market_shadow_resume_overlay_qa.ps1'') -Mod $mod')
+            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_market_shadow_resume_overlay_qa.ps1'') -Mod $mod'+
+                $(if($VerifyLiveMarketLedger){' -VerifyLedger'}else{''})))
     }
     [IO.File]::WriteAllText($resume,$resumeScript)
     Add-Type -AssemblyName System.Windows.Forms
@@ -239,6 +247,8 @@ try{
             }
             if($VerifyMarketShadow){
                 if($text -match 'COOP_MARKET_COLD_QA_[A-Z_]+'){throw $Matches[0]}
+                if($VerifyLiveMarketLedger -and
+                    [regex]::Matches([string]$text,"COOP_MARKET_LEDGER_COLD_OK role=party_$role pending=MR1,4,1000,4(?=<)").Count -ne 1){continue}
                 $same="COOP_MARKET_COLD_CONFIRMED role=party_$role "+$records[$role].Market
                 if([regex]::Matches([string]$text,[regex]::Escape($same)+'(?=<)').Count -ne 1){continue}
             }
@@ -258,7 +268,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyLiveMarketLedger){'BB_PREVIEW_PAIRED_MARKET_LEDGER_COLD=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

@@ -6,7 +6,12 @@ this.coop_item_claim_phase <- {
 
     function arm(_marker,_victory,_cfg)
     {
-        if(this.m.Status!="OFF" || _marker!="BB-COOP-ITEM-CLAIM-PHASE-QA-1" ||
+        return _marker=="BB-COOP-ITEM-CLAIM-PHASE-QA-1" && this.armProduction(_victory,_cfg);
+    },
+
+    function armProduction(_victory,_cfg)
+    {
+        if(this.m.Status!="OFF" ||
            _victory==null || !_victory.m.Closed || _victory.m.Result==null ||
            _victory.m.Ctx==null || _victory.m.Ctx.Role!=_cfg.Role ||
            _victory.m.Ctx.Encounter!=_cfg.Battle || _victory.m.Ctx.Opponent!=_cfg.Site ||

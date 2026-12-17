@@ -6,7 +6,13 @@ this.coop_item_claim_screen <- {
 
     function arm(_marker,_board,_role,_objects,_loot,_send,_leave)
     {
-        if (this.m.Board!=null || _marker!="BB-COOP-ITEM-CLAIM-SCREEN-QA-1" ||
+        return _marker=="BB-COOP-ITEM-CLAIM-SCREEN-QA-1" &&
+            this.armProduction(_board,_role,_objects,_loot,_send,_leave);
+    },
+
+    function armProduction(_board,_role,_objects,_loot,_send,_leave)
+    {
+        if (this.m.Board!=null ||
             typeof _board!="string" || _board.len()<3 || _board.len()>80 ||
             (_role!="party_A" && _role!="party_B") || typeof _objects!="array" ||
             _objects.len()<1 || _objects.len()>32 || _loot==null ||

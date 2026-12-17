@@ -18,8 +18,19 @@ this.coop_item_claim_stock_factory <- {
 
     function configure(_marker,_create,_io,_const)
     {
-        if(this.m.Create!=null || _marker!="BB-COOP-ITEM-CLAIM-STOCK-GOG-15015-QA-1" ||
-           typeof _create!="function" || _io==null || _const==null) return false;
+        if(_marker!="BB-COOP-ITEM-CLAIM-STOCK-GOG-15015-QA-1") return false;
+        return this.configureStock(_create,_io,_const);
+    },
+
+    function configureLive(_create,_io,_const,_verifiedStock)
+    {
+        if(typeof _verifiedStock!="function" || _verifiedStock()!=true) return false;
+        return this.configureStock(_create,_io,_const);
+    },
+
+    function configureStock(_create,_io,_const)
+    {
+        if(this.m.Create!=null || typeof _create!="function" || _io==null || _const==null) return false;
         try
         {
             if(typeof _const.Items.ItemType.Named!="integer" || _const.Items.ItemType.Named<=0 ||

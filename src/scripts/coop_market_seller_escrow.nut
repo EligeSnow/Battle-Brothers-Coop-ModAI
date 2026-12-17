@@ -8,6 +8,50 @@ this.coop_market_seller_escrow <- {
         this.m.Entries={};this.m.Codec=_codec;this.m.Role=_role;
         return true;
     },
+    // Inventory object references are never serialized. A real sale still
+    // listed reconstructs an off-inventory escrow object at verified resume.
+    function checkpoint(_role)
+    {
+        if(this.m.Entries==null || _role!=this.m.Role) return null;
+        local rows=[];
+        foreach(id,e in this.m.Entries)
+        {
+            if(e.State=="HELD" || e.State=="RESERVED" ||
+                ["LISTED","SOLD","RETURNED","UNCERTAIN"].find(e.State)==null) return null;
+            rows.push({Sale=id,Town=e.Town,Item=e.Body,Status=e.State,
+                LastHostRequest="LastHostRequest" in e ? e.LastHostRequest:0});
+        }
+        rows.sort(@(a,b) a.Sale<=>b.Sale);
+        return rows;
+    },
+    function restoreCheckpoint(_role,_rows,_wire,_townStock)
+    {
+        local m=this.m;
+        if(m.Entries==null || m.Entries.len()!=0 || _role!=m.Role || typeof _rows!="array" ||
+           _rows.len()>1024 || _wire==null || typeof _townStock!="function") return false;
+        local restored={}, previous=0;
+        foreach(r in _rows)
+        {
+            if(!_wire.exact(r,["Sale","Town","Item","Status","LastHostRequest"]) ||
+                !_wire.serial(r.Sale) || r.Sale<=previous || typeof r.Town!="string" ||
+                _wire.item(r.Item)==null || ["LISTED","SOLD","RETURNED","UNCERTAIN"].find(r.Status)==null ||
+                typeof r.LastHostRequest!="integer" || r.LastHostRequest<0 || r.LastHostRequest>2147483647)
+                return false;
+            local shop=_townStock(r.Town), item=null;
+            if(shop==null) return false;
+            if(r.Status=="LISTED")
+            {
+                item=m.Codec.build(r.Item);
+                if(item==null || m.Codec.encode(item)!=r.Item || this.index(shop,item).Count!=0)
+                    return false;
+            }
+            restored[r.Sale] <- {Town=r.Town,Stock=shop,Original=item,Body=r.Item,State=r.Status,
+                Buyer=null,Request=null,LastHostRequest=r.LastHostRequest};
+            previous=r.Sale;
+        }
+        m.Entries=restored;
+        return true;
+    },
     function index(_stock,_original)
     {
         local n=0, where=null;

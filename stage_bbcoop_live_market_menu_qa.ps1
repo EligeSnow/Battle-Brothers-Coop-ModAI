@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[Parameter(Mandatory=$true)][string]$StockShop,[switch]$Exercise)
+param([Parameter(Mandatory=$true)][string]$Mod,[Parameter(Mandatory=$true)][string]$StockShop,[switch]$Exercise,[switch]$LedgerShadow)
 $ErrorActionPreference='Stop'
+if($LedgerShadow -and !$Exercise){throw 'Market shadow requires the real menu exercise.'}
 function Checked([string]$Path) {
     $file=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Path).ProviderPath
     for($i=$file;$i;$i=if($i -is [IO.FileInfo]){$i.Directory}else{$i.Parent}){
@@ -137,7 +138,7 @@ $w=Swap $w $a $b
 $modules=@('coop_live_application_mux.nut','coop_market_live_runtime.nut','coop_market_live_wire.nut',
     'coop_market_item_codec.nut','coop_market_seller_escrow.nut','coop_market_sale_observer.nut',
     'coop_market_resale.nut','coop_market_live_view.nut','coop_market_live_host.nut','coop_market_live_guest.nut',
-    'coop_market_native_purchase.nut')
+    'coop_market_native_purchase.nut','coop_market_ledger_storage.nut','coop_market_escrow_storage.nut')
 if($Exercise){
     $modules+='coop_market_menu_live_probe.nut'
     $tick='rootCold.CoopLiveMarketRuntime.tick();'
@@ -150,13 +151,14 @@ rootCold.CoopLiveMarketRuntime.tick();
 			if(!("CoopLiveMarketMenuProbe" in rootCold))
 			{
 				local p=this.new("scripts/coop_market_menu_live_probe");
-				if(!p.start(this.World)) throw "COOP_LIVE_MARKET_MENU_QA_NO_TOWN";
+				if(!p.start(this.World,__MARKET_LEDGER_SHADOW__)) throw "COOP_LIVE_MARKET_MENU_QA_NO_TOWN";
 				rootCold.CoopLiveMarketMenuProbe <- p;
 			}
 			rootCold.CoopLiveMarketMenuProbe.tick(rootCold,this);
 		}
 '@
-    $w=Swap $w $tick $driverText
+    $w=Swap $w $tick ($driverText.Replace('__MARKET_LEDGER_SHADOW__',$(if($LedgerShadow){'true'}else{'false'})))
+    if($LedgerShadow){$modules+='coop_market_checkpoint_receipt.nut'}
 }
 $copy=@()
 foreach($name in $modules){

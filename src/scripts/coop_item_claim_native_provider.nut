@@ -5,16 +5,31 @@ this.coop_item_claim_native_provider <- {
     m={ C=null, Root=null, Phase=null, Armed=false, IsHost=false, Queue=null, Flight=null,
         Offered=false, Received=false, ManifestAck=false, BothAck=false, LastPush="0",
         Deadline=null, Status="OFF", Handed=false, PendingSince=null, PendingNonce=null,
-        PeerHanded=false, HandoffAck=false, HandoffSince=null },
+        PeerHanded=false, HandoffAck=false, HandoffSince=null, Native=null },
 
     function configure(_marker,_root,_cfg)
     {
-        if(this.m.Status!="OFF" || _marker!="BB-COOP-ITEM-CLAIM-NATIVE-QA-1" ||
-           _root==null || typeof _cfg!="table") return false;
+        if(_marker!="BB-COOP-ITEM-CLAIM-NATIVE-QA-1") return false;
+        return this.configureLane(_root,_cfg,{
+            Arm="coopNativeArmApplicationLaneQA", Publish="coopNativePublishApplicationQA",
+            Take="coopNativeTakeApplicationQA", Ack="coopNativeApplicationAckedQA",
+            Grant="BB-COOP-APPLICATION-LANE-QA-1"});
+    },
+
+    function configureProduction(_root,_cfg)
+    {
+        return this.configureLane(_root,_cfg,{
+            Arm="coopNativeArmApplicationLane", Publish="coopNativePublishApplication",
+            Take="coopNativeTakeApplication", Ack="coopNativeApplicationAcked",
+            Grant="BB-COOP-APPLICATION-LANE-1"});
+    },
+
+    function configureLane(_root,_cfg,_api)
+    {
+        if(this.m.Status!="OFF" || _root==null || typeof _cfg!="table") return false;
         foreach(k in ["Role","Seed","Battle","Site","Codec","Commands","Projection","Manifest","Bind","Now","HandOff"])
             if(!(k in _cfg)) return false;
-        foreach(k in ["coopNativeArmApplicationLaneQA","coopNativePublishApplicationQA",
-            "coopNativeTakeApplicationQA","coopNativeApplicationAckedQA","coopNativeSessionSeed",
+        foreach(k in [_api.Arm,_api.Publish,_api.Take,_api.Ack,"coopNativeSessionSeed",
             "coopNativeLocalPartyId","coopNativePeerLink"])
             if(!(k in _root) || typeof _root[k]!="function") return false;
         if((_cfg.Role!="party_A" && _cfg.Role!="party_B") || _cfg.Role!=_root.coopNativeLocalPartyId() ||
@@ -23,7 +38,7 @@ this.coop_item_claim_native_provider <- {
            typeof _cfg.Now!="function" || _cfg.Codec==null) return false;
         local host=_cfg.Role=="party_A";
         if(host && this.rows(_cfg,_cfg.Manifest)==null || !host && _cfg.Manifest!=null) return false;
-        this.m.C=_cfg; this.m.Root=_root; this.m.IsHost=host; this.m.Queue=[];
+        this.m.C=_cfg; this.m.Root=_root; this.m.IsHost=host; this.m.Queue=[]; this.m.Native=_api;
         this.m.Status="WAIT";
         return true;
     },
@@ -85,7 +100,7 @@ this.coop_item_claim_native_provider <- {
         local f=this.m.Flight,c=this.m.C;
         if(f!=null)
         {
-            local ack=_root.coopNativeApplicationAckedQA("t");
+            local ack=_root[this.m.Native.Ack]("t");
             if(ack!="0" && !c.Commands.decimal(ack,"18446744073709551615")) return false;
             if(ack!=f.Revision)
                 return !this.greater(ack,f.Revision) && c.Now()-f.Since<=20.0;
@@ -95,7 +110,7 @@ this.coop_item_claim_native_provider <- {
             this.m.Flight=null;
         }
         if(this.m.Queue.len()==0) return true;
-        local x=this.m.Queue[0], reply=_root.coopNativePublishApplicationQA("t|"+x.Text);
+        local x=this.m.Queue[0], reply=_root[this.m.Native.Publish]("t|"+x.Text);
         if(typeof reply!="string" || reply.find("QUEUED:")!=0) return false;
         local rev=reply.slice(7);
         if(!c.Commands.decimal(rev,"18446744073709551615") || !this.greater(rev,this.m.LastPush)) return false;
@@ -120,7 +135,7 @@ this.coop_item_claim_native_provider <- {
 
     function tickInbound(_root,_tactical,_state)
     {
-        local c=this.m.C, doc=_root.coopNativeTakeApplicationQA("t");
+        local c=this.m.C, doc=_root[this.m.Native.Take]("t");
         if(doc=="UNAVAILABLE") return true;
         if(typeof doc!="string" || doc.len()>900 || doc.len()==0) return false;
         // Nonce 66 is an authenticated provider receipt, not a phase Leave.
@@ -158,7 +173,7 @@ this.coop_item_claim_native_provider <- {
         {
             if(!this.m.Armed)
             {
-                if(_root.coopNativeArmApplicationLaneQA("BB-COOP-APPLICATION-LANE-QA-1")!="READY")
+                if(_root[this.m.Native.Arm](this.m.Native.Grant)!="READY")
                     return this.freeze();
                 this.m.Armed=true;
                 this.m.Deadline=c.Now()+25.0;

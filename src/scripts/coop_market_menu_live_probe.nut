@@ -2,8 +2,8 @@
 // callbacks, one listing each way. Never an installer module.
 this.coop_market_menu_live_probe <- {
     m={At=null,Stage=0,Town=null,Shop=null,BodyA="MR1,4,1000,3",BodyB="MR1,5,17250,-1",
-        BaseA=null,BaseB=null,PriceA=null,PriceB=null,SeenA=false,SeenB=false,Settled=false},
-    function start(_world)
+        BaseA=null,BaseB=null,PriceA=null,PriceB=null,SeenA=false,SeenB=false,Settled=false,KeepLedger=false,Anchor=null,BodyC="MR1,4,1000,4",Saved=false},
+    function start(_world,_keepLedger=false)
     {
         if(this.m.At!=null) return false;
         foreach(t in _world.EntityManager.getSettlements())
@@ -11,7 +11,11 @@ this.coop_market_menu_live_probe <- {
             if(t==null || !t.isEnterable() || t.getTile()==null) continue;
             local shop=t.getBuilding("building.marketplace");
             if(shop==null || shop.getStash()==null) continue;
-            this.m.Town=t;this.m.Shop=shop;this.m.At=this.Time.getRealTimeF();return true;
+            this.m.Town=t;this.m.Shop=shop;this.m.At=this.Time.getRealTimeF();
+            this.m.KeepLedger=_keepLedger;
+            local tile=_world.State.getPlayer().getTile();
+            this.m.Anchor={X=tile.Coords.X,Y=tile.Coords.Y};
+            return true;
         }
         return false;
     },
@@ -53,12 +57,85 @@ this.coop_market_menu_live_probe <- {
             if(o!=null && _m.m.Codec.encode(o)==_body) ++n;
         return n;
     },
+    function saveWithUnbought(_root,_world,_menu,_mkt,_screen,_assets)
+    {
+        local p=this.m, role=_root.coopNativeLocalPartyId();
+        if(this.Time.getRealTimeF()-p.At>90.0) throw "COOP_LIVE_MARKET_MENU_QA_LEDGER_TIMEOUT";
+        if(p.Stage==4)
+        {
+            if(role=="party_A")
+            {
+                if(_mkt.scope()==null) throw "COOP_LIVE_MARKET_MENU_QA_LEDGER_SCOPE";
+                this.sell(_mkt,_screen,"ammo/quiver_of_bolts",1.0,4,p.BodyC);
+            }
+            else
+            {
+                local view=_mkt.m.View.rows();
+                if(view==null) return;
+                local found=false;
+                foreach(r in view.Rows) if(r.ID=="party_A:2") found=true;
+                if(!found) return;
+            }
+            p.Stage=5;
+            return;
+        }
+        if(p.Stage==5)
+        {
+            if(_menu.isAnimating()) return;
+            if(_menu.isVisible()) _world.town_screen_main_dialog_module_onLeaveButtonClicked();
+            p.Stage=6;
+            return;
+        }
+        if(_menu.isVisible() || _menu.isAnimating() || _world.getCurrentTown()!=null ||
+            _world.getMenuStack().hasBacksteps()) return;
+        if(p.Stage==6)
+        {
+            local tile=this.World.getTile(p.Anchor.X,p.Anchor.Y), player=_world.getPlayer();
+            player.setPath(null);player.setPos(this.createVec(tile.Pos.X,tile.Pos.Y));
+            if(_root.coopNativePublishPosition(p.Anchor.X+","+p.Anchor.Y)!="ACK") return;
+            p.Stage=7;
+            return;
+        }
+        local doc=_root.coopNativeWorldSnapshot();
+        if(doc.find(";A=124,-4;")==null || doc.find(";B=122,-4;")==null) return;
+        if(_mkt.m.Host!=null && _mkt.m.Host.m.Reply!=null) return;
+        local flags=this.World.Statistics.getFlags();
+        local frontier=flags.get("BBCoopScopedCheckpointFrontier");
+        local fs=this.new("scripts/coop_market_live_wire").split(frontier,59);
+        if(fs.len()<3 || fs[2].find("seq=")!=0) throw "COOP_LIVE_MARKET_MENU_QA_LEDGER_FRONTIER";
+        local seq=fs[2].slice(4).tointeger(), self=this;
+        // Test writes separate named copies only after both synchronized map
+        // positions return to the already confirmed scout checkpoint.
+        local gate=function(seed,selectedRole,n,worldFlags){
+            return selectedRole==role && worldFlags==flags && n==seq &&
+                seed==_root.coopNativeSessionSeed() && self.m.Settled;
+        };
+        if(!_mkt.recordCheckpoint(seq,gate)) throw "COOP_LIVE_MARKET_MENU_QA_LEDGER_CANDIDATE";
+        local q=p.Town.getTile().Coords, audit=this.new("scripts/coop_market_checkpoint_receipt");
+        local descriptor={Seed=_root.coopNativeSessionSeed(),Trade="982",X=q.X,Y=q.Y,
+            Role=role,Buyer="party_B",Item=p.BodyA,Gold=_assets.getMoney().tointeger()};
+        local row=audit.text(descriptor,_mkt.m.Codec);
+        if(row==null || !audit.verify(row,descriptor,p.Shop.getStash(),_assets.getStash(),_assets.getMoney(),_mkt.m.Codec))
+            throw "COOP_LIVE_MARKET_MENU_QA_LEDGER_ITEM";
+        flags.set("BBCoopMarketReceiptQA",row);
+        local key=q.X+","+q.Y;
+        flags.set("BBCoopMarketUnboughtQA",key);
+        local stem="bbcoop_qa_campaign_journey_"+(role=="party_A"?"A":"B")+"_market_qa";
+        _world.saveCampaign(stem,stem);
+        p.Saved=true;
+        this.logInfo("COOP_MARKET_QA_SHADOW_WRITTEN role="+role+" "+row);
+        this.logInfo("COOP_MARKET_LEDGER_QA_WRITTEN role="+role+" town="+key);
+    },
     function tick(_root,_world)
     {
         local m=this.m,w=_world,r=_root.coopNativeLocalPartyId(),
             menu=w.m.WorldTownScreen, market=_root.CoopLiveMarketRuntime,
             screen=menu.getShopDialogModule(), assets=this.World.Assets, tile=m.Town.getTile();
-        if(m.Settled) return;
+        if(m.Settled)
+        {
+            if(m.KeepLedger && !m.Saved) this.saveWithUnbought(_root,w,menu,market,screen,assets);
+            return;
+        }
         if(this.Time.getRealTimeF()-m.At>65.0) throw "COOP_LIVE_MARKET_MENU_QA_TIMEOUT stage="+m.Stage;
         if(m.Stage==0)
         {

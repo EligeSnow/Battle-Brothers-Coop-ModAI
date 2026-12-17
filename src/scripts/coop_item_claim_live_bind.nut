@@ -1,12 +1,21 @@
 // Native UI Bind callback for the isolated v9 trophy provider. It does not
 // call onBattleEnded/gatherLoot/gatherBrothers or edit the campaign Stash.
 this.coop_item_claim_live_bind <- {
-    m={ C=null, Phase=null, Refusal="not-bound" },
+    m={ C=null, Phase=null, Refusal="not-bound", Production=false },
 
     function configure(_marker,_cfg)
     {
-        if(this.m.C!=null || _marker!="BB-COOP-ITEM-CLAIM-LIVE-BIND-QA-1" ||
-           typeof _cfg!="table") return false;
+        return _marker=="BB-COOP-ITEM-CLAIM-LIVE-BIND-QA-1" && this.configureScope(_cfg,false);
+    },
+
+    function configureProduction(_cfg)
+    {
+        return this.configureScope(_cfg,true);
+    },
+
+    function configureScope(_cfg,_production)
+    {
+        if(this.m.C!=null || typeof _cfg!="table") return false;
         foreach(k in ["Role","Seed","Battle","Site","Codec","Commands","Capacity","Stage","OwnedObjects"])
             if(!(k in _cfg)) return false;
         local host=_cfg.Role=="party_A";
@@ -14,7 +23,7 @@ this.coop_item_claim_live_bind <- {
             _cfg.Codec==null || !_cfg.Codec.m.Ready || typeof _cfg.Capacity!="function" ||
             typeof _cfg.Stage!="function" || typeof _cfg.OwnedObjects!="array" ||
             (!host && _cfg.OwnedObjects.len()!=0)) return false;
-        this.m.C=_cfg;
+        this.m.C=_cfg;this.m.Production=_production;
         return true;
     },
 
@@ -82,8 +91,16 @@ this.coop_item_claim_live_bind <- {
         if(role=="party_A")
         {
             this.m.Refusal="host-ledger";
-            ledger=this.new("scripts/coop_item_claim_ledger");
-            if(!ledger.arm("BB-COOP-ITEM-CLAIMS-PROTOTYPE-1",c.Codec,c.Seed,c.Battle,c.Site,_doc)) return null;
+            if(this.m.Production)
+            {
+                ledger=this.new("scripts/coop_item_claim_production_ledger");
+                if(!ledger.armProduction(c.Codec,c.Seed,c.Battle,c.Site,_doc)) return null;
+            }
+            else
+            {
+                ledger=this.new("scripts/coop_item_claim_ledger");
+                if(!ledger.arm("BB-COOP-ITEM-CLAIMS-PROTOTYPE-1",c.Codec,c.Seed,c.Battle,c.Site,_doc)) return null;
+            }
             initial=ledger.snapshot();
         }
         else
@@ -97,14 +114,17 @@ this.coop_item_claim_live_bind <- {
         if(objects==null) return null;
         local phase=this.new("scripts/coop_item_claim_phase"), ui=this.new("scripts/coop_item_claim_screen");
         this.m.Refusal="screen-adapter";
-        if(!ui.arm("BB-COOP-ITEM-CLAIM-SCREEN-QA-1",keys,role,objects,loot,
-            phase.pick.bindenv(phase),phase.leave.bindenv(phase)) || !ui.showSnapshot(initial)) return null;
+        local send=phase.pick.bindenv(phase), leave=phase.leave.bindenv(phase);
+        local armed=this.m.Production ? ui.armProduction(keys,role,objects,loot,send,leave) :
+            ui.arm("BB-COOP-ITEM-CLAIM-SCREEN-QA-1",keys,role,objects,loot,send,leave);
+        if(!armed || !ui.showSnapshot(initial)) return null;
         local cfg={Role=role,Seed=c.Seed,Battle=c.Battle,Site=c.Site,Wire=c.Commands,Ui=ui,Ledger=ledger,
             Capacity=c.Capacity,Stage=c.Stage,Emit=_emit,Publish=_publish,
             Refresh=function(view,receipt){return screen.syncSharedTrophies(view,receipt);}};
         this.m.Refusal="phase-or-screen-bind";
-        if(!phase.arm("BB-COOP-ITEM-CLAIM-PHASE-QA-1",_state.Flow,cfg) ||
-            !screen.bindSharedTrophies(ui,loot)) return null;
+        armed=this.m.Production ? phase.armProduction(_state.Flow,cfg) :
+            phase.arm("BB-COOP-ITEM-CLAIM-PHASE-QA-1",_state.Flow,cfg);
+        if(!armed || !screen.bindSharedTrophies(ui,loot)) return null;
         this.m.Phase=phase;
         this.m.Refusal="native-screen-transition";
         _tactical.setInputLocked(true);

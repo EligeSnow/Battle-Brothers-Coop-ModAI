@@ -3,8 +3,8 @@
 this.coop_market_live_runtime <- {
     m={Root=null,World=null,Mux=null,Role=null,Seed=null,Wire=null,Codec=null,
         Escrow=null,View=null,Host=null,Guest=null,Purchase=null,Pin=null,
-        Sales=null,Sale=0,Next=0.0,PendingDisplay=null,Stopped=false},
-    function start(_root,_world,_mux)
+        Sales=null,Sale=0,Next=0.0,PendingDisplay=null,Stopped=false,Checkpoint=0,ResumeCounter=0},
+    function start(_root,_world,_mux,_resume=null)
     {
         local m=this.m;
         if(m.Root!=null || _world==null || !_mux.ready()) return false;
@@ -31,10 +31,13 @@ this.coop_market_live_runtime <- {
             present=function(v){return self.present(v);},
             outcome=function(t,result){view.settle(t,result);self.render();}
         };
+        local ledger=this.new("scripts/coop_market_resale");
+        if(_resume!=null && !this.restoreChecked(_resume,ledger,env.canonical))
+        {m.Stopped=true;return false;}
         if(role=="party_A")
         {
             m.Host=this.new("scripts/coop_market_live_host");
-            local ledger=this.new("scripts/coop_market_resale"), hostEnv=clone env;
+            local hostEnv=clone env;
             hostEnv.send=function(doc){return _mux.publish("m",doc)!=null;};
             if(!m.Host.setup(seed,w,ledger,hostEnv)) return false;
         }
@@ -42,6 +45,7 @@ this.coop_market_live_runtime <- {
         {
             m.Guest=this.new("scripts/coop_market_live_guest");
             if(!m.Guest.setup(seed,w,env)) return false;
+            m.Guest.m.Counter=m.ResumeCounter;
         }
         return view.attach(codec,function(){return self.scope();},function(t,id,b){
             if(m.Guest!=null) return m.Guest.requestFromUI(t,id,b);
@@ -50,6 +54,86 @@ this.coop_market_live_runtime <- {
             m.PendingDisplay=r;
             return r.Token;
         });
+    },
+    function restoreChecked(_resume,_ledger,_canonical)
+    {
+        local m=this.m, flags=m.World.Statistics.getFlags();
+        if(typeof _resume!="table" || !m.Wire.exact(_resume,["Role","Seed","Seq","Flags","Verified"]) ||
+            _resume.Role!=m.Role || _resume.Seed!=m.Seed || _resume.Flags!=flags ||
+            typeof _resume.Verified!="function" || _resume.Verified()!=true ||
+            !m.Wire.serial(_resume.Seq)) return false;
+        local expected="MCK1;"+m.Seed+";"+m.Role+";"+_resume.Seq;
+        if(!flags.has("BBCoopMarketCheckpoint1") || flags.get("BBCoopMarketCheckpoint1")!=expected ||
+            !flags.has("BBCoopMarketEscrow1")) return false;
+        if(!flags.has("BBCoopMarketCounter1")) return false;
+        local count=m.Wire.number(flags.get("BBCoopMarketCounter1"),"2147483647",true);
+        if(count==null) return false;
+        m.ResumeCounter=count;
+        local ec=this.new("scripts/coop_market_escrow_storage");
+        local rows=ec.parse(m.Seed,m.Role,flags.get("BBCoopMarketEscrow1"),m.Wire,_ledger);
+        if(rows==null) return false;
+        if(m.Role=="party_A")
+        {
+            local catalog=this.new("scripts/coop_market_ledger_storage");
+            if(!flags.has("BBCoopMarketLedger1")) return false;
+            local v=catalog.parse(m.Seed,flags.get("BBCoopMarketLedger1"),m.Wire,_ledger);
+            if(v==null || !_ledger.restoreCheckpoint(m.Seed,v,_canonical)) return false;
+        }
+        local self=this;
+        if(!m.Escrow.restoreCheckpoint(m.Role,rows,m.Wire,function(t){return self.stockAt(t);})) return false;
+        foreach(row in rows) if(row.Sale>m.Sale)m.Sale=row.Sale;
+        m.Checkpoint=_resume.Seq;
+        return true;
+    },
+    function stockAt(_town)
+    {
+        foreach(t in this.m.World.EntityManager.getSettlements())
+        {
+            if(t==null || t.getTile()==null) continue;
+            local q=t.getTile().Coords;
+            if(q.X+","+q.Y!=_town) continue;
+            local b=t.getBuilding("building.marketplace");
+            return b==null ? null:b.getStash();
+        }
+        return null;
+    },
+    // Caller has independently verified the paired frontier and still owns
+    // both prior saves. This only records the real engine flags in the new
+    // candidate. The game + a separate readback must prove persistence.
+    function recordCheckpoint(_seq,_gate)
+    {
+        local m=this.m, flags=m.World.Statistics.getFlags();
+        if(m.Stopped || !m.Wire.serial(_seq) || _seq<=m.Checkpoint || !m.Mux.ready() ||
+            typeof _gate!="function" || _gate(m.Seed,m.Role,_seq,flags)!=true ||
+            m.PendingDisplay!=null || m.Sales.len()!=0 ||
+            m.Host!=null && (m.Host.m.Pending!=null || m.Host.m.Reply!=null || m.Host.m.Frozen) ||
+            m.Guest!=null && (m.Guest.m.Pending!=null || m.Guest.m.Frozen)) return false;
+        local ledger=m.Host!=null ? m.Host.m.Ledger:this.new("scripts/coop_market_resale");
+        local escrowRows=m.Escrow.checkpoint(m.Role), escrowCodec=this.new("scripts/coop_market_escrow_storage");
+        local escrow=escrowCodec.encode(m.Seed,m.Role,escrowRows,m.Wire,ledger), stock=null;
+        if(escrow==null) return false;
+        if(m.Host!=null)
+        {
+            local wire=this.new("scripts/coop_market_ledger_storage");
+            stock=wire.encode(ledger.checkpoint(m.Seed),m.Wire,ledger);
+            if(stock==null) return false;
+        }
+        local stamp="MCK1;"+m.Seed+";"+m.Role+";"+_seq;
+        m.Checkpoint=_seq;
+        try
+        {
+            if(stock!=null) flags.set("BBCoopMarketLedger1",stock);
+            flags.set("BBCoopMarketEscrow1",escrow);
+            local counter=(m.Guest==null ? 0:m.Guest.m.Counter).tostring();
+            flags.set("BBCoopMarketCounter1",counter);
+            flags.set("BBCoopMarketCheckpoint1",stamp);
+            if(flags.get("BBCoopMarketEscrow1")==escrow && flags.get("BBCoopMarketCheckpoint1")==stamp &&
+                flags.get("BBCoopMarketCounter1")==counter &&
+                (stock==null || flags.get("BBCoopMarketLedger1")==stock)) return true;
+        }
+        catch(_){}
+        m.Stopped=true;
+        return false;
     },
     function scope()
     {

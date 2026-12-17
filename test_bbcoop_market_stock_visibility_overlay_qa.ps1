@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale,[switch]$ApplicationLane,[switch]$ReverseTrade,[string]$StockTownSource,[ValidateSet('Spear','Surcoat','Bolts')][string]$FixtureItem='Spear')
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale,[switch]$ApplicationLane,[switch]$LiveFacade,[switch]$ReverseTrade,[string]$StockTownSource,[ValidateSet('Spear','Surcoat','Bolts')][string]$FixtureItem='Spear')
 $ErrorActionPreference='Stop'
 $r=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Mod).ProviderPath
 if($r.Name -cne 'mod' -or $r.Parent.Parent.Name -cne 'role-qa' -or
@@ -28,7 +28,24 @@ $b=@'
 		rootCold.CoopMarketStockProbe.update(rootCold,this);
 '@
 if([regex]::Matches($s,[regex]::Escape($a)).Count -ne 1){throw 'Missing isolated stock market seam.'}
-[IO.File]::Copy($src,$dst,$false)
+if($LiveFacade){
+    if(!$ApplicationLane -or (Test-Path -LiteralPath $dst)){throw 'Only a fresh isolated live-facade probe can be staged.'}
+    $probe=[IO.File]::ReadAllText($src)
+    $keys=@{
+        coopNativeArmApplicationLaneQA='coopNativeArmApplicationLane'
+        coopNativePublishApplicationQA='coopNativePublishApplication'
+        coopNativeTakeApplicationQA='coopNativeTakeApplication'
+        coopNativeApplicationAckedQA='coopNativeApplicationAcked'
+        'BB-COOP-APPLICATION-LANE-QA-1'='BB-COOP-APPLICATION-LANE-1'
+    }
+    foreach($key in $keys.Keys){
+        if(!$probe.Contains($key)){throw 'Expected isolated native-facade seam.'}
+        $probe=$probe.Replace($key,$keys[$key])
+    }
+    [IO.File]::WriteAllText($dst,$probe)
+}else{
+    [IO.File]::Copy($src,$dst,$false)
+}
 foreach($name in @('coop_market_item_codec.nut','coop_market_sale_observer.nut','coop_market_native_purchase.nut')){
     $from=Join-Path $PSScriptRoot "src\scripts\$name"
     $to=Join-Path $r.FullName "scripts\$name"

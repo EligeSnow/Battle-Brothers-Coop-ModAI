@@ -866,7 +866,22 @@ int __cdecl coopNativeRemoteGuestRosterManifest(void* vm)
     return 1;
 }
 
-#ifdef BBCOOP_APPLICATION_LANE_QA
+#if defined(BBCOOP_APPLICATION_LANE) || defined(BBCOOP_APPLICATION_LANE_QA)
+bool applicationNetworkReadyLocked()
+{
+#ifdef BBCOOP_APPLICATION_LANE
+    using bbcoop::session::PeerLink;
+    pollNetworkLocked();
+    if (gSettings.mode == SessionMode::Host && gNetworkHost && !gNetworkGuest)
+        return gNetworkHost->clientJoined() && gNetworkHost->peerLink() == PeerLink::Live;
+    if (gSettings.mode == SessionMode::Guest && gNetworkGuest && !gNetworkHost)
+        return gNetworkGuest->joined() && gNetworkGuest->peerLink() == PeerLink::Live;
+    return false;
+#else
+    return true; // Isolated fixture wiring preserves its existing behavior.
+#endif
+}
+
 std::optional<bbcoop::session::ApplicationChannel> readApplicationChannel(std::string_view code)
 {
     using bbcoop::session::ApplicationChannel;
@@ -880,12 +895,18 @@ int __cdecl coopNativeArmApplicationLaneQA(void* vm)
 {
     std::string argument;
     const char* reply = "REJECT";
-    if (readNativeStringArgument(vm, argument, 40) && argument == "BB-COOP-APPLICATION-LANE-QA-1") {
+#ifdef BBCOOP_APPLICATION_LANE
+    constexpr std::string_view protocol = "BB-COOP-APPLICATION-LANE-1";
+#else
+    constexpr std::string_view protocol = "BB-COOP-APPLICATION-LANE-QA-1";
+#endif
+    if (readNativeStringArgument(vm, argument, 40) && argument == protocol) {
         std::lock_guard lock(gHostMutex);
-        if (gNetworkHost && !gNetworkGuest && gNetworkHost->clientJoined()) {
+        const bool available = applicationNetworkReadyLocked();
+        if (available && gNetworkHost && !gNetworkGuest && gNetworkHost->clientJoined()) {
             gNetworkHost->enableApplicationLane();
             reply = "READY";
-        } else if (gNetworkGuest && !gNetworkHost && gNetworkGuest->joined()) {
+        } else if (available && gNetworkGuest && !gNetworkHost && gNetworkGuest->joined()) {
             gNetworkGuest->enableApplicationLane();
             reply = "READY";
         }
@@ -904,9 +925,10 @@ int __cdecl coopNativePublishApplicationQA(void* vm)
             const auto body = std::string_view(argument).substr(2);
             std::optional<std::uint64_t> revision;
             std::lock_guard lock(gHostMutex);
-            if (gNetworkHost && !gNetworkGuest)
+            const bool available = applicationNetworkReadyLocked();
+            if (available && gNetworkHost && !gNetworkGuest)
                 revision = gNetworkHost->publishApplication(*channel, body);
-            else if (gNetworkGuest && !gNetworkHost)
+            else if (available && gNetworkGuest && !gNetworkHost)
                 revision = gNetworkGuest->publishApplication(*channel, body);
             if (revision) reply = "QUEUED:" + std::to_string(*revision);
         }
@@ -924,9 +946,10 @@ int __cdecl coopNativeTakeApplicationQA(void* vm)
         if (channel) {
             std::optional<std::string> content;
             std::lock_guard lock(gHostMutex);
-            if (gNetworkHost && !gNetworkGuest)
+            const bool available = applicationNetworkReadyLocked();
+            if (available && gNetworkHost && !gNetworkGuest)
                 content = gNetworkHost->takeApplication(*channel);
-            else if (gNetworkGuest && !gNetworkHost)
+            else if (available && gNetworkGuest && !gNetworkHost)
                 content = gNetworkGuest->takeApplication(*channel);
             if (content) reply = std::move(*content);
         }
@@ -943,9 +966,10 @@ int __cdecl coopNativeApplicationAckedQA(void* vm)
         const auto channel = readApplicationChannel(argument);
         if (channel) {
             std::lock_guard lock(gHostMutex);
-            if (gNetworkHost && !gNetworkGuest)
+            const bool available = applicationNetworkReadyLocked();
+            if (available && gNetworkHost && !gNetworkGuest)
                 revision = gNetworkHost->applicationAcked(*channel);
-            else if (gNetworkGuest && !gNetworkHost)
+            else if (available && gNetworkGuest && !gNetworkHost)
                 revision = gNetworkGuest->applicationAcked(*channel);
         }
     }
@@ -1692,7 +1716,15 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeNextNpcEntityStream", &coopNativeNextNpcEntityStream);
     const bool checkpointStampReady = npcEntityStreamNextReady && registerCoopNative(
         vm, "coopNativeCheckpointTransportStamp", &coopNativeCheckpointTransportStamp);
-#ifdef BBCOOP_APPLICATION_LANE_QA
+#ifdef BBCOOP_APPLICATION_LANE
+    const bool applicationLaneReady = checkpointStampReady &&
+        registerCoopNative(vm, "coopNativeArmApplicationLane", &coopNativeArmApplicationLaneQA) &&
+        registerCoopNative(vm, "coopNativePublishApplication", &coopNativePublishApplicationQA) &&
+        registerCoopNative(vm, "coopNativeTakeApplication", &coopNativeTakeApplicationQA) &&
+        registerCoopNative(vm, "coopNativeApplicationAcked", &coopNativeApplicationAckedQA);
+    bridgeLog(applicationLaneReady ? "Live application transport registered"
+                                   : "Live application transport registration failed");
+#elif defined(BBCOOP_APPLICATION_LANE_QA)
     const bool applicationLaneReady = checkpointStampReady &&
         registerCoopNative(vm, "coopNativeArmApplicationLaneQA", &coopNativeArmApplicationLaneQA) &&
         registerCoopNative(vm, "coopNativePublishApplicationQA", &coopNativePublishApplicationQA) &&

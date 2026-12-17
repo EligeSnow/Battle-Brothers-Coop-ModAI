@@ -18,6 +18,8 @@ $matrix=@(
     @{Base='.'; Case='src/scripts/coop_item_claim_projection_wire_test.nut'; Proof='BB_COOP_ITEM_CLAIM_PROJECTION_WIRE=PASS'},
     @{Base='.'; Case='src/scripts/coop_shared_bandit_event_overlay_test.nut'; Proof='BB_COOP_SHARED_BANDIT_EVENT_OVERLAY_DRY_PASS'},
     @{Base='.'; Case='src/scripts/coop_item_claim_native_provider_test.nut'; Proof='BB_LOOT_NATIVE_PROVIDER_QA=PASS'},
+    @{Base='.'; Case='src/scripts/coop_item_claim_stock_factory_test.nut'; Proof='BB_LOOT_STOCK_FACTORY_QA=PASS'},
+    @{Base='.'; Case='src/scripts/coop_item_claim_cold_witness_test.nut'; Proof='BB_COOP_ITEM_CLAIM_COLD_WITNESS=PASS'},
     @{Base='.'; Case='src/scripts/coop_item_claim_live_bind_test.nut'; Proof='BB_LOOT_LIVE_BIND_QA=PASS'},
     @{Base='.'; Case='src/scripts/coop_shared_bandit_application_provider_test.nut'; Proof='BB_COOP_SHARED_BANDIT_APPLICATION_PROVIDER_PASS'},
     @{Base='.'; Case='src/scripts/coop_market_native_shop_test.nut'; Proof='BB_COOP_MARKET_NATIVE_SHOP_SEAM=PASS'}

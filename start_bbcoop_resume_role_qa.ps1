@@ -9,6 +9,7 @@ param(
     [Parameter(Mandatory=$true)][ValidateRange(1,65535)][int]$Port,
     [switch]$Private,
     [switch]$Visible,
+    [switch]$TrophyShadowQA,
     [string]$LocalPartnerRun,
     [ValidatePattern('^[1-9][0-9]{0,18}$')][string]$AnchorHwnd
 )
@@ -19,7 +20,8 @@ $roleRoot=Join-Path $b 'role-qa'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 if ($env:BBCOOP_SESSION_KEY -cnotmatch '^[A-Fa-f0-9]{64}$'){throw 'Verified resume handshake must provide its temporary game key.'}
 $get=Join-Path $PSScriptRoot 'get_bbcoop_role_checkpoint_qa.ps1'
-$save=& $get -Role $Role -SessionTag $SessionTag -SessionBuild $SessionBuild -AllowLoopbackFixture:(!$Private)
+if($TrophyShadowQA -and $Private){throw 'Trophy shadow cannot open in a private LAN session.'}
+$save=& $get -Role $Role -SessionTag $SessionTag -SessionBuild $SessionBuild -AllowLoopbackFixture:(!$Private) -AllowTrophyShadowFixture:$TrophyShadowQA
 if($save.Snapshot -cne $ExpectedSnapshot){throw 'Both players must open the same agreed world snapshot.'}
 $scope=if($Private){'private'}else{'loopback'}
 $probe=Join-Path $b 'bb-coop-peer-probe-qa.exe'

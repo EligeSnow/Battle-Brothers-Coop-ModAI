@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$TrophyFixture)
 $ErrorActionPreference='Stop'
 $r=(Resolve-Path -LiteralPath $Mod).ProviderPath
 $role=Split-Path -Parent $r
@@ -76,7 +76,13 @@ $b=@'
 					// The stock contract already set the exact garrison.
 					if ((kind != "R" && kind != "C") || model.scene(e,kind) == null ||
 						e.getTroops().len() == 0) continue;
+					if (__TROPHY_FIXTURE__)
+					{
+						// Focused isolated UI/checkpoint check: keep one actual stock defender.
+						e.getTroops().resize(1);
+						this.logInfo("COOP_TROPHY_QA_FOCUSED_GARRISON");
+					}
 '@
-Replace-One $a $b
+Replace-One $a ($b.Replace('__TROPHY_FIXTURE__',$(if($TrophyFixture){'true'}else{'false'})))
 [IO.File]::Copy($src,$to,$false)
 [IO.File]::WriteAllText($f,$t)

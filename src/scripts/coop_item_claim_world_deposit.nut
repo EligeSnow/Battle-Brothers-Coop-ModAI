@@ -1,7 +1,7 @@
 // World-return write gate for an already acknowledged local trophy plan.
 // The owning checkpoint routine must store the returned receipt with the same stash.
 this.coop_item_claim_world_deposit <- {
-    m={Ticket=null,State="OFF",Receipt=null},
+    m={Ticket=null,State="OFF",Receipt=null,Refusal="none"},
     function prime(_phase,_plans,_verified,_stash)
     {
         if(this.m.State!="OFF" || _phase==null || !_phase.m.PlansExposed ||
@@ -69,9 +69,15 @@ this.coop_item_claim_world_deposit <- {
     function preflight(_stash)
     {
         local t=this.m.Ticket;
-        if(t==null || _stash!=t.Stash || !t.Verified(t.Seed,t.Battle,t.Site,t.Role,_stash) ||
-            (!_stash.isResizable() && _stash.getNumberOfEmptySlots()<t.Rows.len())) return false;
+        this.m.Refusal="stash-identity";
+        if(t==null || _stash!=t.Stash) return false;
+        this.m.Refusal="scope";
+        if(!t.Verified(t.Seed,t.Battle,t.Site,t.Role,_stash)) return false;
+        this.m.Refusal="capacity";
+        if(!_stash.isResizable() && _stash.getNumberOfEmptySlots()<t.Rows.len()) return false;
+        this.m.Refusal="already-in-stash";
         foreach(row in t.Rows) if(this.counts(_stash,row)!=0) return false;
+        this.m.Refusal="none";
         return true;
     },
     function writeOnce(_stash)

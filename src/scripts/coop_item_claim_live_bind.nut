@@ -1,7 +1,7 @@
 // Native UI Bind callback for the isolated v9 trophy provider. It does not
 // call onBattleEnded/gatherLoot/gatherBrothers or edit the campaign Stash.
 this.coop_item_claim_live_bind <- {
-    m={ C=null, Phase=null },
+    m={ C=null, Phase=null, Refusal="not-bound" },
 
     function configure(_marker,_cfg)
     {
@@ -48,6 +48,7 @@ this.coop_item_claim_live_bind <- {
     function bind(_tactical,_state,_doc,_rows,_emit,_publish)
     {
         local c=this.m.C;
+        this.m.Refusal="identity";
         if(c==null || this.m.Phase!=null || _tactical==null || _state==null ||
             _state.Role!=c.Role || _state.Encounter!=c.Battle || _state.Opponent!=c.Site ||
             !("LocationResult" in _state) || !("Flow" in _state) || !_state.Flow.m.Closed ||
@@ -56,23 +57,31 @@ this.coop_item_claim_live_bind <- {
             c.Codec.encode(c.Seed,c.Battle,c.Site,_rows)!=_doc) return null;
         if(c.Role=="party_A")
         {
+            this.m.Refusal="original-items";
             local captured=c.Codec.capture(c.OwnedObjects);
             if(captured==null || c.Codec.encode(c.Seed,c.Battle,c.Site,captured.Rows)!=_doc) return null;
         }
         local m=_tactical.m, screen=m.TacticalCombatResultScreen, loot=m.CombatResultLoot;
-        if(screen==null || loot==null || screen.m.JSHandle==null ||
-            screen.isVisible() || screen.isAnimating() || !loot.isResizable() || !loot.isEmpty() ||
-            m.MenuStack.hasBacksteps() || _tactical.isInLoadingScreen() ||
-            m.TacticalScreen==null || m.StrategicProperties!=null && m.StrategicProperties.IsArenaMode)
-            return null;
+        this.m.Refusal="screen-handles";
+        if(screen==null || loot==null || screen.m.JSHandle==null) return null;
+        this.m.Refusal="screen-already-active";
+        if(screen.isVisible() || screen.isAnimating()) return null;
+        this.m.Refusal="stock-loot-container";
+        if(!loot.isResizable() || !loot.isEmpty()) return null;
+        this.m.Refusal="screen-routing";
+        if(m.MenuStack.hasBacksteps() || _tactical.isInLoadingScreen() ||
+            m.TacticalScreen==null || m.StrategicProperties!=null && m.StrategicProperties.IsArenaMode) return null;
         // Exact stock listener, and only its side-effect-free victory branch.
         local victory=_tactical.Const.Tactical.CombatResult, native=_tactical.Tactical.Entities.getCombatResult();
+        this.m.Refusal="native-result";
         if(native!=victory.EnemyDestroyed && native!=victory.EnemyRetreated) return null;
         local summary=_tactical.tactical_combat_result_screen_onQueryCombatInformation();
+        this.m.Refusal="native-result-summary";
         if(summary==null || summary.result!="win" || !summary.loot || summary.arena) return null;
         local role=c.Role, keys=c.Seed+":"+c.Battle+":"+c.Site, ledger=null, initial=null;
         if(role=="party_A")
         {
+            this.m.Refusal="host-ledger";
             ledger=this.new("scripts/coop_item_claim_ledger");
             if(!ledger.arm("BB-COOP-ITEM-CLAIMS-PROTOTYPE-1",c.Codec,c.Seed,c.Battle,c.Site,_doc)) return null;
             initial=ledger.snapshot();
@@ -83,24 +92,30 @@ this.coop_item_claim_live_bind <- {
             foreach(row in _rows) slots.push({Serial=row.Serial,Status="AVAILABLE",Owner=null});
             initial={Board=keys,Revision=0,Slots=slots};
         }
+        this.m.Refusal="display-items";
         local objects=this.displays(_rows);
         if(objects==null) return null;
         local phase=this.new("scripts/coop_item_claim_phase"), ui=this.new("scripts/coop_item_claim_screen");
+        this.m.Refusal="screen-adapter";
         if(!ui.arm("BB-COOP-ITEM-CLAIM-SCREEN-QA-1",keys,role,objects,loot,
             phase.pick.bindenv(phase),phase.leave.bindenv(phase)) || !ui.showSnapshot(initial)) return null;
         local cfg={Role=role,Seed=c.Seed,Battle=c.Battle,Site=c.Site,Wire=c.Commands,Ui=ui,Ledger=ledger,
             Capacity=c.Capacity,Stage=c.Stage,Emit=_emit,Publish=_publish,
             Refresh=function(view,receipt){return screen.syncSharedTrophies(view,receipt);}};
+        this.m.Refusal="phase-or-screen-bind";
         if(!phase.arm("BB-COOP-ITEM-CLAIM-PHASE-QA-1",_state.Flow,cfg) ||
             !screen.bindSharedTrophies(ui,loot)) return null;
         this.m.Phase=phase;
+        this.m.Refusal="native-screen-transition";
         _tactical.setInputLocked(true);
         m.TacticalScreen.hide();
         _tactical.Tooltip.hide();
         _tactical.Cursor.setCursor(_tactical.Const.UI.Cursor.Hand);
         // Uses native JSHandle.asyncCall("show", queryData()). Native stock
         // battle end, its collection, autoloot and native leave are bypassed.
+        this.m.Refusal="native-screen-show";
         screen.show();
+        this.m.Refusal="none";
         return phase;
     }
 };

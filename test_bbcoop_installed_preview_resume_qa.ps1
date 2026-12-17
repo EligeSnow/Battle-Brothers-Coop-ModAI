@@ -3,10 +3,11 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow
 )
 $ErrorActionPreference='Stop'
-if($VerifyRaidPayout){$VerifyLatestRaid=$true}
+if($VerifyRaidPayout -or $VerifyTrophyShadow){$VerifyLatestRaid=$true}
+if($VerifyTrophyShadow -and $VerifyRaidPayout){throw 'Verify shadow trophies independently from contract payout.'}
 if($VerifyLatestRaid -and $VerifyMapMotion){throw 'Use separate checks for raid retirement and movement.'}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
@@ -42,7 +43,7 @@ foreach($role in 'A','B'){
         }
     }elseif($proof.Count -ne 1){throw 'No unique preview victory checkpoint.'}
     $read=Join-Path $source 'get_bbcoop_role_checkpoint_qa.ps1'
-    $save=& $read -Role $role -SessionTag $m.sessionTag -SessionBuild $m.sessionBuild -AllowLoopbackFixture
+    $save=& $read -Role $role -SessionTag $m.sessionTag -SessionBuild $m.sessionBuild -AllowLoopbackFixture -AllowTrophyShadowFixture:$VerifyTrophyShadow
     $records[$role]=@{Save=$save;Victory=$proof[-1].Groups[1].Value}
 }
 $a=$records.A.Save;$b=$records.B.Save
@@ -56,6 +57,9 @@ $patch=Join-Path $source 'update_campaign_scoped_resume_cold_qa.ps1'
 $motion=Join-Path $source 'test_bbcoop_preview_resume_motion_overlay_qa.ps1'
 $payoutProbe=Join-Path $source 'test_bbcoop_raid_payout_resume_overlay_qa.ps1'
 $payoutStaged=$false
+$trophyProbe=Join-Path $source 'test_bbcoop_trophy_shadow_resume_overlay_qa.ps1'
+$trophyFiles=@()
+if($VerifyTrophyShadow -and (Test-Path -LiteralPath $trophyProbe)){throw 'Refusing to overwrite an existing trophy resume probe.'}
 if($VerifyRaidPayout -and (Test-Path -LiteralPath $payoutProbe)){throw ' Refusing to overwrite an existing payout probe.'}
 $packagedResume=(Test-Path -LiteralPath $marker -PathType Leaf) -and (Test-Path -LiteralPath $patch -PathType Leaf)
 if((Test-Path -LiteralPath $motion) -or (($packagedResume) -and
@@ -128,6 +132,21 @@ try{
             $after=$after+[Environment]::NewLine+
                 '    & (Join-Path $PSScriptRoot ''test_bbcoop_raid_payout_resume_overlay_qa.ps1'') -Mod $mod'
         }
+        if($VerifyTrophyShadow){
+            foreach($name in @('test_bbcoop_trophy_shadow_resume_overlay_qa.ps1',
+                'src\scripts\coop_item_claim_cold_witness.nut','src\scripts\coop_item_claim_wire.nut')){
+                $from=Join-Path $PSScriptRoot $name
+                $to=Join-Path $source $name
+                if(!(Test-Path -LiteralPath $to)){
+                    [IO.File]::Copy($from,$to,$false)
+                    $trophyFiles+= $to
+                }elseif((Get-FileHash -LiteralPath $from).Hash -cne (Get-FileHash -LiteralPath $to).Hash){
+                    throw 'Current fixture trophy resume source differs.'
+                }
+            }
+            $after=$after+[Environment]::NewLine+
+                '    & (Join-Path $PSScriptRoot ''test_bbcoop_trophy_shadow_resume_overlay_qa.ps1'') -Mod $mod'
+        }
         $resumeScript=$resumeScript.Replace($needle,$needle+[Environment]::NewLine+$after.Replace('__RAID_TILE__',$a.LocalTile))
     }
     if($VerifyMapMotion){
@@ -153,12 +172,14 @@ try{
     $port=$udp.Client.LocalEndPoint.Port
     $udp.Dispose()
     $common=@{SessionTag=$a.SessionTag;SessionBuild=$a.SessionBuild;ExpectedSnapshot=$a.Snapshot;Port=$port;AnchorHwnd=$hwnd}
+    if($VerifyTrophyShadow){$common.TrophyShadowQA=$true}
     $env:BBCOOP_SESSION_KEY=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $active.A=Get-VerifiedResumeRun @(& $resume -Role A -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' @common) A
     $active.B=Get-VerifiedResumeRun @(& $resume -Role B -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -LocalPartnerRun $active.A.Path @common) B
     $until=[DateTime]::UtcNow.AddSeconds(110)
     do{
         $ok=0
+        $seenTrophy=@{}
         foreach($role in 'A','B'){
             $log=Join-Path $active[$role].Path 'profile\Documents\Battle Brothers\log.html'
             if(!(Test-Path -LiteralPath $log)){continue}
@@ -180,17 +201,28 @@ try{
                 }
                 if([regex]::Matches($text,$witness).Count -ne 1){continue}
             }
+            if($VerifyTrophyShadow){
+                if($text -match 'COOP_TROPHY_COLD_QA_RECEIPT_OR_ITEM'){throw $Matches[0]}
+                if($text -notmatch "COOP_TROPHY_COLD_CONFIRMED role=party_$role board=(\d+:\d+:\d+) serial=([12])(?=<)"){continue}
+                $seenTrophy[$role]=@{Board=$Matches[1];Serial=$Matches[2]}
+            }
             $w="COOP_PREVIEW_RESUME_VERIFIED role=party_$role "+$records[$role].Victory+" healthAndGear=match"
             if([regex]::Matches([string]$text,[regex]::Escape($w)+'(?=<)').Count -eq 1 -and
                 $text -match "COOP_QA_WORLD_READY_BOTH role=party_$role "){++$ok}
         }
-        if($ok -eq 2){break}
+        if($ok -eq 2){
+            if($VerifyTrophyShadow -and (!$seenTrophy.A -or !$seenTrophy.B -or
+                $seenTrophy.A.Board -cne $seenTrophy.B.Board -or $seenTrophy.A.Serial -ceq $seenTrophy.B.Serial)){
+                throw 'Roles did not receive different items from the same confirmed trophy board.'
+            }
+            break
+        }
         Start-Sleep -Milliseconds 400
     }while([DateTime]::UtcNow -lt $until)
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}
@@ -204,6 +236,6 @@ try{
     if($null -eq $oldSecret){Remove-Item Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue}else{$env:BBCOOP_SESSION_KEY=$oldSecret}
     if($form){$form.Close();$form.Dispose()}
     [IO.File]::WriteAllBytes($resume,$backup)
-    $cleanup=@($motion);if($payoutStaged){$cleanup+=@($payoutProbe)};if(!$packagedResume){$cleanup+=@($marker,$patch)}
+    $cleanup=@($motion)+$trophyFiles;if($payoutStaged){$cleanup+=@($payoutProbe)};if(!$packagedResume){$cleanup+=@($marker,$patch)}
     foreach($f in $cleanup){if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -LiteralPath $f}}
 }

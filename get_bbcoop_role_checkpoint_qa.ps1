@@ -3,10 +3,15 @@ param(
     [Parameter(Mandatory=$true)][ValidateSet('A','B')][string]$Role,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild,
-    [switch]$AllowLoopbackFixture
+    [switch]$AllowLoopbackFixture,
+    [switch]$AllowTrophyShadowFixture
 )
 $ErrorActionPreference='Stop'
 $root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
+if($AllowTrophyShadowFixture -and (!$AllowLoopbackFixture -or
+    (Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$')){
+    throw 'Trophy shadow checkpoints are isolated loopback QA only.'
+}
 $roles=Join-Path $root 'local\coop-campaign-1.5.0.15-build\role-qa'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
 $found=@()
@@ -30,7 +35,9 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
     }
     $profile=Join-Path $dir.FullName 'profile\Documents\Battle Brothers'
     $log=Join-Path $profile 'log.html'
-    $save=Join-Path $profile "savegames\bbcoop_qa_campaign_journey_$Role.sav"
+    $path=if($AllowTrophyShadowFixture){"savegames\bbcoop_qa_campaign_journey_${Role}_trophy_qa.sav"}
+          else{"savegames\bbcoop_qa_campaign_journey_$Role.sav"}
+    $save=Join-Path $profile $path
     if(!(Test-Path -LiteralPath $log -PathType Leaf) -or !(Test-Path -LiteralPath $save -PathType Leaf)){continue}
     foreach($part in @($log,$save)){
         $row=Get-Item -LiteralPath $part
@@ -39,7 +46,15 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
     $text=Get-Content -Raw -LiteralPath $log
     $frontier=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_FRONTIER role=party_$Role (F1;seed=\d+;seq=([1-9]\d*);tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3})(?=<)")
     $agree=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_AGREEMENT_PASS role=party_$Role seq=([1-9]\d*)(?=<)")
-    $write=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_SAVED role=party_$Role stem=bbcoop_qa_campaign_journey_$Role local=(-?\d+,-?\d+)(?=<)")
+    $suffix=if($AllowTrophyShadowFixture){'(?<shadow>_trophy_qa)?'}else{''}
+    $write=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_SAVED role=party_$Role stem=bbcoop_qa_campaign_journey_$Role$suffix local=(?<local>-?\d+,-?\d+)(?=<)")
+    if($AllowTrophyShadowFixture){
+        if($m.private -or $write.Count -lt 2 -or !$write[-1].Groups['shadow'].Success){continue}
+        $shadow=[regex]::Matches($text,"COOP_TROPHY_WORLD_QA_SHADOW_WRITTEN role=party_$Role seq=([1-9]\d*)(?=<)")
+        if($shadow.Count -ne 1 -or $frontier.Count -lt 2 -or
+           $shadow[0].Groups[1].Value -cne $frontier[-1].Groups[2].Value -or
+           $shadow[0].Index -ge $write[-1].Index){continue}
+    }
     # The same verified role may finish more than one battle and replace its
     # paired campaign save in order. Never use an older receipt for that file.
     if($frontier.Count -lt 1 -or $agree.Count -ne $frontier.Count -or
@@ -63,7 +78,7 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
     $found+=[pscustomobject]@{
         Role=$Role;SessionTag=$SessionTag;SessionBuild=$SessionBuild;WorldHash=$m.worldHash
         Run=$dir.FullName;Save=$save;Sha256=(Get-FileHash -LiteralPath $save).Hash
-        Snapshot=$frontier[-1].Groups[1].Value;LocalTile=$write[-1].Groups[1].Value;Generation=2
+        Snapshot=$frontier[-1].Groups[1].Value;LocalTile=$write[-1].Groups['local'].Value;Generation=2
     }
 }
 if($found.Count -ne 1){throw 'There is no unique finished checkpoint for this role, session and build.'}

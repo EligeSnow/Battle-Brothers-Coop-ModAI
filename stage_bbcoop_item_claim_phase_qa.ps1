@@ -36,8 +36,27 @@ $b=@'
 							// item settlement and hand a validated plan to world return.
 							// Any missing or ambiguous result holds this layer.
 							local phase="FROZEN";
-							try { if (!("CoopTrophyFrozenLogged" in state)) phase=root.CoopTrophyReturnQA.tick(root,this,state); }
-							catch (_) {}
+							try
+							{
+								if (!("CoopTrophyServices" in state))
+								{
+									// Engine globals resolve in the owning script environment,
+									// not by indexing a TacticalState instance from another module.
+									state.CoopTrophyServices <- {
+										m=this.m, Stash=this.World.Assets.getStash(), Tactical=this.Tactical,
+										Const=this.Const, IO=this.IO, Time=this.Time, Tooltip=this.Tooltip, Cursor=this.Cursor,
+										new=function(path){return this.new(path);}.bindenv(this),
+										setInputLocked=function(value){this.setInputLocked(value);}.bindenv(this),
+										isInLoadingScreen=function(){return this.isInLoadingScreen();}.bindenv(this),
+										tactical_combat_result_screen_onQueryCombatInformation=
+											function(){return this.tactical_combat_result_screen_onQueryCombatInformation();}.bindenv(this),
+										logWarning=function(message){this.logWarning(message);}.bindenv(this)
+									};
+								}
+								if (!("CoopTrophyFrozenLogged" in state))
+									phase=root.CoopTrophyReturnQA.tick(root,state.CoopTrophyServices,state);
+							}
+							catch (e) { this.logWarning("COOP_TROPHY_LOCATION_QA_EXCEPTION "+e); }
 							if (phase!="READY")
 							{
 								if (phase!="WAIT" && !("CoopTrophyFrozenLogged" in state))

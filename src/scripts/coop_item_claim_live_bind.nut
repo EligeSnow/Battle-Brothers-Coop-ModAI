@@ -1,0 +1,106 @@
+// Native UI Bind callback for the isolated v9 trophy provider. It does not
+// call onBattleEnded/gatherLoot/gatherBrothers or edit the campaign Stash.
+this.coop_item_claim_live_bind <- {
+    m={ C=null, Phase=null },
+
+    function configure(_marker,_cfg)
+    {
+        if(this.m.C!=null || _marker!="BB-COOP-ITEM-CLAIM-LIVE-BIND-QA-1" ||
+           typeof _cfg!="table") return false;
+        foreach(k in ["Role","Seed","Battle","Site","Codec","Commands","Capacity","Stage","OwnedObjects"])
+            if(!(k in _cfg)) return false;
+        local host=_cfg.Role=="party_A";
+        if((!host && _cfg.Role!="party_B") || !_cfg.Commands.key(_cfg.Seed,_cfg.Battle,_cfg.Site) ||
+            _cfg.Codec==null || !_cfg.Codec.m.Ready || typeof _cfg.Capacity!="function" ||
+            typeof _cfg.Stage!="function" || typeof _cfg.OwnedObjects!="array" ||
+            (!host && _cfg.OwnedObjects.len()!=0)) return false;
+        this.m.C=_cfg;
+        return true;
+    },
+
+    function displays(_rows)
+    {
+        local c=this.m.C, codec=c.Codec, original={}, seen={}, out=[];
+        foreach(item in c.OwnedObjects)
+        {
+            if(item==null) return null;
+            original[""+item.getInstanceID()] <- true;
+        }
+        foreach(i,row in _rows)
+        {
+            // Fixed catalogue path, never constructed from raw peer text.
+            if(!codec.validRow(row,i+1)) return null;
+            local item=codec.m.Factory("scripts/items/"+codec.Paths[row.Type-1]);
+            if(item==null) return null;
+            local id=""+item.getInstanceID();
+            // Check before writing the decorative condition so a mistaken
+            // singleton stock factory cannot mutate the actual trophy.
+            if(id in original || id in seen) return null;
+            local proto=codec.m.Sense(item);
+            if(!codec.measured(proto) || !codec.sameType(proto,codec.m.Catalog[row.Type-1]) ||
+                !codec.m.Write(item,row.HP,row.Ammo) || !codec.matches(codec.m.Sense(item),row)) return null;
+            seen[id] <- true;
+            out.push(item);
+        }
+        return out;
+    },
+
+    function bind(_tactical,_state,_doc,_rows,_emit,_publish)
+    {
+        local c=this.m.C;
+        if(c==null || this.m.Phase!=null || _tactical==null || _state==null ||
+            _state.Role!=c.Role || _state.Encounter!=c.Battle || _state.Opponent!=c.Site ||
+            !("LocationResult" in _state) || !("Flow" in _state) || !_state.Flow.m.Closed ||
+            typeof _emit!="function" || typeof _publish!="function" ||
+            typeof _rows!="array" || _rows.len()<1 || _rows.len()>32 ||
+            c.Codec.encode(c.Seed,c.Battle,c.Site,_rows)!=_doc) return null;
+        if(c.Role=="party_A")
+        {
+            local captured=c.Codec.capture(c.OwnedObjects);
+            if(captured==null || c.Codec.encode(c.Seed,c.Battle,c.Site,captured.Rows)!=_doc) return null;
+        }
+        local m=_tactical.m, screen=m.TacticalCombatResultScreen, loot=m.CombatResultLoot;
+        if(screen==null || loot==null || screen.m.JSHandle==null ||
+            screen.isVisible() || screen.isAnimating() || !loot.isResizable() || !loot.isEmpty() ||
+            m.MenuStack.hasBacksteps() || _tactical.isInLoadingScreen() ||
+            m.TacticalScreen==null || m.StrategicProperties!=null && m.StrategicProperties.IsArenaMode)
+            return null;
+        // Exact stock listener, and only its side-effect-free victory branch.
+        local victory=_tactical.Const.Tactical.CombatResult, native=_tactical.Tactical.Entities.getCombatResult();
+        if(native!=victory.EnemyDestroyed && native!=victory.EnemyRetreated) return null;
+        local summary=_tactical.tactical_combat_result_screen_onQueryCombatInformation();
+        if(summary==null || summary.result!="win" || !summary.loot || summary.arena) return null;
+        local role=c.Role, keys=c.Seed+":"+c.Battle+":"+c.Site, ledger=null, initial=null;
+        if(role=="party_A")
+        {
+            ledger=this.new("scripts/coop_item_claim_ledger");
+            if(!ledger.arm("BB-COOP-ITEM-CLAIMS-PROTOTYPE-1",c.Codec,c.Seed,c.Battle,c.Site,_doc)) return null;
+            initial=ledger.snapshot();
+        }
+        else
+        {
+            local slots=[];
+            foreach(row in _rows) slots.push({Serial=row.Serial,Status="AVAILABLE",Owner=null});
+            initial={Board=keys,Revision=0,Slots=slots};
+        }
+        local objects=this.displays(_rows);
+        if(objects==null) return null;
+        local phase=this.new("scripts/coop_item_claim_phase"), ui=this.new("scripts/coop_item_claim_screen");
+        if(!ui.arm("BB-COOP-ITEM-CLAIM-SCREEN-QA-1",keys,role,objects,loot,
+            phase.pick.bindenv(phase),phase.leave.bindenv(phase)) || !ui.showSnapshot(initial)) return null;
+        local cfg={Role=role,Seed=c.Seed,Battle=c.Battle,Site=c.Site,Wire=c.Commands,Ui=ui,Ledger=ledger,
+            Capacity=c.Capacity,Stage=c.Stage,Emit=_emit,Publish=_publish,
+            Refresh=function(view,receipt){return screen.syncSharedTrophies(view,receipt);}};
+        if(!phase.arm("BB-COOP-ITEM-CLAIM-PHASE-QA-1",_state.Flow,cfg) ||
+            !screen.bindSharedTrophies(ui,loot)) return null;
+        this.m.Phase=phase;
+        _tactical.setInputLocked(true);
+        m.TacticalScreen.hide();
+        _tactical.Tooltip.hide();
+        _tactical.Cursor.setCursor(_tactical.Const.UI.Cursor.Hand);
+        // Uses native JSHandle.asyncCall("show", queryData()). Native stock
+        // battle end, its collection, autoloot and native leave are bypassed.
+        screen.show();
+        return phase;
+    }
+};

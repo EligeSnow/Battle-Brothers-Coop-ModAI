@@ -10,6 +10,14 @@ this.coop_item_claim_result_screen <- this.inherit("scripts/ui/screens/tactical/
         return true;
     },
 
+    function onQueryStatistics()
+    {
+        if(this.m.CoopClaimScreen==null) return this.tactical_combat_result_screen.onQueryStatistics();
+        // The extra view does not run gatherBrothers, alter battle statistics,
+        // or invoke the stock achievement-granting conversion.
+        return [];
+    },
+
     function onSwapItem(_data)
     {
         local a=this.m.CoopClaimScreen;
@@ -26,13 +34,13 @@ this.coop_item_claim_result_screen <- this.inherit("scripts/ui/screens/tactical/
     {
         if (this.m.CoopClaimScreen==null) return this.tactical_combat_result_screen.onLootAllItemsButtonPressed();
         // The stock bulk callback never owns a shared item.
-        return null;
+        return {};
     },
 
     function onDestroyItem(_data)
     {
         if (this.m.CoopClaimScreen==null) return this.tactical_combat_result_screen.onDestroyItem(_data);
-        return null;
+        return {};
     },
 
     function onLeaveButtonPressed()

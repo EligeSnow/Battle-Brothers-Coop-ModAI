@@ -1,7 +1,7 @@
 // Opt-in staging only: personal contracts take the unchanged native path.
 // The coordinator supplies a fresh policy+transport; does not hook automatically.
 this.coop_shared_bandit_acceptance <- {
-    m={Policy=null, Runtime=null, World=null, Frontier=null, Candidate=null, LocalChoice=null},
+    m={Policy=null, Runtime=null, World=null, Frontier=null, Candidate=null, LocalChoice=null, Activated=null},
 
     function preview(_c)
     {
@@ -64,7 +64,7 @@ this.coop_shared_bandit_acceptance <- {
         local p=this.m.Policy;
         if (p.objectiveKey(p.stockObjective(_witness.Contract)) != p.m.Key) return null;
         local accepted=p.acceptLocal(this.m.Runtime,true,_witness.Objective);
-        if (accepted != null) this.m.LocalChoice=accepted;
+        if (accepted != null) {this.m.LocalChoice=accepted; this.m.Activated=_witness.Contract;}
         return accepted;
     },
 
@@ -82,7 +82,9 @@ this.coop_shared_bandit_acceptance <- {
     // post-accept activation, both scope states, and no existing assignment.
     function bindAfterPeerActivation(_peerActivated)
     {
-        return _peerActivated == true && this.m.LocalChoice != null && this.m.Frontier() &&
+        return _peerActivated == true && this.m.LocalChoice != null && this.m.Frontier() && this.m.Activated != null &&
+            this.m.World.Contracts.getActiveContract() == this.m.Activated &&
             this.m.Policy.bindLocalContract(this.m.Runtime,this.m.World);
     }
 };
+

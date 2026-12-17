@@ -1,11 +1,16 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers)
 $ErrorActionPreference='Stop'
 if($VerifyKitActions){$VerifyCombatInputs=$true}
 if($VerifyAbort -or $VerifyWait){$RunGameActions=$true}
 if($RequireMapClick){$VerifyStockContract=$true}
 if($VerifyStockContract -or $VerifyLocationSafety){$VerifyReportedMap=$true}
 if($RequireCasualty -or $VerifyReportedMap){$RunCheckpoint=$true}
+if($VerifyLocationWanderers){$VerifyLocationCombat=$true}
+if($VerifyLocationCombat){$VerifyLocationAdmission=$true}
+if($VerifyLocationAdmission){$VerifyLocationMap=$true}
+if($VerifyLocationMap){$VerifyLocationPlan=$true}
+if($VerifyLocationPlan){$RunCheckpoint=$true}
 if($RunCheckpoint -or $VerifyFullRoute -or $VerifyTacticalClick -or $VerifyCombatInputs){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
@@ -173,6 +178,51 @@ if($VerifyWait){
         if($witness.Count -eq 2){break}
 '@
 }
+if($VerifyLocationPlan){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@"
+            if(`$h -match 'LOCATION_PLAN_QA_[A-Z_]+[^<]*'){throw `$Matches[0]}
+            `$location=[regex]::Matches(`$h,"COOP_LOCATION_PLAN_PASS role=party_`$s ([^<]+)(?=<)")
+            if(`$location.Count -ne 1){continue}
+"@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)','$witness+=($location[0].Groups[1].Value+"|"+$mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
+}
+if($VerifyLocationMap){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'LOCATION_MAP_QA_[A-Z_]+[^<]*'){throw $Matches[0]}
+            $layout=[regex]::Matches($h,"COOP_LOCATION_MAP_PASS role=party_$s ([^<]+)(?=<)")
+            if($layout.Count -ne 1){continue}
+'@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=($location[0].Groups[1].Value+', '$witness+=($layout[0].Groups[1].Value+"|"+$location[0].Groups[1].Value+')
+}
+if($VerifyLocationAdmission){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'LOCATION_ADMISSION_QA_[A-Z_]+[^<]*'){throw $Matches[0]}
+            $scopeRaid=[regex]::Matches($h,"COOP_LOCATION_ADMISSION_PASS role=party_$s (encounter=\d+ opponent=\d+)(?=<)")
+            if($scopeRaid.Count -ne 1){continue}
+'@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=($layout[0].Groups[1].Value+', '$witness+=($scopeRaid[0].Groups[1].Value+"|"+$layout[0].Groups[1].Value+')
+}
+if($VerifyLocationCombat){
+    $proof=$proof.Replace('COOP_LOCATION_MAP_PASS','COOP_LOCATION_SIEGE_SPAWN_PASS')
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@"
+            if(`$h -match 'LOCATION_SIEGE_(?!SPAWN_PASS\b|COMBAT_PASS\b)[A-Z_]+[^<]*'){throw `$Matches[0]}
+            `$combat=[regex]::Matches(`$h,"COOP_LOCATION_SIEGE_COMBAT_PASS role=party_`$s ([^<]+)(?=<)")
+            if(`$combat.Count -ne 1){continue}
+"@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=($scopeRaid[0].Groups[1].Value+', '$witness+=($combat[0].Groups[1].Value+"|"+$scopeRaid[0].Groups[1].Value+')
+}
+if($VerifyLocationWanderers){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'COOP_WANDERING_NPC_QA_(?:TIMEOUT|SOURCE|SPAWN|MARKER_HAS_AUTHORITY)[^<]*'){throw $Matches[0]}
+            if(($s -ceq "A" -and $h -notmatch 'COOP_WANDERING_NPC_QA_HOST_MOVED(?=<)') -or
+                ($s -ceq "B" -and $h -notmatch 'COOP_WANDERING_NPC_QA_GUEST_RENDERED allFamilies=1 movedSameMarker=1 inert=1(?=<)')){continue}
+'@+[Environment]::NewLine+$marker)
+}
 $proof=$proof.Replace('$verifyLocationSafe',$(if($VerifyLocationSafety){'$true'}else{'$false'}))
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($RequireMapClick -or $VerifyTacticalClick){
@@ -195,6 +245,19 @@ try{
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
             ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})+$(if($VerifyCombatInputs){' -VerifyCombatInputs'}else{''})+$(if($VerifyKitActions){' -VerifyKitActions'}else{''})+$(if($VerifyAbort){' -VerifyAbort'}else{''})+$(if($VerifyWait){' -VerifyWait'}else{''})+$(if($VerifyLocationSafety){' -VerifyLocationSafety'}else{''})))
+        if($VerifyLocationCombat){
+            $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
+              ('    & (Join-Path $PSScriptRoot ''test_bbcoop_location_combat_overlay_qa.ps1'') $mod'+$(if($VerifyLocationWanderers){' -VerifyWanderers'}else{''})))
+        }
+        if($VerifyLocationPlan){
+            $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
+              ('    & (Join-Path $PSScriptRoot ''test_bbcoop_location_plan_overlay_qa.ps1'') $mod'+$(if($VerifyLocationMap){' -VerifyMap'}else{''})+$(if($VerifyLocationAdmission){' -VerifyAdmission'}else{''})))
+        }
+        if($VerifyLocationWanderers){
+            $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
+              '    & (Join-Path $PSScriptRoot ''update_campaign_live_wanderers_overlay_qa.ps1'') $mod'+[Environment]::NewLine+
+              '    & (Join-Path $PSScriptRoot ''test_bbcoop_live_wanderers_observation_overlay_qa.ps1'') $mod')
+        }
         if($RunCheckpoint -and !$nativeCheckpoint){
             [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
             $checkpointProbeStaged=$true

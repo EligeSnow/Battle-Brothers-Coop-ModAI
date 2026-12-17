@@ -30,7 +30,28 @@ this.coop_location_tactical_map <- {
         props.IsAttackingLocation=true;
         props.LocationTemplate=interior;
         props.TerrainTemplate=templates[_plan.Terrain];
-        local terrainMap=this.MapGen.get(props.TerrainTemplate), building=this.MapGen.get(ok.Template);
+        return this.paint(_plan,_seed,props);
+    },
+
+    // Separate entry: only an admitted stock Nomad contract may prepare
+    // this scene. The generic brigand plan decoder and route stay unchanged.
+    function generateNomad(_match,_catalog,_sender,_wire)
+    {
+        local adapter=this.new("scripts/coop_nomad_tactical_parameters");
+        local plan=adapter.prepare(_match,_catalog,_sender,_wire);
+        if (plan==null) return null;
+        local props=this.Const.Tactical.CombatInfo.getClone();
+        props.Tile=plan.Tile;
+        props.IsAttackingLocation=true;
+        props.LocationTemplate=plan.Locale;
+        props.TerrainTemplate=plan.TerrainTemplate;
+        return this.paint(plan,plan.Seed,props);
+    },
+
+    function paint(_plan,_seed,props)
+    {
+        local interior=props.LocationTemplate;
+        local terrainMap=this.MapGen.get(props.TerrainTemplate), building=this.MapGen.get(interior.Template[0]);
         if (terrainMap == null || building == null) return null;
         local w=terrainMap.getMinX(), h=terrainMap.getMinY();
         if (w < 20 || h < 20 || w > 96 || h > 96 ||

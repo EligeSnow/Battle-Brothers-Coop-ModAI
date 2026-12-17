@@ -1,15 +1,15 @@
 // Stock desert tent scene descriptor. Called only after mutual agreement on
 // the ordinary contract. This function does not resize or start a battle.
 this.coop_nomad_tactical_parameters <- {
-    function prepare(_match, _localCatalog, _wire)
+    function prepare(_match, _localCatalog, _sender, _wire)
     {
         if (_match==null || !_match.matched() ||
             _localCatalog==null || !("Nomad" in _localCatalog) || !_localCatalog.Nomad)
             return null;
         local _probe=_match.m.Profile.probe(_match.m.World,_match.m.Contract);
         if (_probe==null || _match.m.Site!=_probe.Site || _match.projection(_probe)!=_match.m.Snapshot) return null;
-        local codec=this.new("scripts/coop_hostile_troop_manifest");
-        local rows=codec.decode(_wire,_match.m.Offer,_localCatalog);
+        local offer=this.new("scripts/coop_nomad_defender_offer");
+        local rows=offer.resolve(_match,_localCatalog,_sender,_wire);
         if (rows==null || rows.len()<1 || rows.len()>24) return null;
         local s=_probe.Scene, tile=_probe.Site.getTile();
         if (tile==null || tile.TacticalType!=s.Terrain || tile.Coords.X!=_probe.Objective.TX ||

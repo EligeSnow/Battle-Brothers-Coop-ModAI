@@ -1,0 +1,5 @@
+# Штатное окно общего контракта / Stock shared contract menu
+
+В изолированных ролях обычное окно контракта получило явное приглашение и отдельное принятие общего задания. Оба клиента одного ПК дошли до настоящего предложения, раздельно вызвали штатные обработчики кнопок и активировали тот же контракт «Прогнать бандитов». Обычная личная кнопка не заменялась. Для сетевой передачи использовался мост с обычными именами функций, без QA-команд. Прогон проверяет вызов обработчиков и двустороннее принятие, не ручные клики, внешний вид, бой из этого окна или Setup.
+
+Two clients on one PC activated the same existing stock Drive Off Brigands contract through explicit invitation and shared-acceptance actions on the stock event screen. The ordinary personal option remains present. The isolated exercise calls real screen handlers, and uses the bridge compiled with release-facing names rather than QA bindings. It verifies activation, not physical mouse input, visual QA, a battle launched from this UI, or an installer.

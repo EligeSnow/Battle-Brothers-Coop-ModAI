@@ -116,6 +116,7 @@ this.coop_scoped_battle_driver <- {
     function stop( _root )
     {
         if (this.m.Stopped || this.m.Input == null) return;
+        this.m.Controls.m.Step.stop();
         local f=this.m.Input;
         if ("CoopQAMoveIntent" in _root && _root.CoopQAMoveIntent == f.Move) delete _root.CoopQAMoveIntent;
         if ("CoopQAEndTurnIntent" in _root && _root.CoopQAEndTurnIntent == f.Turn) delete _root.CoopQAEndTurnIntent;

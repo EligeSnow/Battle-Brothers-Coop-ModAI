@@ -11,11 +11,30 @@ if ((Split-Path -Leaf $root) -cne 'mod' -or
 foreach($d in @($root,$roleDir,(Split-Path -Parent $roleDir),(Join-Path $root 'scripts'))){
     if((Get-Item -LiteralPath $d).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected co-op role directory.'}
 }
-$files=& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1')
+$files=@(& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))
+$enableDeparture=$files -ccontains 'scoped-v9-departure.marker'
+if($enableDeparture -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-preview-mixed.marker') -PathType Leaf)){
+    throw 'Disengagement support needs the reviewed mixed preview encounter.'
+}
 foreach($relative in $files){
     if(!$relative.StartsWith('src\scripts\',[StringComparison]::Ordinal)){continue}
     $from=Join-Path $PSScriptRoot $relative
-    $to=Join-Path $root ('scripts\'+[IO.Path]::GetFileName($from))
+    $name=[IO.Path]::GetFileName($from)
+    $to=Join-Path $root ('scripts\'+$name)
+    if($name -ceq 'coop_scoped_departure_thug.nut'){
+        if(!$enableDeparture){continue}
+        $folder=Join-Path $root 'scripts'
+        foreach($part in 'entity','tactical','enemies'){
+            $folder=Join-Path $folder $part
+            if(!(Test-Path -LiteralPath $folder)){ $null=New-Item -ItemType Directory -Path $folder }
+            $dir=Get-Item -LiteralPath $folder
+            if(!$dir.PSIsContainer -or ($dir.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+                throw 'Redirected co-op enemy script folder.'
+            }
+        }
+        $to=Join-Path $folder $name
+        if(Test-Path -LiteralPath $to){throw 'Duplicate scoped disengagement enemy script.'}
+    }
     if((Get-Item -LiteralPath $from).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected scoped preview source.'}
     [IO.File]::Copy($from,$to,$true)
 }
@@ -35,6 +54,22 @@ $t=[IO.File]::ReadAllText($tf).Replace([string][char]13,'')
 function Replace-One([string]$Text,[string]$Old,[string]$New) {
     if([regex]::Matches($Text,[regex]::Escape($Old)).Count -ne 1){throw "Scoped preview seam differs: $Old"}
     $Text.Replace($Old,$New)
+}
+if($enableDeparture){
+    $scene=Get-Item -LiteralPath (Join-Path $root 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut')
+    if($scene.PSIsContainer -or ($scene.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'Redirected scoped disengagement encounter.'
+    }
+    $c=[IO.File]::ReadAllText($scene.FullName).Replace([string][char]13,'')
+    $a='        local enemy = this.Tactical.spawnEntity(plan.EnemyScript,12,15-12/2);'
+    $b=@"
+        local enemy = this.Tactical.spawnEntity("scripts/entity/tactical/enemies/coop_scoped_departure_thug",12,15-12/2);
+        if (enemy == null || !("coopHasDepartureWitness" in enemy) || !enemy.coopHasDepartureWitness())
+            throw "scoped-preview-departure-enemy-not-ready";
+        this.logInfo("COOP_PREVIEW_DEPARTURE_READY role="+plan.Role);
+"@
+    $c=Replace-One $c $a $b
+    [IO.File]::WriteAllText($scene.FullName,$c)
 }
 $a='		_root.CoopScopedNative <- { Role=_s.Role, Encounter=view.B.Id, Opponent=src.HostID, Noted=false };'
 $b=@'

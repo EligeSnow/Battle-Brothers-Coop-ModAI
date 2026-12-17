@@ -109,7 +109,7 @@ this.coop_scoped_player_controls <- {
             this.m.Busy != null || _tactical.Entities.isCombatFinished()) return null;
         local codec=this.new("scripts/coop_encounter_snapshot"), f=codec.pieces(_wire,59);
         local kind=null, nonceAt=null, targetAt=null, skill=null;
-        if (f.len() == 10 && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
+        if ((f.len() == 10 || f.len() == 11) && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
         else if ((f.len() == 11 || f.len() == 13) && f[0] == "SA1" && f[6].find("skill=") == 0)
         {
             kind="melee"; nonceAt=5; targetAt=8; skill=f[6].slice(6);
@@ -156,7 +156,7 @@ this.coop_scoped_player_controls <- {
         local order=this.verify(_wire,_tactical,_const);
         if (order == null) return false;
         local q=order.Query, ok=false;
-        if (order.Kind == "move") ok=this.m.Step.begin(q,_wire,_tactical,_const,_time);
+        if (order.Kind == "move") ok=this.m.Step.begin(q,_wire,_tactical,_const,_time,_fixtureSeed);
         if (order.Kind == "turn" || order.Kind == "wait")
         {
             if (order.Kind == "wait" && _fixtureSeed != null) _fixtureSeed(_wire);
@@ -188,7 +188,7 @@ this.coop_scoped_player_controls <- {
         if (_time.getRealTimeF()-busy.At > 10.0) throw "scoped-control-timeout kind="+busy.Order.Kind;
         local order=busy.Order, after=null;
         if (order.Kind == "swap" || order.Kind == "reload") after=order.KitResult;
-        if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time);
+        if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time,_const);
         if (order.Kind == "turn" || order.Kind == "wait") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies,_const);
         if (order.Kind == "retreat") after=this.m.Retreat.next(_tactical,this.m.Ctx);
         if (order.Kind == "melee")

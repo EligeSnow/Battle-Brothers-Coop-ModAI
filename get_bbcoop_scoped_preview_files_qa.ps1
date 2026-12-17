@@ -27,3 +27,13 @@
 'src\scripts\coop_tactical_roster_manifest.nut'
 'src\scripts\coop_tactical_gear_result.nut'
 'src\scripts\coop_tactical_kit_state.nut'
+'src\scripts\coop_scoped_departure_thug.nut'
+$zoc=Join-Path $PSScriptRoot 'scoped-v9-departure.marker'
+if(Test-Path -LiteralPath $zoc){
+    $item=Get-Item -LiteralPath $zoc -Force
+    if($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       [IO.File]::ReadAllText($item.FullName).Trim() -cne 'BB-COOP-SCOPED-V9-DEPARTURE-1'){
+        throw 'Invalid co-op disengagement preview marker.'
+    }
+    'scoped-v9-departure.marker'
+}

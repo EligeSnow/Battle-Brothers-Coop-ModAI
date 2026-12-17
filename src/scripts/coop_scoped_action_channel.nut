@@ -117,7 +117,7 @@ this.coop_scoped_action_channel <- {
         local p=_report.After, kind=_report.Kind;
         if (kind == "swap") return p.AP+","+p.Fat+","+p.Main+","+p.Spare;
         if (kind == "reload") return p.AP+","+p.Fat+","+p.Ammo;
-        if (kind == "move") return p.X+","+p.Y+","+p.AP+","+p.Fat;
+        if (kind == "move") return p.X+","+p.Y+","+p.AP+","+p.Fat+("Reaction" in p ? ","+p.Reaction : "");
         if (kind == "melee")
             return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+
                 ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "");

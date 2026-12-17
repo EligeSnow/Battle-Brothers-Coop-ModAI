@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Подход в бою / Tactical approach
+
+- RU: Вместо ограничения одной клеткой кооп проверяет весь достижимый маршрут и расход очков действия. Через игровой обработчик хост прошёл две клетки и атаковал; оба клиента подтвердили одинаковую позицию, остаток очков действия и усталость. Уход из зоны контроля с ответным ударом в этот тест не входит.
+- EN: Co-op validates a complete reachable route and its action-point cost instead of limiting commands to one hex. The host moved two hexes through the game handler and attacked; both clients agreed on position, remaining action points, and fatigue. Disengagement with a free strike was not part of this test.
+
 ## Карта после боя и перезапуск / Map after combat and restart
 
 - RU: На двух клиентах одного ПК после общей победы оба игрока вошли в город и вышли из него, видели отряд напарника и снова смогли двигаться на общей скорости ×1. После перезапуска контрольной точки у гостя восстановились именно три выживших бойца. Взятие обычного контракта и два физических ПК не проверены.

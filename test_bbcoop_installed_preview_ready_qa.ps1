@@ -1,8 +1,8 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute)
 $ErrorActionPreference='Stop'
-if($RequireCasualty){$RunCheckpoint=$true}
-if($RunCheckpoint){$RunGameActions=$true}
+if($RequireCasualty -or $VerifyReportedMap){$RunCheckpoint=$true}
+if($RunCheckpoint -or $VerifyFullRoute){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -89,6 +89,23 @@ if($mixed){
     $proof=$proof.Replace('$witness+=$victory[0].Groups[1].Value','$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
     $proof=$proof.Replace('$witness+=$scope[0].Groups[1].Value','$witness+=($mixedProof[0].Groups[1].Value+"|"+$scope[0].Groups[1].Value)')
 }
+if($VerifyReportedMap){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'PREVIEW_REPORTED_MAP_QA_[A-Z_]+[^<]*'){throw $Matches[0]}
+            if($h -notmatch "COOP_PREVIEW_REPORTED_MAP_PASS role=party_$s speed=1 movedAfterTown=1 remote=1(?=<)"){continue}
+'@+[Environment]::NewLine+$marker)
+}
+if($VerifyFullRoute){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'PREVIEW_FULL_ROUTE_NO_AVAILABLE_TARGET'){throw 'Host could not submit a native two-hex route.'}
+            $walk=[regex]::Matches($h,"COOP_PREVIEW_FULL_ROUTE_PASS role=party_$s (tile=\d+,\d+ ap=\d+ fat=\d+)(?=<)")
+            if($walk.Count -ne 1){continue}
+'@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=$victory[0].Groups[1].Value','$witness+=($walk[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
+    $proof=$proof.Replace('$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)','$witness+=($walk[0].Groups[1].Value+"|"+$mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
+}
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 $code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
@@ -104,7 +121,7 @@ try{
         if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
-            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})))
+            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})))
         if($RunCheckpoint -and !$nativeCheckpoint){
             [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
             $checkpointProbeStaged=$true

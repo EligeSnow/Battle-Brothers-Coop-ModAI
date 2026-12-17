@@ -103,7 +103,7 @@ this.coop_scoped_player_controls <- {
             this.m.Busy != null || _tactical.Entities.isCombatFinished()) return null;
         local codec=this.new("scripts/coop_encounter_snapshot"), f=codec.pieces(_wire,59);
         local kind=null, nonceAt=null, targetAt=null, skill=null;
-        if (f.len() == 9 && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
+        if (f.len() == 10 && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
         else if ((f.len() == 11 || f.len() == 13) && f[0] == "SA1" && f[6].find("skill=") == 0)
         {
             kind="melee"; nonceAt=5; targetAt=8; skill=f[6].slice(6);

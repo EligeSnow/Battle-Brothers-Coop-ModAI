@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -93,6 +93,56 @@ if($t.Contains($route.Replace([string][char]13,''))){
     $b=$b.Replace('local outcome=state.Driver.tick','local outcome=routed ? null : state.Driver.tick')
 }
 $t=Replace-One $t $a $b
+if($VerifyFullRoute){
+    $start=@'
+						local q=controls.query(current,current,1,tile,null);
+						if (q != null)
+'@
+    $patched=@'
+						local q=controls.query(current,current,1,tile,null);
+						if (q != null && state.Role == "party_A" && !("PreviewFullRouteSent" in state))
+						{
+							local selected=null, best=9999;
+							for (local d=0; d<6; ++d)
+							{
+								if (!own.hasNextTile(d)) continue;
+								local n=own.getNextTile(d);
+								for (local e=0; e<6; ++e)
+								{
+									if (!n.hasNextTile(e)) continue;
+									local dest=n.getNextTile(e);
+									if (own.getDistanceTo(dest) != 2) continue;
+									local dist=dest.getDistanceTo(tile);
+									if (dist >= best) continue;
+									local request=controls.query(current,current,1,dest,null);
+									local wire=controls.proposal("move",request,this.Tactical,this.Const);
+									if (wire == null || wire.find(";path=2,") == null) continue;
+									selected=dest;
+									best=dist;
+								}
+							}
+							if (selected == null || !this.coopConfirmMoveFromUI(current,selected))
+								throw "PREVIEW_FULL_ROUTE_NO_AVAILABLE_TARGET";
+							state.PreviewFullRouteSent <- true;
+							sent=true;
+						}
+						if (q != null && !sent)
+'@
+    $t=Replace-One $t $start $patched
+    $mark='					if (outcome != null)'
+    $proof=@'
+					if (outcome != null && outcome.Kind == "move" &&
+						outcome.Order.Query.Owner == "party_A" &&
+						outcome.Order.Wire.find(";path=2,") != null && !("PreviewFullRouteProof" in state))
+					{
+						state.PreviewFullRouteProof <- true;
+						this.logInfo("COOP_PREVIEW_FULL_ROUTE_PASS role="+state.Role+" tile="+
+							outcome.After.X+","+outcome.After.Y+" ap="+outcome.After.AP+" fat="+outcome.After.Fat);
+					}
+					if (outcome != null)
+'@
+    $t=Replace-One $t $mark $proof
+}
 if($RequireCasualty){
     $line='                    if (!("PreviewProbeAt" in state)) state.PreviewProbeAt <- this.Time.getRealTimeF();'.Replace('    ',[string][char]9)
     $forced=@'
@@ -139,3 +189,95 @@ if($RequireCasualty){
     $t=Replace-One $t $marker ($proof.Replace([string][char]13,''))
 }
 [IO.File]::WriteAllText($f,$t)
+
+if($VerifyReportedMap){
+    $w=Join-Path $root 'scripts\states\world_state.nut'
+    $world=[IO.File]::ReadAllText($w).Replace([string][char]13,'')
+    $a='		this.coopUpdateMapClockAndCompany(rootCold);'
+    $b=@'
+		this.coopUpdateMapClockAndCompany(rootCold);
+		this.coopReportedMapProbe(rootCold);
+'@
+    $world=Replace-One $world $a $b
+    $a='	function coopUpdateMapClockAndCompany( _root )'
+    $b=@'
+	function coopReportedMapProbe( _root )
+	{
+		if (!("CoopScopedNative" in _root) || !this.coopLivePreviewWorld(_root)) return;
+		local s=_root.CoopScopedNative;
+		if (!("ReportQA" in s))
+			s.ReportQA <- { At=this.Time.getRealTimeF(), Stage=0, InitialTile=null, Goal=null };
+		local p=s.ReportQA;
+		if (p.Stage == 5) return;
+		if (this.Time.getRealTimeF()-p.At > 28.0) throw "PREVIEW_REPORTED_MAP_QA_TIMEOUT stage="+p.Stage;
+		local player=this.getPlayer(), localTile=player.getTile();
+		if (p.Stage == 0)
+		{
+			if (this.Time.getRealTimeF()-p.At < 3.0) return;
+			// Give each client an old 2x preference before resuming.
+			this.m.LastWorldSpeedMult=2.0;
+			if (s.Role == "party_A") this.setNormalTime();
+			p.Stage=1;
+		}
+		if (p.Stage == 1)
+		{
+			if (_root.coopNativeWorldPauseState() != "RUNNING" || this.isPaused()) return;
+			if (this.World.getSpeedMult() != 1.0) throw "PREVIEW_REPORTED_MAP_QA_SPEED";
+			local remote=this.m.CoopWorldSync.getRemoteEntity();
+			if (remote == null || !remote.isAlive() || remote.getTile() == null) return;
+			local near=null, dist=999999999.0;
+			foreach(town in this.World.EntityManager.getSettlements())
+			{
+				local d=player.getDistanceTo(town);
+				if (d < dist && town.isEnterable()){near=town;dist=d;}
+			}
+			if (near == null || !this.enterLocation(near)) throw "PREVIEW_REPORTED_MAP_QA_ENTER";
+			p.Stage=2;
+			this.logInfo("COOP_PREVIEW_MAP_TOWN_ENTERED role="+s.Role);
+			return;
+		}
+		if (p.Stage == 2)
+		{
+			if (!this.m.WorldTownScreen.isVisible() || this.m.WorldTownScreen.isAnimating()) return;
+			if (!this.m.IsGameAutoPaused) throw "PREVIEW_REPORTED_MAP_QA_TOWN_NOT_PAUSED";
+			this.town_screen_main_dialog_module_onLeaveButtonClicked();
+			p.Stage=3;
+			return;
+		}
+		if (p.Stage == 3)
+		{
+			if (this.m.MenuStack.hasBacksteps() || this.m.IsGameAutoPaused || this.isPaused()) return;
+			p.InitialTile=localTile.ID;
+			local nav=this.World.getNavigator(), opt=nav.createSettings();
+			opt.ActionPointCosts=this.Const.World.TerrainTypeNavCost;
+			opt.RoadMult=1.0/this.Const.World.MovementSettings.RoadMult;
+			foreach(d in (s.Role == "party_A" ? [[1,0],[0,1]] : [[-1,0],[0,-1]]))
+			{
+				local x=localTile.Coords.X+d[0], y=localTile.Coords.Y+d[1];
+				if (!this.World.isValidTile(x,y)) continue;
+				local dest=this.World.getTile(x,y), path=nav.findPath(localTile,dest,opt,0);
+				if (path.isEmpty()) continue;
+				p.Goal=dest;
+				player.setPath(path);
+				break;
+			}
+			if (p.Goal == null) throw "PREVIEW_REPORTED_MAP_QA_PATH";
+			p.Stage=4;
+			return;
+		}
+		if (p.Stage == 4 && localTile.ID == p.Goal.ID && localTile.ID != p.InitialTile)
+		{
+			if (this.World.getSpeedMult() != 1.0 || this.isPaused())
+				throw "PREVIEW_REPORTED_MAP_QA_SPEED_AFTER_TOWN";
+			local remote=this.m.CoopWorldSync.getRemoteEntity();
+			if (remote == null || !remote.isAlive() || remote.getTile() == null) return;
+			p.Stage=5;
+			this.logInfo("COOP_PREVIEW_REPORTED_MAP_PASS role="+s.Role+" speed=1 movedAfterTown=1 remote=1");
+		}
+	}
+
+	function coopUpdateMapClockAndCompany( _root )
+'@
+    $world=Replace-One $world $a $b
+    [IO.File]::WriteAllText($w,$world)
+}

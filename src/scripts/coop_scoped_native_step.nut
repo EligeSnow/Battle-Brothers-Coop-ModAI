@@ -1,4 +1,4 @@
-// An exact one-hex tactical order for any currently owned actor on any
+// An exact tactical route for any currently owned actor on any
 // scoped battlefield. The coordinator delivers a receipt before begin().
 this.coop_scoped_native_step <- {
     m = { Running=null, Nonces=null },
@@ -26,15 +26,13 @@ this.coop_scoped_native_step <- {
                 row.Actor.getID() == actor.getID()) ++same;
         if (same != 1) return null;
 
-        local from=actor.getTile(), target=_q.Target, neighbor=false;
-        // Breaking or entering enemy control can trigger opportunistic
-        // attacks. Do not do that until those reactions are replicated.
+        local from=actor.getTile(), target=_q.Target;
+        // A fighter may enter a threatened hex to engage. Leaving one can
+        // trigger a free attack; the protocol does not replicate that yet.
         if (!target.IsEmpty || !target.IsDiscovered || target.Type == _const.Tactical.TerrainType.Impassable ||
-            from.hasZoneOfControlOtherThan(actor.getAlliedFactions()) ||
-            target.hasZoneOfControlOtherThan(actor.getAlliedFactions())) return null;
-        for (local i=0; i<6; ++i)
-            if (from.hasNextTile(i) && from.getNextTile(i).ID == target.ID) neighbor=true;
-        if (!neighbor) return null;
+            from.hasZoneOfControlOtherThan(actor.getAlliedFactions())) return null;
+        local distance=from.getDistanceTo(target);
+        if (distance < 1 || distance > 12) return null;
 
         local settings=nav.createSettings();
         settings.ActionPointCosts=actor.getActionPointCosts();
@@ -45,21 +43,23 @@ this.coop_scoped_native_step <- {
         settings.ZoneOfControlCost=4;
         settings.AlliedFactions=actor.getAlliedFactions();
         settings.Faction=actor.getFaction();
-        settings.AllowZoneOfControlPassing=true;
+        settings.AllowZoneOfControlPassing=false;
         settings.IsPlayer=true;
         if (!nav.findPath(from,target,settings,0)) return null;
         settings.ZoneOfControlCost=0;
         local ap=actor.getActionPoints(), fat=actor.getFatigue();
         local cost=nav.getCostForPath(actor,settings,ap,actor.getFatigueMax()-fat);
-        if (cost.Tiles != 1 || cost.IsMissingActionPoints || cost.IsMissingFatigue)
+        if (cost.Tiles < 1 || cost.Tiles > 12 || !cost.IsComplete || cost.End == null ||
+            cost.End.ID != target.ID || cost.IsMissingActionPoints || cost.IsMissingFatigue ||
+            cost.ActionPointsRequired < 1 || cost.ActionPointsRequired > ap)
         {
             nav.clearPath();
             return null;
         }
         local a=from.SquareCoords, b=target.SquareCoords;
         return { Wire="SM1;battle="+_q.Battle+";epoch="+_q.Epoch+";actor="+_q.Owner+":"+_q.Slot+
-            ";nonce="+_q.Nonce+";from="+a.X+","+a.Y+";to="+b.X+","+b.Y+";ap="+ap+";fat="+fat,
-            X=b.X,Y=b.Y,AP=ap,Fat=fat };
+            ";nonce="+_q.Nonce+";from="+a.X+","+a.Y+";to="+b.X+","+b.Y+";ap="+ap+";fat="+fat+";path="+cost.Tiles+","+cost.ActionPointsRequired,
+            X=b.X,Y=b.Y,AP=ap,Fat=fat,Tiles=cost.Tiles,Required=cost.ActionPointsRequired };
     },
 
     function begin( _q, _receipt, _tactical, _const, _time )
@@ -86,7 +86,7 @@ this.coop_scoped_native_step <- {
         if (nav.travel(actor,actor.getActionPoints(),actor.getFatigueMax()-actor.getFatigue())) return null;
         this.m.Running=null;
         local after=actor.getTile().SquareCoords, p=run.Plan;
-        if (after.X != p.X || after.Y != p.Y || actor.getActionPoints() >= p.AP || actor.getFatigue() <= p.Fat)
+        if (after.X != p.X || after.Y != p.Y || actor.getActionPoints() != p.AP-p.Required || actor.getFatigue() <= p.Fat)
             throw "scoped-step-arrival expected="+p.X+","+p.Y+" actual="+after.X+","+after.Y+
                 " ap="+p.AP+":"+actor.getActionPoints()+" fat="+p.Fat+":"+actor.getFatigue();
         _tactical.TurnSequenceBar.updateEntity(actor.getID());

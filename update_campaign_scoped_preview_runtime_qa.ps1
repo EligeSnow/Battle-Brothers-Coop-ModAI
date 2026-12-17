@@ -215,6 +215,20 @@ $b=@'
 '@
 $t=Replace-One $t $a $b
 $a=@'
+		return root.CoopQAMoveIntent(_actor, _tile);
+'@
+$b=@'
+		local accepted=root.CoopQAMoveIntent(_actor, _tile);
+		if (!accepted && "CoopScopedNative" in root)
+		{
+			this.Cursor.setCursor(this.Const.UI.Cursor.Denied);
+			this.logInfo("COOP_PREVIEW_MOVE_REFUSED role="+root.coopNativeLocalPartyId()+
+				" from="+_actor.getTile().ID+" to="+_tile.ID);
+		}
+		return accepted;
+'@
+$t=Replace-One $t $a $b
+$a=@'
 	function turnsequencebar_onCheckEnemyRetreat()
 	{
 '@

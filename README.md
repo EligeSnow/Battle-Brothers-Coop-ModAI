@@ -27,8 +27,8 @@
 | Сохранение и продолжение | ✅ Локально | После общего боя оба загрузили свои сохранения. Позиции, здоровье и экипировка восстановились в проверенных сценариях. |
 | Личные контракты | 🟡 Частично | В v9 разные задания не мешали друг другу. За один контракт владелец получил 330 крон один раз без перезапуска. |
 | Общие контракты | 🟡 Частично | Два локальных клиента приняли один штатный контракт из обычного окна, прошли общий штурм и получили по одной выплате. Другие типы контрактов и тест на двух ПК остаются. |
-| Общие трофеи | 🟡 Частично | Два локальных клиента открыли штатное окно, получили по одному разному тестовому предмету и сохранили их после перезапуска без дублей. Осталось проверить обычные бои, больше предметов и разрывы связи. |
-| Общий рынок | 🟡 Частично | В обычном магазине прошли встречные сделки с точным износом и боезапасом. После перезапуска непроданный товар остался в общем реестре без дубля. Ассортимент ограничен, два физических ПК ещё не проверены. |
+| Общие трофеи | 🟡 Частично | В одном локальном прогоне после торговли и общего контракта каждый забрал свой тестовый трофей через штатное окно. После перезапуска оба трофея остались на месте без дублей. Другие предметы и разрывы связи ещё проверяются. |
+| Общий рынок | 🟡 Частично | В штатном магазине хост и гость купили товары друг друга; после общего боя и перезапуска предметы сохранились у покупателей. В отдельном прогоне сохранился и непроданный лот. Ассортимент ограничен, два физических ПК ещё не проверены. |
 | Арена и корабли | 🟡 Частично | Есть ограниченные локальные прогоны арены и мгновенного рейса; остальные особые локации и цепочки событий не проверены. |
 | Два физических ПК | ⬜ Впереди | Нужен повтор полного цикла текущей v9 на двух ПК через обычную LAN и Radmin VPN. |
 | Setup v9 | ⬜ Впереди | Не выпущен. Перед выпуском нужно проверить одинаковую чистую установку и весь сценарий на обоих ПК. |
@@ -61,8 +61,8 @@
 | Save and resume | ✅ Local test | Both players reloaded their own saves after a joint battle. Positions, health, and equipment were restored in tested scenarios. |
 | Personal contracts | 🟡 Partial | Different quests stayed independent in v9. One contract paid its owner 330 crowns once without restarting. |
 | Joint contracts | 🟡 Partial | Two local clients accepted one stock contract from the ordinary screen, completed one shared siege and each received one payout. Other contract types and two-PC testing remain open. |
-| Shared loot | 🟡 Partial | Two local clients opened the stock loot screen, received different fixture items, and retained exactly one each after restarting. Normal battles, broader item coverage, and reconnects are still open. |
-| Shared market | 🟡 Partial | Trades worked in both directions in the stock shop, preserving durability and ammunition. An unsold listing survived a cold restart without duplication. Item coverage is limited, and two physical PCs remain untested. |
+| Shared loot | 🟡 Partial | After trading and completing a joint contract in one local run, both players picked a different fixture item in the stock loot screen. Both items survived a restart without duplication. Other drops and disconnects still need testing. |
+| Shared market | 🟡 Partial | Host and guest bought each other's goods through the stock shop. Both purchases survived the shared battle and a restart. An unsold listing survived a separate cold-restart test. Item coverage is limited, and two physical PCs remain untested. |
 | Arena and ship travel | 🟡 Partial | Limited local tests covered the arena and instant ship travel. Other special locations and event chains remain unverified. |
 | Two physical PCs | ⬜ Planned | Repeat the full current v9 flow on two physical PCs over LAN and Radmin VPN. |
 | v9 installer | ⬜ Planned | Not released. Matching clean installations and the full two-PC flow need verification first. |

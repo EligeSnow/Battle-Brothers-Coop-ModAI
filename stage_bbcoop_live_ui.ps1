@@ -96,14 +96,41 @@ this.coopUpdateMapClockAndCompany(rootCold);
 '@
 $after=Change $after $point $snippet
 if(!$Cold){
+    # The market must be ready before starting the first paired checkpoint.
+    # The ordinary world UI only opens after that checkpoint, so waiting for
+    # the usual world refresh here would make each wait for the other.
+    $point=@'
+		if (!("Checkpoint" in _state))
+'@
+    $marketBeforeCheckpoint=@'
+		if (!("CoopLiveMarketRuntime" in _root))
+		{
+			if(_root.coopNativePeerLink()!="LIVE" || !("coopNativeArmApplicationLane" in _root)) return;
+			if(!("CoopLiveApplicationMux" in _root))
+			{
+				local mux=this.new("scripts/coop_live_application_mux");
+				if(!mux.configure(_root)) return;
+				_root.CoopLiveApplicationMux <- mux;
+			}
+			if(!_root.CoopLiveApplicationMux.ready()) return;
+			if(!("coopStockShopSwap" in this.m.WorldTownScreen.getShopDialogModule()))
+				throw "COOP_AUTHORED_MARKET_CLASS_NOT_ACTIVE";
+			local market=this.new("scripts/coop_market_live_runtime");
+			if(!market.start(_root,this.World,_root.CoopLiveApplicationMux)) return;
+			_root.CoopLiveMarketRuntime <- market;
+			this.logInfo("COOP_AUTHORED_MARKET_CLASS_READY role="+_root.coopNativeLocalPartyId());
+		}
+		if (!("Checkpoint" in _state))
+'@
+    $after=Change $after $point $marketBeforeCheckpoint
     $point=@'
 			flags.set("BBCoopScopedCheckpointOwn",witness);
 '@
     $checkpoint=@'
-			if (!("CoopLiveMarketRuntime" in _root) ||
-				!this.new("scripts/coop_market_campaign_checkpoint").record(_root,this.World,
-					_root.CoopLiveMarketRuntime,state,seq))
-				throw "COOP_MARKET_PAIRED_CHECKPOINT_NOT_READY";
+			local checkpointMarket=this.new("scripts/coop_market_campaign_checkpoint");
+			if (!("CoopLiveMarketRuntime" in _root)) throw "COOP_MARKET_PAIRED_CHECKPOINT_NOT_READY missing-runtime";
+			if (!checkpointMarket.record(_root,this.World,_root.CoopLiveMarketRuntime,state,seq))
+				throw "COOP_MARKET_PAIRED_CHECKPOINT_NOT_READY "+checkpointMarket.m.Reason;
 			flags.set("BBCoopScopedCheckpointOwn",witness);
 '@
     $after=Change $after $point $checkpoint

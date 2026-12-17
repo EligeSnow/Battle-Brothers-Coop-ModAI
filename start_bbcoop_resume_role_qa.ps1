@@ -75,6 +75,23 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
     foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut')){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
     }
+    if($liveMenu){
+        # Saved roles use the smaller rejoin overlay. The authenticated
+        # encounter decoder is also needed by the market-era map and contract
+        # UI before a new fight is opened.
+        foreach($leaf in @('coop_encounter_snapshot.nut','coop_hostile_troop_manifest.nut')){
+            $from=Join-Path $PSScriptRoot "src\scripts\$leaf"
+            $to=Join-Path $mod "scripts\$leaf"
+            if((Get-Item -LiteralPath $from).Attributes -band [IO.FileAttributes]::ReparsePoint){
+                throw 'Unexpected v9 resume module.'
+            }
+            if(Test-Path -LiteralPath $to){
+                if((Get-FileHash -LiteralPath $from).Hash -cne (Get-FileHash -LiteralPath $to).Hash){
+                    throw 'Existing v9 resume decoder differs from the verified bundle.'
+                }
+            }else{[IO.File]::Copy($from,$to,$false)}
+        }
+    }
     & (Join-Path $PSScriptRoot 'update_campaign_shared_pause_ui_qa.ps1') $coldWorld
     if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-wanderers.marker')){
         $inventory=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_wanderers_files_qa.ps1'))

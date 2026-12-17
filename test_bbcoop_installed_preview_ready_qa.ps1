@@ -1,8 +1,10 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick)
 $ErrorActionPreference='Stop'
+if($RequireMapClick){$VerifyStockContract=$true}
+if($VerifyStockContract){$VerifyReportedMap=$true}
 if($RequireCasualty -or $VerifyReportedMap){$RunCheckpoint=$true}
-if($RunCheckpoint -or $VerifyFullRoute){$RunGameActions=$true}
+if($RunCheckpoint -or $VerifyFullRoute -or $VerifyTacticalClick){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -106,8 +108,30 @@ if($VerifyFullRoute){
     $proof=$proof.Replace('$witness+=$victory[0].Groups[1].Value','$witness+=($walk[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
     $proof=$proof.Replace('$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)','$witness+=($walk[0].Groups[1].Value+"|"+$mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
 }
+if($VerifyStockContract){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,('            if($h -notmatch "COOP_PREVIEW_STOCK_CONTRACT_ACCEPTED role=party_$s(?=<)"){continue}')+[Environment]::NewLine+$marker)
+}
+if($RequireMapClick){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,('            if($h -notmatch "COOP_PREVIEW_NATIVE_MAP_CLICK_PASS role=party_$s from=\d+ to=\d+(?=<)"){continue}')+[Environment]::NewLine+$marker)
+}
+if($VerifyTacticalClick){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'PREVIEW_TACTICAL_MOVE_WITHOUT_MOUSE'){throw $Matches[0]}
+            $clickWalk=[regex]::Matches($h,"COOP_PREVIEW_TACTICAL_CLICK_PASS role=party_$s (tile=\d+,\d+ ap=\d+ fat=\d+)(?=<)")
+            if($clickWalk.Count -ne 1){continue}
+'@+[Environment]::NewLine+$marker)
+    $proof=$proof.Replace('$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)','$witness+=($clickWalk[0].Groups[1].Value+"|"+$mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
+}
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
-$code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
+if($RequireMapClick -or $VerifyTacticalClick){
+    $before=' -JourneyAgreementDemo -SessionTag $room'
+    if([regex]::Matches($code,[regex]::Escape($before)).Count -ne 2){throw 'Expected two isolated role launches'}
+    $code=$code.Replace($before,' -Visible -JourneyAgreementDemo -SessionTag $room')
+}
+$code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($RequireMapClick -or $VerifyTacticalClick){'    $bothReady=$null; $end=(Get-Date).AddSeconds(460)'}elseif($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
     $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
 $form=$null
@@ -121,7 +145,7 @@ try{
         if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
-            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})))
+            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})))
         if($RunCheckpoint -and !$nativeCheckpoint){
             [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
             $checkpointProbeStaged=$true

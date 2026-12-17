@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -143,6 +143,53 @@ if($VerifyFullRoute){
 '@
     $t=Replace-One $t $mark $proof
 }
+if($VerifyTacticalClick){
+    $start='					if ("PreviewProbeAwake" in state && state.Driver.localInput(this.Tactical) && mark != null)'
+    $new=@'
+					if ("PreviewProbeAwake" in state && state.Role == "party_A" &&
+						!("PreviewTacticalClickProof" in state) && !("PreviewAwaitTactical" in state))
+					{
+						state.PreviewAwaitTactical <- true;
+						this.logInfo("COOP_PREVIEW_AWAIT_TACTICAL_CLICK role=party_A");
+					}
+					if ("PreviewProbeAwake" in state && state.Driver.localInput(this.Tactical) && mark != null &&
+						(state.Role != "party_A" || "PreviewTacticalClickProof" in state))
+'@
+    $t=Replace-One $t $start $new
+    $a=@'
+				this.coopConfirmMoveFromUI(_activeEntity, clicked);
+			else this.computeEntityPath(_activeEntity, _mouseEvent);
+'@
+    $b=@'
+			{
+				local sent=this.coopConfirmMoveFromUI(_activeEntity, clicked);
+				if (sent && "CoopScopedNative" in root &&
+					root.CoopScopedNative.Role == "party_A" && "PreviewAwaitTactical" in root.CoopScopedNative &&
+					!("PreviewTacticalMouseAccepted" in root.CoopScopedNative))
+				{
+					root.CoopScopedNative.PreviewTacticalMouseAccepted <- true;
+					this.logInfo("COOP_PREVIEW_TACTICAL_MOUSE_ACCEPTED role=party_A");
+				}
+			}
+			else this.computeEntityPath(_activeEntity, _mouseEvent);
+'@
+    $t=Replace-One $t $a $b
+    $a='					if (outcome != null)'
+    $b=@'
+					if (outcome != null && outcome.Kind == "move" &&
+						outcome.Order.Query.Owner == "party_A" && outcome.Order.Query.Epoch == "1" &&
+						!("PreviewTacticalClickProof" in state))
+					{
+						if (state.Role == "party_A" && !("PreviewTacticalMouseAccepted" in state))
+							throw "PREVIEW_TACTICAL_MOVE_WITHOUT_MOUSE";
+						state.PreviewTacticalClickProof <- true;
+						this.logInfo("COOP_PREVIEW_TACTICAL_CLICK_PASS role="+state.Role+" tile="+
+							outcome.After.X+","+outcome.After.Y+" ap="+outcome.After.AP+" fat="+outcome.After.Fat);
+					}
+					if (outcome != null)
+'@
+    $t=Replace-One $t $a $b
+}
 if($RequireCasualty){
     $line='                    if (!("PreviewProbeAt" in state)) state.PreviewProbeAt <- this.Time.getRealTimeF();'.Replace('    ',[string][char]9)
     $forced=@'
@@ -279,5 +326,136 @@ if($VerifyReportedMap){
 	function coopUpdateMapClockAndCompany( _root )
 '@
     $world=Replace-One $world $a $b
+    if($VerifyStockContract){
+        $a=@'
+			if (near == null || !this.enterLocation(near)) throw "PREVIEW_REPORTED_MAP_QA_ENTER";
+'@
+        $b=@'
+			local c=null;
+			foreach (contract in this.World.Contracts.getOpenContracts())
+			{
+				if (contract.getType() != "contract.deliver_item") continue;
+				local home=contract.getHome();
+				if (home == null || home.isNull() || !home.isEnterable()) continue;
+				c=contract; near=home.get(); break;
+			}
+			if (c == null)
+			{
+				foreach (town in this.World.EntityManager.getSettlements())
+				{
+					if (!town.isEnterable() || !town.isDiscovered() || town.isMilitary() ||
+						town.getFactions().len() == 0) continue;
+					local faction=this.World.FactionManager.getFaction(town.getFactions()[0]);
+					if (faction == null || faction.getSettlements().len() == 0 ||
+						faction.getSettlements()[0].getID() != town.getID()) continue;
+					local employer=faction.getRandomCharacter();
+					if (employer == null) continue;
+					local trial=this.new("scripts/contracts/contracts/deliver_item_contract");
+					trial.setFaction(faction.getID());
+					trial.setEmployerID(employer.getID());
+					trial.setHome(town);
+					trial.setOrigin(town);
+					trial.setup();
+					if (!trial.isValid()) continue;
+					this.World.Contracts.addContract(trial);
+					c=trial; near=town;
+					break;
+				}
+			}
+			if (c == null) throw "PREVIEW_REPORTED_MAP_QA_NO_NATIVE_COURIER";
+			p.Contract <- c;
+			p.Clicked <- 0;
+			p.LastScreen <- null;
+			if (near == null || !this.enterLocation(near)) throw "PREVIEW_REPORTED_MAP_QA_ENTER";
+'@
+        $world=Replace-One $world $a $b
+        $a=@'
+			if (!this.m.IsGameAutoPaused) throw "PREVIEW_REPORTED_MAP_QA_TOWN_NOT_PAUSED";
+			this.town_screen_main_dialog_module_onLeaveButtonClicked();
+			p.Stage=3;
+			return;
+		}
+		if (p.Stage == 3)
+'@
+        $b=@'
+			if (!this.m.IsGameAutoPaused) throw "PREVIEW_REPORTED_MAP_QA_TOWN_NOT_PAUSED";
+			this.m.WorldTownScreen.onContractClicked(p.Contract.getID());
+			p.Stage=20;
+			return;
+		}
+		if (p.Stage == 20)
+		{
+			local c=p.Contract;
+			if (c.getActiveState() != null && c.getActiveState().ID == "Running")
+			{
+				if (this.World.Contracts.getActiveContract() != c) throw "PREVIEW_REPORTED_MAP_QA_CONTRACT_NOT_ACTIVE";
+				if (this.m.EventScreen.isVisible() || this.m.EventScreen.isAnimating() ||
+					!this.m.WorldTownScreen.isVisible() || this.m.WorldTownScreen.isAnimating()) return;
+				this.logInfo("COOP_PREVIEW_STOCK_CONTRACT_ACCEPTED role="+s.Role);
+				this.town_screen_main_dialog_module_onLeaveButtonClicked();
+				p.Stage=3;
+				return;
+			}
+			if (!this.m.EventScreen.isVisible() || this.m.EventScreen.isAnimating()) return;
+			local screen=c.m.ActiveScreen;
+			if (screen == null || screen.ID == p.LastScreen) return;
+			if (["Intro","Task","TaskSouthern","Negotiation","Overview"].find(screen.ID) == null ||
+				screen.Options.len() == 0 || p.Clicked >= 5)
+				throw "PREVIEW_REPORTED_MAP_QA_UNEXPECTED_CONTRACT_SCREEN "+screen.ID;
+			p.LastScreen=screen.ID;
+			++p.Clicked;
+			this.m.EventScreen.onButtonPressed(0);
+			return;
+		}
+		if (p.Stage == 3)
+'@
+        $world=Replace-One $world $a $b
+    }
+    if($RequireMapClick){
+        $world=Replace-One $world '-p.At > 28.0)' '-p.At > 400.0)'
+        $a=@'
+			p.InitialTile=localTile.ID;
+			local nav=this.World.getNavigator(), opt=nav.createSettings();
+'@
+        $b=@'
+			p.InitialTile=localTile.ID;
+			p.Stage=40;
+			this.World.getCamera().moveTo(player);
+			this.logInfo("COOP_PREVIEW_AWAIT_MAP_CLICK role="+s.Role);
+			return;
+		}
+		if (p.Stage == 40)
+		{
+			if (!("NativeMapClick" in p) || localTile.ID == p.InitialTile) return;
+			if (this.World.getSpeedMult() != 1.0 || this.isPaused())
+				throw "PREVIEW_REPORTED_MAP_QA_SPEED_AFTER_CLICK";
+			local remote=this.m.CoopWorldSync.getRemoteEntity();
+			if (remote == null || !remote.isAlive() || remote.getTile() == null) return;
+			p.Stage=5;
+			this.logInfo("COOP_PREVIEW_REPORTED_MAP_PASS role="+s.Role+" speed=1 movedAfterTown=1 remote=1");
+			this.logInfo("COOP_PREVIEW_NATIVE_MAP_CLICK_PASS role="+s.Role+" from="+p.InitialTile+" to="+localTile.ID);
+			return;
+		}
+		if (p.Stage == 41)
+		{
+			local nav=this.World.getNavigator(), opt=nav.createSettings();
+'@
+        $world=Replace-One $world $a $b
+        $a='				local destTile = this.World.worldToTile(dest);'
+        $b=@'
+				local destTile = this.World.worldToTile(dest);
+				local qaRoot=this.getroottable();
+				if ("CoopScopedNative" in qaRoot && "ReportQA" in qaRoot.CoopScopedNative)
+				{
+					local clickProof=qaRoot.CoopScopedNative.ReportQA;
+					if (clickProof.Stage == 40 && !("NativeMapClick" in clickProof))
+					{
+						clickProof.NativeMapClick <- true;
+						this.logInfo("COOP_PREVIEW_NATIVE_MOUSE_CLICK role="+qaRoot.CoopScopedNative.Role+" tile="+destTile.X+","+destTile.Y);
+					}
+				}
+'@
+        $world=Replace-One $world $a $b
+    }
     [IO.File]::WriteAllText($w,$world)
 }

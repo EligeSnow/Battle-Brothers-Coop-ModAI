@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Проверка мышью / Mouse-input verification
+
+- RU: На двух клиентах одного ПК принят обычный контракт Armed Courier. После выхода из города клик левой кнопкой по земле сдвинул каждый отряд, без тестовых команд движения. На обоих экранах у сблизившихся отрядов отображался напарник, скорость была ×1. В отдельном бою первый клик хоста построил путь на две клетки, второй запустил ход; оба клиента подтвердили одну клетку назначения, 5 ОД и 8 усталости. Через Radmin на двух физических ПК текущая сборка ещё не проверена.
+- EN: A stock Armed Courier contract was accepted on two clients on one PC. After leaving town, a left click on the map moved each company with no injected movement command. Nearby partner markers were visible on both screens, at 1× speed. In a separate battle, the host’s first click drew a two-hex route and the second started movement; both clients agreed on the destination, 5 AP, and 8 fatigue. The current build is still unverified on two physical PCs over Radmin.
+
 ## Подход в бою / Tactical approach
 
 - RU: Вместо ограничения одной клеткой кооп проверяет весь достижимый маршрут и расход очков действия. Через игровой обработчик хост прошёл две клетки и атаковал; оба клиента подтвердили одинаковую позицию, остаток очков действия и усталость. Уход из зоны контроля с ответным ударом в этот тест не входит.

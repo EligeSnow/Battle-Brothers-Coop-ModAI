@@ -45,6 +45,8 @@ this.coop_scoped_action_channel <- {
             if (pos.len() != 2) return null;
             return msg+";kind=retreat-edge;x="+pos[0]+";y="+pos[1]+";"+pieces[6];
         }
+        if (_order.Kind == "stance")
+            return msg+";kind=stance;skill="+q.Skill+";ap="+a.getActionPoints()+";fat="+a.getFatigue();
         local x=q.Target.SquareCoords, from=a.getTile().SquareCoords;
         local cost=";ap="+a.getActionPoints()+";fat="+a.getFatigue();
         if (_order.Kind == "move")
@@ -89,6 +91,13 @@ this.coop_scoped_action_channel <- {
             skill=f[8].slice(6);
             xy=9;
         }
+        if (f[7] == "kind=stance" && f.len() == 11 && f[8].find("skill=") == 0)
+        {
+            kind="stance";
+            skill=f[8].slice(6);
+            if (actor == null) return null;
+            tile=actor.getTile();
+        }
         if (kind == null) return null;
         if (xy != null)
         {
@@ -118,9 +127,11 @@ this.coop_scoped_action_channel <- {
         if (kind == "swap") return p.AP+","+p.Fat+","+p.Main+","+p.Spare;
         if (kind == "reload") return p.AP+","+p.Fat+","+p.Ammo;
         if (kind == "move") return p.X+","+p.Y+","+p.AP+","+p.Fat+("Reaction" in p ? ","+p.Reaction : "");
+        if (kind == "stance") return p.AP+","+p.Fat+","+p.Effect;
         if (kind == "melee")
             return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+
-                ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "");
+                ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "")+
+                ("TargetState" in p ? ","+p.TargetState : "");
         if (kind == "turn") return p.Owner+":"+p.Slot+","+p.Epoch;
         if (kind == "wait") return p.Owner+":"+p.Slot+","+p.Epoch+","+p.WaitState;
         if (kind == "retreat") return p.Out+","+p.X+","+p.Y+","+p.Edge+","+p.Next+","+p.Epoch;

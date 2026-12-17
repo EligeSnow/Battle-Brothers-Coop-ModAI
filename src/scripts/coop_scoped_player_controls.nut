@@ -72,6 +72,11 @@ this.coop_scoped_player_controls <- {
             local p=this.m.Melee.plan(_q,_const);
             return p == null ? null : p.Wire;
         }
+        if (_kind == "stance")
+        {
+            local p=this.m.Melee.planStance(_q);
+            return p == null ? null : p.Wire;
+        }
         if ((_kind == "swap" || _kind == "reload") && this.m.Kit != null)
         {
             local p=this.m.Kit.plan(_kind,_q,_const);
@@ -110,9 +115,13 @@ this.coop_scoped_player_controls <- {
         local codec=this.new("scripts/coop_encounter_snapshot"), f=codec.pieces(_wire,59);
         local kind=null, nonceAt=null, targetAt=null, skill=null;
         if ((f.len() == 10 || f.len() == 11) && f[0] == "SM1"){kind="move"; nonceAt=4; targetAt=6;}
-        else if ((f.len() == 11 || f.len() == 13) && f[0] == "SA1" && f[6].find("skill=") == 0)
+        else if ((f.len() >= 11 && f.len() <= 13) && f[0] == "SA1" && f[6].find("skill=") == 0)
         {
             kind="melee"; nonceAt=5; targetAt=8; skill=f[6].slice(6);
+        }
+        else if (f.len() == 8 && f[0] == "SU1" && f[5].find("skill=") == 0)
+        {
+            kind="stance"; nonceAt=4; skill=f[5].slice(6);
         }
         else if ((f.len() == 11 || f.len() == 13) && f[0] == "SK1")
         {
@@ -144,7 +153,9 @@ this.coop_scoped_player_controls <- {
             if (size == null || x >= size.X || y >= size.Y) return null;
             tile=_tactical.getTileSquare(x,y);
         }
-        local active=_tactical.TurnSequenceBar.getActiveEntity(), q=this.query(active,active,nonce,tile,skill);
+        local active=_tactical.TurnSequenceBar.getActiveEntity();
+        if (kind == "stance" && active != null) tile=active.getTile();
+        local q=this.query(active,active,nonce,tile,skill);
         if (q == null || (q.Owner in this.m.LastByOwner && this.m.LastByOwner[q.Owner] >= nonce) ||
             this.proposal(kind,q,_tactical,_const) != _wire) return null;
         if (q.Owner == this.m.Ctx.Role && (this.m.Choice == null || this.m.Choice.Wire != _wire)) return null;
@@ -167,6 +178,11 @@ this.coop_scoped_player_controls <- {
         {
             order.KitResult <- this.m.Kit.apply(order.Kind,q,_const,_wire);
             ok=order.KitResult != null;
+        }
+        if (order.Kind == "stance")
+        {
+            order.Before <- this.m.Melee.applyStance(q,_wire,_fixtureSeed);
+            ok=order.Before != null;
         }
         if (order.Kind == "melee")
         {
@@ -191,6 +207,12 @@ this.coop_scoped_player_controls <- {
         if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time,_const);
         if (order.Kind == "turn" || order.Kind == "wait") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies,_const);
         if (order.Kind == "retreat") after=this.m.Retreat.next(_tactical,this.m.Ctx);
+        if (order.Kind == "stance")
+        {
+            local p=order.Before;
+            if (p.Actor.getActionPoints() < p.AP && p.Actor.getSkills().hasSkill(p.Effect))
+                after={AP=p.Actor.getActionPoints(),Fat=p.Actor.getFatigue(),Effect=p.Effect};
+        }
         if (order.Kind == "melee")
         {
             local previous=order.Before;
@@ -202,10 +224,20 @@ this.coop_scoped_player_controls <- {
             if (ranged && (previous.Weapon.isLoaded() ||
                 _time.hasEventScheduled(this.TimeUnit.Virtual) ||
                 _time.getRealTimeF()-busy.At < 1.5)) return null;
+            local secondary="Secondary" in previous && previous.Secondary;
+            if (secondary && (_tactical.getNavigator().IsTravelling ||
+                _time.hasEventScheduled(this.TimeUnit.Virtual) ||
+                _time.getRealTimeF()-busy.At < 0.65)) return null;
             if (previous.Actor.getActionPoints() < previous.AP && _time.getRealTimeF()-busy.At >= 0.35)
             {
                 after={ AP=previous.Actor.getActionPoints(), Fat=previous.Actor.getFatigue(),
                     HP=hp, Head=head, Body=body };
+                if (secondary)
+                {
+                    local state=this.m.Melee.secondaryState(previous.Target);
+                    if (state == null) return null;
+                    after.TargetState <- state;
+                }
                 if (ranged)
                 {
                     after.Ammo <- previous.Ammo.getAmmo().tointeger();

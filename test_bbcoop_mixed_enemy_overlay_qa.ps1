@@ -91,6 +91,9 @@ $b=@'
         }
         if (first || this.m.EnemyWitness.len() != 3) throw "MIXED_ENEMY_QA_TACTICAL_COUNT";
 '@
+if($RuntimePreview -and (Test-Path -LiteralPath (Join-Path $root 'scripts\coop_departure_spawn_map.nut'))){
+    $b=$b.Replace('this.Tactical.spawnEntity(row.Script,x,y-x/2)', 'this.Tactical.spawnEntity(this.new("scripts/coop_departure_spawn_map").resolve(row.Script),x,y-x/2)')
+}
 $c=Replace-One $c $a $b
 $a='				state.Noted=true;'
 $b=@'

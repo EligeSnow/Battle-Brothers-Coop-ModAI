@@ -67,7 +67,7 @@ $b=@'
 			_event == null || _event.Plan == null || _retire == null)
 			throw "LOCATION_PILOT_WORLD_NOT_READY";
 		local scene=this.new("scripts/scenarios/tactical/coop_location_siege_scene");
-		if (!scene.configure(_event.Plan,_seed,_role,_event.A,_event.B))
+		if (!scene.configure(_event.Plan,_seed,_role,_event.A,_event.B,this.new("scripts/coop_departure_spawn_map")))
 			throw "LOCATION_PILOT_SCENE_NOT_READY";
 		if ("CoopTacticalOwnership" in root) delete root.CoopTacticalOwnership;
 		root.CoopScopedNative={ Role=_role, Encounter=_event.Encounter,

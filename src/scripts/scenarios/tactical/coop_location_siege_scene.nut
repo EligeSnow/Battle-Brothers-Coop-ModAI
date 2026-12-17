@@ -1,8 +1,8 @@
 // Assemble the two projected companies and one native bandit garrison.
 // Entrance approval and agreed victory happen outside this scenario.
 this.coop_location_siege_scene <- this.inherit("scripts/scenarios/tactical/scenario_template", {
-    m={ Plan=null, Seed=null, Role=null, A=null, B=null, Rows=null, Enemies=null },
-    function configure(_plan,_seed,_role,_a,_b)
+    m={ Plan=null, Seed=null, Role=null, A=null, B=null, Rows=null, Enemies=null, DepartureAliases=null },
+    function configure(_plan,_seed,_role,_a,_b,_aliases=null)
     {
         if (_plan == null || typeof _a != "array" || typeof _b != "array" ||
             _a.len() < 1 || _b.len() < 1 || _a.len() > 12 || _b.len() > 12 ||
@@ -12,6 +12,7 @@ this.coop_location_siege_scene <- this.inherit("scripts/scenarios/tactical/scena
         this.m.Role=_role;
         this.m.A=_a;
         this.m.B=_b;
+        this.m.DepartureAliases=_aliases;
         return true;
     },
 
@@ -23,7 +24,7 @@ this.coop_location_siege_scene <- this.inherit("scripts/scenarios/tactical/scena
         local map=this.new("scripts/coop_location_tactical_map");
         local terrain=map.generate(this.m.Plan,this.m.Seed);
         if (terrain == null) throw "LOCATION_SIEGE_MAP";
-        local defenders=map.spawnDefenders(this.m.Plan,terrain,this.m.Seed);
+        local defenders=map.spawnDefenders(this.m.Plan,terrain,this.m.Seed,this.m.DepartureAliases);
         if (defenders == null) throw "LOCATION_SIEGE_DEFENDERS";
         local places=[];
         // Both companies deploy on the near side in adjacent groups.

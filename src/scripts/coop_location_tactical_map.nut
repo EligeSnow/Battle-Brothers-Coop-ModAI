@@ -106,12 +106,12 @@ this.coop_location_tactical_map <- {
         return this.placeDefenders(plan,_generated,plan.Seed,plan.Locale.OwnedByFaction);
     },
 
-    function spawnDefenders(_plan,_generated,_seed)
+    function spawnDefenders(_plan,_generated,_seed,_aliases=null)
     {
-        return this.placeDefenders(_plan,_generated,_seed,this.Const.Faction.Bandits);
+        return this.placeDefenders(_plan,_generated,_seed,this.Const.Faction.Bandits,_aliases);
     },
 
-    function placeDefenders(_plan,_generated,_seed,_faction)
+    function placeDefenders(_plan,_generated,_seed,_faction,_aliases=null)
     {
         if (_generated == null || _plan == null ||
             _generated.Places.len() != _plan.Troops.len()) return null;
@@ -124,7 +124,8 @@ this.coop_location_tactical_map <- {
             // Troop script was resolved against the local stock catalogue.
             this.Math.seedRandomString("BB-LOCATION-DEFENDER:"+_seed+":"+_plan.Offer+":"+
                 _plan.X+":"+_plan.Y+":"+(i+1));
-            local actor=this.Tactical.spawnEntity(declared.Script,where.X,where.Y-where.X/2);
+            local path=_aliases==null?declared.Script:_aliases.resolve(declared.Script);
+            local actor=this.Tactical.spawnEntity(path,where.X,where.Y-where.X/2);
             if (actor == null || !actor.isAlive() || !actor.isPlacedOnMap() ||
                 actor.getTile().ID != where.Tile) return null;
             actor.setFaction(_faction);

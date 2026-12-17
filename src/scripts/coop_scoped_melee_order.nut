@@ -14,6 +14,7 @@ this.coop_scoped_melee_order <- {
             typeof _q.Nonce != "integer" || _q.Nonce < 1 ||
             (_q.Skill != "actives.thrust" && _q.Skill != "actives.slash" &&
              _q.Skill != "actives.chop" && _q.Skill != "actives.stab" && _q.Skill != "actives.shoot_bolt" &&
+             _q.Skill != "actives.bash" && _q.Skill != "actives.knock_back" &&
              (!("AllowSplitMan" in _q) || !_q.AllowSplitMan || _q.Skill != "actives.split_man")))
             return null;
 
@@ -54,18 +55,91 @@ this.coop_scoped_melee_order <- {
             ";from="+a.X+","+a.Y+";to="+b.X+","+b.Y+";cost="+ap+","+fatigue+
             ";vitals="+hp+","+head+","+body;
         if (weapon != null) wire+=";ammo="+count+";loaded=1";
+        local secondary=_q.Skill == "actives.knock_back" || _q.Skill == "actives.bash";
+        if (secondary)
+        {
+            local before=this.secondaryState(target);
+            if (before == null) return null;
+            if (_q.Skill == "actives.knock_back")
+            {
+                local shield=actor.getItems().getItemAtSlot(_const.ItemSlot.Offhand);
+                if (shield == null || !shield.isItemType(_const.Items.ItemType.Shield)) return null;
+                local dest=skill.findTileToKnockBackTo(actor.getTile(),tile);
+                // No viable tile is a native no-push case, not a bypass of
+                // the stock skill; tie both peers to the same decision.
+                wire+=";push="+(dest == null ? "-" : dest.SquareCoords.X+","+dest.SquareCoords.Y+","+dest.Level);
+            }
+            wire+=";targetState="+before;
+        }
         return { Wire=wire, Skill=skill, Tile=tile, Target=target, Actor=actor, AP=ap, HP=hp,
-            Head=head, Body=body, Ammo=ammo, Count=count, Weapon=weapon };
+            Head=head, Body=body, Ammo=ammo, Count=count, Weapon=weapon, Secondary=secondary };
+    },
+
+    function secondaryState( _target )
+    {
+        if (!_target.isAlive()) return "dead";
+        if (!_target.isPlacedOnMap()) return null;
+        local tile=_target.getTile(), skills=_target.getSkills();
+        if (tile == null || skills == null) return null;
+        local effects=0, i=0;
+        foreach (id in ["effects.shieldwall","effects.spearwall","effects.riposte","effects.staggered"])
+        {
+            if (skills.hasSkill(id)) effects=effects | (1 << i);
+            ++i;
+        }
+        return tile.SquareCoords.X+","+tile.SquareCoords.Y+","+tile.Level+","+
+            _target.getFatigue()+","+_target.getMoraleState()+","+effects;
+    },
+
+    function stanceEffect( _id )
+    {
+        if (_id == "actives.spearwall") return "effects.spearwall";
+        if (_id == "actives.shieldwall") return "effects.shieldwall";
+        return null;
+    },
+
+    function planStance( _q )
+    {
+        local a=_q.Actor, gate=_q.Gate, effect=this.stanceEffect(_q.Skill);
+        if (a == null || gate == null || effect == null || _q.TargetTile == null ||
+            typeof _q.Nonce != "integer" || _q.Nonce < 1 || _q.Epoch == "0" ||
+            gate.m.BattleId != _q.Battle || gate.m.LastEpoch != _q.Epoch ||
+            !a.isAlive() || !a.isPlacedOnMap() || gate.ownerOf(a.getID()) != _q.Owner) return null;
+        local permitted=_q.Owner == gate.m.LocalCompany ? gate.canLocalOrder(_q.Active,a,_q.Epoch) :
+            gate.canRemoteOrder(_q.Active,a,_q.Epoch);
+        local tile=a.getTile();
+        if (!permitted || tile == null || tile.ID != _q.TargetTile.ID) return null;
+        local skill=a.getSkills().getSkillByID(_q.Skill);
+        if (skill == null || skill.isTargeted() || !skill.isUsable() || !skill.isAffordable() ||
+            !skill.isUsableOn(tile) || a.getSkills().hasSkill(effect)) return null;
+        local ap=a.getActionPoints(), fat=a.getFatigue(), pos=tile.SquareCoords;
+        local wire="SU1;battle="+_q.Battle+";epoch="+_q.Epoch+";actor="+_q.Owner+":"+_q.Slot+
+            ";nonce="+_q.Nonce+";skill="+_q.Skill+";at="+pos.X+","+pos.Y+";cost="+ap+","+fat;
+        return { Wire=wire, Actor=a, Skill=skill, Tile=tile, AP=ap, Effect=effect };
+    },
+
+    function applyStance( _q, _receipt, _seed=null )
+    {
+        local plan=this.planStance(_q);
+        if (plan == null || plan.Wire != _receipt || !this.admitNonce(_q)) return null;
+        if (_seed != null) _seed(_receipt);
+        plan.Skill.use(plan.Tile);
+        return plan;
+    },
+
+    function admitNonce( _q )
+    {
+        if (this.m.Applied == null) this.m.Applied={};
+        if (_q.Owner in this.m.Applied && this.m.Applied[_q.Owner] >= _q.Nonce) return false;
+        this.m.Applied[_q.Owner] <- _q.Nonce;
+        return true;
     },
 
     function apply( _q, _receipt, _const, _seedForFixture=null )
     {
         if (_receipt == null || typeof _receipt != "string" || _receipt.len() > 260) return null;
         local plan=this.plan(_q,_const);
-        if (plan == null || plan.Wire != _receipt) return null;
-        if (this.m.Applied == null) this.m.Applied={};
-        if (_q.Owner in this.m.Applied && this.m.Applied[_q.Owner] >= _q.Nonce) return null;
-        this.m.Applied[_q.Owner] <- _q.Nonce;
+        if (plan == null || plan.Wire != _receipt || !this.admitNonce(_q)) return null;
         // A deterministic seed is optional and supplied only by the isolated
         // scenario, not by a remote player's requested bytes.
         if (_seedForFixture != null) _seedForFixture(_receipt);

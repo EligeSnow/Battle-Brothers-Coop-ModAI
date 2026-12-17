@@ -18,6 +18,9 @@ function Replace-One([string]$Text,[string]$Old,[string]$New) {
     $Text.Replace($Old,$New)
 }
 $root=Check-Path $Mod
+$ordinary=$env:BB_QA_ZOC_STOCK -ceq '1'
+$generated=$env:BB_QA_ZOC_GENERATED -ceq '1'
+if($ordinary -and $generated){throw 'Choose only one departure witness.'}
 $role=$root.Parent
 $runs=$role.Parent
 if(!$root.PSIsContainer -or $root.Name -cne 'mod' -or
@@ -34,7 +37,9 @@ if($outer.Name -ceq 'coop-campaign-1.5.0.15-build'){
 }elseif($outer.Name -cnotmatch '^v9-zoc-stage-qa-[a-f0-9]{32}$'){
     throw 'Not an isolated V9 dry staging lab.'
 }
-$enemy=Check-Path (Join-Path $root.FullName 'scripts\entity\tactical\enemies\coop_scoped_departure_thug.nut')
+if($generated){ & (Join-Path $PSScriptRoot 'stage_bbcoop_departure_actors.ps1') -Mod $root.FullName }
+$enemyLeaf=if($generated){'coop_departure_bandit_thug.nut'}else{'coop_scoped_departure_thug.nut'}
+$enemy=Check-Path (Join-Path $root.FullName ('scripts\entity\tactical\enemies\'+$enemyLeaf))
 $scene=Check-Path (Join-Path $root.FullName 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut')
 $tactical=Check-Path (Join-Path $root.FullName 'scripts\states\tactical_state.nut')
 if(!([IO.File]::ReadAllText($enemy.FullName).Contains('function coopHasDepartureWitness()'))){
@@ -47,6 +52,8 @@ if(!$c.Contains('COOP_PREVIEW_DEPARTURE_READY') -or !$t.Contains('PreviewTactica
 }
 $c=Replace-One $c 'this.Tactical.getTileSquare(12,15).removeObject();' 'this.Tactical.getTileSquare(10,14).removeObject();'
 $c=Replace-One $c 'scripts/entity/tactical/enemies/coop_scoped_departure_thug",12,15-12/2);' 'scripts/entity/tactical/enemies/coop_scoped_departure_thug",10,14-10/2);'
+if($ordinary){$c=Replace-One $c 'scripts/entity/tactical/enemies/coop_scoped_departure_thug",10,14-10/2);' 'scripts/entity/tactical/enemies/bandit_thug",10,14-10/2);';$c=Replace-One $c 'enemy == null || !("coopHasDepartureWitness" in enemy) || !enemy.coopHasDepartureWitness()' 'enemy == null'}
+if($generated){$c=Replace-One $c 'scripts/entity/tactical/enemies/coop_scoped_departure_thug",10,14-10/2);' 'scripts/entity/tactical/enemies/coop_departure_bandit_thug",10,14-10/2);'}
 $c=Replace-One $c 'local x=12+idx, y=17;' 'local x=18+idx, y=18;'
 if($Variant -eq 'ShieldMiss'){
     # Keep stock Bash and rolls; a very inaccurate foe exercises the
@@ -68,6 +75,7 @@ $b=@'
 					" hp="+mover.getHitpoints()+" ap="+mover.getActionPoints());
 				this.logInfo("COOP_PREVIEW_INPUT_READY role="+state.Role);
 '@
+if($ordinary){$b=$b.Replace('!("coopHasDepartureWitness" in enemy) || !enemy.coopHasDepartureWitness() ||','typeof enemy != "table" || ("coopHasDepartureWitness" in enemy) ||')}
 $target=if($Variant -eq 'Hit'){'8,15'}else{'9,15'}
 $t=Replace-One $t $a ($b.Replace('__VARIANT__',$Variant).Replace('__TARGET__',$target))
 $a='						state.PreviewTacticalClickProof <- true;'

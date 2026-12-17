@@ -317,6 +317,28 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(18, 120));
     assert(host.takeGuestTactical(received) && received == waitTurn);
     assert(!host.takeGuestTactical(received));
+    const auto spearwall = head + "19;kind=stance;skill=actives.spearwall;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "19;kind=stance;skill=actives.unknown;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "19;kind=stance;skill=actives.spearwall;ap=0;fat=0", reason));
+    assert(!guest.publishGuestTactical(spearwall + ";x=12", reason));
+    assert(guest.publishGuestTactical(spearwall, reason));
+    assert(awaitAck(19, 120));
+    assert(host.takeGuestTactical(received) && received == spearwall);
+    const auto shieldwall = head + "20;kind=stance;skill=actives.shieldwall;ap=9;fat=0";
+    assert(guest.publishGuestTactical(shieldwall, reason));
+    assert(awaitAck(20, 120));
+    assert(host.takeGuestTactical(received) && received == shieldwall);
+    const auto knockback = head + "21;kind=attack;skill=actives.knock_back;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(knockback + ";push=13", reason));
+    assert(guest.publishGuestTactical(knockback, reason));
+    assert(awaitAck(21, 120));
+    assert(host.takeGuestTactical(received) && received == knockback);
+    const auto bash = head + "22;kind=attack;skill=actives.bash;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(guest.publishGuestTactical(bash, reason));
+    assert(awaitAck(22, 120));
+    assert(host.takeGuestTactical(received) && received == bash);
+    assert(!host.takeGuestTactical(received));
+
     const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
         constexpr std::uint64_t seed = 123456;
         const std::string secret = "campaign-world-phase-qa-fixture";

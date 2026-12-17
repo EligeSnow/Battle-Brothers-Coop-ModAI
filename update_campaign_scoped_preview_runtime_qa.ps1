@@ -38,6 +38,7 @@ foreach($relative in $files){
     if((Get-Item -LiteralPath $from).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected scoped preview source.'}
     [IO.File]::Copy($from,$to,$true)
 }
+& (Join-Path $PSScriptRoot 'stage_bbcoop_departure_actors.ps1') -Mod $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_combat_admission_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_encounter_intent_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1') $root
@@ -69,6 +70,14 @@ if($enableDeparture){
         this.logInfo("COOP_PREVIEW_DEPARTURE_READY role="+plan.Role);
 "@
     $c=Replace-One $c $a $b
+    [IO.File]::WriteAllText($scene.FullName,$c)
+}else{
+    $scene=Get-Item -LiteralPath (Join-Path $root 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut')
+    if($scene.PSIsContainer -or ($scene.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'Redirected scoped encounter.'
+    }
+    $c=[IO.File]::ReadAllText($scene.FullName)
+    $c=Replace-One $c 'this.Tactical.spawnEntity(plan.EnemyScript,12,15-12/2);' 'this.Tactical.spawnEntity(this.new("scripts/coop_departure_spawn_map").resolve(plan.EnemyScript),12,15-12/2);'
     [IO.File]::WriteAllText($scene.FullName,$c)
 }
 $a='		_root.CoopScopedNative <- { Role=_s.Role, Encounter=view.B.Id, Opponent=src.HostID, Noted=false };'
@@ -356,7 +365,11 @@ $a=@'
 $b=@'
 	function coopRefreshKitAction( _action )
 	{
-		if (_action == null || (_action.Kind != "swap" && _action.Kind != "reload")) return;
+		if (_action == null) return;
+		local skill=_action.Kind == "melee" ? _action.Order.Query.Skill : null;
+		local equipmentSkill=_action.Kind == "melee" &&
+			(skill == "actives.shoot_bolt" || skill == "actives.bash" || skill == "actives.knock_back");
+		if (_action.Kind != "swap" && _action.Kind != "reload" && _action.Kind != "stance" && !equipmentSkill) return;
 		this.cancelCurrentAction();
 		this.Tactical.TurnSequenceBar.updateEntity(_action.Order.Query.Actor.getID());
 		this.logInfo("COOP_PREVIEW_KIT_COMMITTED kind="+_action.Kind+" owner="+_action.Order.Query.Owner);

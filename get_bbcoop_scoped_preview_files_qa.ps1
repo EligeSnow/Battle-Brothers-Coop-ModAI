@@ -5,6 +5,7 @@
 'test_bbcoop_world_encounter_intent_overlay_qa.ps1'
 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1'
 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
+'stage_bbcoop_departure_actors.ps1'
 'src\scripts\coop_hostile_troop_manifest.nut'
 'src\scripts\coop_encounter_snapshot.nut'
 'src\scripts\coop_cold_clock_restore.nut'

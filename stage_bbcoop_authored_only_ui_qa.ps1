@@ -109,7 +109,21 @@ if($ExerciseContract){
     $anchor='rootCold.CoopLiveContractView.tick(this.getEventScreen());'
     $driver=@'
 rootCold.CoopLiveContractView.tick(this.getEventScreen());
-        if ("CoopLiveContractView" in rootCold && "CoopScopedNative" in rootCold &&
+        local proceedFromMarket=true;
+        if (__EXPECT_MARKET__ && !("CoopMarketBeforeContractQAComplete" in rootCold))
+        {
+            proceedFromMarket=false;
+            if ("CoopLiveMarketMenuProbe" in rootCold && rootCold.CoopLiveMarketMenuProbe.m.Settled)
+            {
+                local town=this.m.WorldTownScreen;
+                if (town.isVisible() && !town.isAnimating())
+                    this.town_screen_main_dialog_module_onLeaveButtonClicked();
+                proceedFromMarket=!town.isVisible() && !town.isAnimating() &&
+                    this.getCurrentTown()==null && !this.getMenuStack().hasBacksteps();
+                if (proceedFromMarket) rootCold.CoopMarketBeforeContractQAComplete <- true;
+            }
+        }
+        if (proceedFromMarket && "CoopLiveContractView" in rootCold && "CoopScopedNative" in rootCold &&
             rootCold.CoopScopedNative!=null && "Checkpoint" in rootCold.CoopScopedNative &&
             rootCold.CoopScopedNative.Checkpoint.Done && this.isVisible() && !this.isInLoadingScreen())
         {
@@ -123,7 +137,7 @@ rootCold.CoopLiveContractView.tick(this.getEventScreen());
             rootCold.CoopLiveContractMenuProbe.tick(rootCold,this);
         }
 '@
-    $after=Change $after $anchor $driver
+    $after=Change $after $anchor ($driver.Replace('__EXPECT_MARKET__',$(if($ExerciseMarket){'true'}else{'false'})))
 }
 foreach($name in $modules){
     $from=Checked (Join-Path $PSScriptRoot "src\scripts\$name")

@@ -3,9 +3,12 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyMarketShadow,[switch]$VerifyLiveMarketLedger
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyLiveTrophyReceipt,[switch]$VerifyMarketShadow,[switch]$VerifyLiveMarketLedger,[switch]$VerifySharedContractTrophyReceipt,[switch]$VerifyMarketContractTrophyReceipt
 )
 $ErrorActionPreference='Stop'
+if($VerifyMarketContractTrophyReceipt){$VerifySharedContractTrophyReceipt=$true}
+if($VerifySharedContractTrophyReceipt){$VerifyLiveTrophyReceipt=$true}
+if($VerifyLiveTrophyReceipt){$VerifyTrophyShadow=$true}
 if($VerifyLiveMarketLedger){$VerifyMarketShadow=$true}
 if($VerifyMarketShadow -and ($VerifyRaidPayout -or $VerifyTrophyShadow -or $VerifyLatestRaid -or $VerifyMapMotion)){
     throw 'Verify market shadow independently.'
@@ -37,6 +40,10 @@ foreach($role in 'A','B'){
         throw 'The previously tested role identity does not match.'
     }
     $observed=Get-Content -LiteralPath (Join-Path $path 'profile\Documents\Battle Brothers\log.html') -Raw
+    if($VerifyMarketContractTrophyReceipt -and
+       [regex]::Matches($observed,"COOP_LIVE_MARKET_MENU_QA_TRADE role=party_$role bothDirections=1 exactStock=1 wallet=1(?=<)").Count -ne 1){
+        throw 'Missing completed market witness in the original combined session.'
+    }
     $proof=[regex]::Matches($observed,"COOP_PREVIEW_CHECKPOINT_VICTORY role=party_$role (WV1;[^<]+)(?=<)")
     if($VerifyLatestRaid){
         if($proof.Count -lt 2){throw 'No second paired victory checkpoint.'}
@@ -127,7 +134,7 @@ try{
 				throw "LOCATION_RAID_RESUME_SITE_RESURRECTED";
 		}
 		local c=this.World.Contracts.getActiveContract();
-		local expected=role == "party_A" ? "contract.drive_away_bandits" : "contract.deliver_item";
+		local expected=role == "party_A" || __EXPECT_SHARED__ ? "contract.drive_away_bandits" : "contract.deliver_item";
 		if (c == null || c.getType() != expected)
 			throw "LOCATION_RAID_RESUME_CONTRACT_CHANGED";
 		this.logInfo("COOP_RAID_RESUME_SITE_STILL_GONE role="+role);
@@ -147,8 +154,14 @@ try{
                 '    & (Join-Path $PSScriptRoot ''test_bbcoop_raid_payout_resume_overlay_qa.ps1'') -Mod $mod'
         }
         if($VerifyTrophyShadow){
-            foreach($name in @('test_bbcoop_trophy_shadow_resume_overlay_qa.ps1',
-                'src\scripts\coop_item_claim_cold_witness.nut','src\scripts\coop_item_claim_wire.nut')){
+            $witnessFiles=@('test_bbcoop_trophy_shadow_resume_overlay_qa.ps1',
+                'src\scripts\coop_item_claim_cold_witness.nut','src\scripts\coop_item_claim_wire.nut')
+            if($VerifyLiveTrophyReceipt){
+                $witnessFiles+=@('src\scripts\coop_item_trophy_receipt.nut','src\scripts\coop_item_claim_stock_factory.nut',
+                    'src\scripts\coop_item_trophy_split.nut')
+            }
+            if($VerifyMarketContractTrophyReceipt){$witnessFiles+='src\scripts\coop_market_item_codec.nut'}
+            foreach($name in $witnessFiles){
                 $from=Join-Path $PSScriptRoot $name
                 $to=Join-Path $source $name
                 if(!(Test-Path -LiteralPath $to)){
@@ -159,9 +172,11 @@ try{
                 }
             }
             $after=$after+[Environment]::NewLine+
-                '    & (Join-Path $PSScriptRoot ''test_bbcoop_trophy_shadow_resume_overlay_qa.ps1'') -Mod $mod'
+                ('    & (Join-Path $PSScriptRoot ''test_bbcoop_trophy_shadow_resume_overlay_qa.ps1'') -Mod $mod'+
+                    $(if($VerifyLiveTrophyReceipt){' -VerifyLiveTrophyReceipt'}else{''})+
+                    $(if($VerifyMarketContractTrophyReceipt){' -VerifyCombinedMarket'}else{''}))
         }
-        $resumeScript=$resumeScript.Replace($needle,$needle+[Environment]::NewLine+$after.Replace('__RAID_TILE__',$a.LocalTile))
+        $resumeScript=$resumeScript.Replace($needle,$needle+[Environment]::NewLine+$after.Replace('__RAID_TILE__',$a.LocalTile).Replace('__EXPECT_SHARED__',$(if($VerifySharedContractTrophyReceipt){'true'}else{'false'})))
     }
     if($VerifyMapMotion){
         if($b.LocalTile -cnotmatch '^-?\d{1,6},-?\d{1,6}$'){throw 'Invalid agreed guest coordinate.'}
@@ -244,6 +259,11 @@ try{
                 if($text -match 'COOP_TROPHY_COLD_QA_RECEIPT_OR_ITEM'){throw $Matches[0]}
                 if($text -notmatch "COOP_TROPHY_COLD_CONFIRMED role=party_$role board=(\d+:\d+:\d+) serial=([12])(?=<)"){continue}
                 $seenTrophy[$role]=@{Board=$Matches[1];Serial=$Matches[2]}
+                if($VerifyMarketContractTrophyReceipt -and
+                   $text -notmatch "COOP_AUTHORED_COMBINED_COLD_MARKET role=party_$role onlyPurchasedItem=1(?=<)"){continue}
+                if($VerifyLiveTrophyReceipt){
+                    if([regex]::Matches([string]$text,"COOP_TROPHY_COLD_LIVE_RECEIPT role=party_$role board=\d+:\d+:\d+ seq=\d+ serial=[12] slot=\d+(?=<)").Count -ne 1){continue}
+                }
             }
             if($VerifyMarketShadow){
                 if($text -match 'COOP_MARKET_COLD_QA_[A-Z_]+'){throw $Matches[0]}
@@ -268,7 +288,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyLiveMarketLedger){'BB_PREVIEW_PAIRED_MARKET_LEDGER_COLD=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyLiveMarketLedger){'BB_PREVIEW_PAIRED_MARKET_LEDGER_COLD=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyMarketContractTrophyReceipt){'BB_COOP_AUTHORED_MARKET_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifySharedContractTrophyReceipt){'BB_COOP_AUTHORED_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifyLiveTrophyReceipt){'BB_COOP_LIVE_TROPHY_PAIRED_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

@@ -109,13 +109,14 @@ $b=@'
 				state.Enemies <- enemies;
 				state.Driver <- this.new("scripts/coop_scoped_battle_driver");
 				if (!state.Driver.start({Role=state.Role,Battle=state.Encounter,Gate=gate,Rows=roster,
-					Enemies=enemies,AllowRetreat=true},root,this.Tactical,this.Const))
+					Enemies=enemies,AllowRetreat=true,AllowBoundedCrossbow=true,AllowKitActions=true},root,this.Tactical,this.Const))
 					throw "scoped-preview-input-not-ready";
 				state.Flow <- this.new("scripts/coop_scoped_victory_flow");
 				if (!state.Flow.arm(root,{Role=state.Role,Encounter=state.Encounter,Opponent=state.Opponent,
 					Money=state.Money,Loot=state.Source.LootTotal})) throw "scoped-preview-victory-not-ready";
 				this.logInfo("COOP_PREVIEW_INPUT_READY role="+state.Role);
 			}
+			if (this.m.IsExitingToMenu) return;
 			if (state.Noted && "Driver" in state && !("PreviewError" in state))
 			{
 				local enemy=this.m.Scenario.getQAEnemy();
@@ -136,8 +137,8 @@ $b=@'
 						this.Tactical.Entities.getCombatResult() == this.Const.Tactical.CombatResult.EnemyRetreated &&
 						state.Driver.m.Channel.m.Flight == null;
 					if (!routed)
-						state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
-							function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
+						this.coopRefreshKitAction(state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
+							function(seed){this.Math.seedRandomString(seed);}.bindenv(this)));
 					local enemiesDefeated=true;
 					foreach (row in state.Enemies)
 						if (row.Actor.isAlive()) enemiesDefeated=false;
@@ -147,7 +148,7 @@ $b=@'
 						this.Tactical.Entities.checkCombatFinished(true);
 						if (!state.Flow.acceptNative(root,this.m.Scenario.getQARows(),this.Tactical.Entities,this.Const,
 							root.CoopTacticalOwnership,this.World.Assets,this.World.Statistics.getFlags(),
-							this.Tactical.getRetreatRoster()))
+							this.Tactical.getRetreatRoster(),state.Driver.m.Swaps))
 							throw "scoped-preview-victory-state";
 						state.Driver.stop(root);
 						this.logInfo("COOP_PREVIEW_VICTORY role="+state.Role+" "+state.Flow.m.Result);
@@ -164,7 +165,8 @@ $b=@'
 					state.PreviewError <- true;
 					state.Driver.stop(root);
 					this.logWarning("COOP_PREVIEW_BATTLE_STOPPED "+e);
-					this.showDialogPopup("Co-op preview", "The battle could not be synchronized. No battle reward was saved. Both players should close this test session.", function(){}, function(){});
+					this.showDialogPopup("Co-op preview", "The battle could not be synchronized. Return to the main menu and resume the last shared checkpoint. This battle will not be saved.",
+						this.onQuitToMainMenu.bindenv(this), null);
 				}
 			}
 			local localTurn="Driver" in state && state.Driver.localInput(this.Tactical);
@@ -193,7 +195,10 @@ $b=@'
 		local scope=this.getroottable();
 		if ("CoopScopedNative" in scope)
 		{
-			if ("CoopScopedAttackIntent" in scope && _targetTile != null)
+			if (this.m.SelectedSkillID == "actives.reload_bolt" && _targetTile != null &&
+				_activeEntity.getTile().ID == _targetTile.ID && "Driver" in scope.CoopScopedNative)
+				scope.CoopScopedNative.Driver.submit("reload",_activeEntity,null,null,this.Tactical,this.Const);
+			else if ("CoopScopedAttackIntent" in scope && _targetTile != null)
 				scope.CoopScopedAttackIntent(_activeEntity,_targetTile,this.m.SelectedSkillID);
 			return;
 		}
@@ -256,5 +261,146 @@ $b=@'
 		}
 '@
 $t=Replace-One $t $a $b
+$a=@'
+		else if (_stateName == "TacticalFromWorldState" && _message == "QuitToMenu")
+		{
+'@
+$b=@'
+		else if (_stateName == "TacticalFromWorldState" && _message == "QuitToMenu")
+		{
+			if ("CoopScopedNative" in this.getroottable())
+			{
+				// Skip the stock Ironman autosave on a failed shared fight.
+				this.m.ExitGame = true;
+				this.LoadingScreen.show();
+				return;
+			}
+'@
+$w=Replace-One $w $a $b
+$a=@'
+				local coopActive = this.Tactical.TurnSequenceBar.getActiveEntity();
+				if (coopActive != null && coopActive.isPlayerControlled() &&
+					!this.coopCanLocalInput(coopActive)) return true;
+'@
+$b=@'
+				local coopActive = this.Tactical.TurnSequenceBar.getActiveEntity();
+				if (coopActive != null && coopActive.isPlayerControlled() &&
+					!this.coopCanLocalInput(coopActive)) return true;
+				local scope=this.getroottable();
+				if ("CoopScopedNative" in scope && _key.getModifier() != 1)
+				{
+					switch (_key.getKey())
+					{
+					case 16: // F
+					case 39: // Space
+						this.Tactical.TurnSequenceBar.onNextTurnButtonPressed();
+						return true;
+					case 28: // R
+						this.Tactical.TurnSequenceBar.onEndTurnAllButtonPressed();
+						return true;
+					case 44:
+					case 40:
+						// No locally executed wait in a replicated fight.
+						return true;
+					}
+				}
+'@
+$t=Replace-One $t $a $b
+$a=@'
+		this.m.CharacterScreen <- this.new("scripts/ui/screens/character/character_screen");
+'@
+$b=@'
+		this.m.CharacterScreen <- this.new("scripts/ui/screens/character/character_screen");
+		this.coopBindPreviewInventory();
+'@
+$t=Replace-One $t $a $b
+$a=@'
+	function showCharacterScreen( _forced = false )
+	{
+'@
+$b=@'
+	function coopRefreshKitAction( _action )
+	{
+		if (_action == null || (_action.Kind != "swap" && _action.Kind != "reload")) return;
+		this.cancelCurrentAction();
+		this.Tactical.TurnSequenceBar.updateEntity(_action.Order.Query.Actor.getID());
+		this.logInfo("COOP_PREVIEW_KIT_COMMITTED kind="+_action.Kind+" owner="+_action.Order.Query.Owner);
+	}
+
+	function coopBindPreviewInventory()
+	{
+		local screen=this.m.CharacterScreen, tactical=this;
+		local root=this.getroottable(), original=screen.onEquipBagItem;
+		local game=this.Tactical, constants=this.Const;
+		screen.onEquipBagItem=function(data)
+		{
+			if (!("CoopScopedNative" in root)) return original.call(this,data);
+			local state=root.CoopScopedNative, active=game.TurnSequenceBar.getActiveEntity();
+			if (!("Driver" in state) || active == null || typeof data != "array" || data.len() < 2 ||
+				data[0] != active.getID() || !state.Driver.localInput(game)) return null;
+			local items=active.getItems();
+			for (local i=0;i<items.getUnlockedBagSlots();++i)
+			{
+				local item=items.getItemAtBagSlot(i);
+				if (item == null || item.getInstanceID() != data[1]) continue;
+				if (state.Driver.submit("swap",active,null,i,game,constants))
+					tactical.hideCharacterScreen();
+				break;
+			}
+			return null;
+		};
+		// Unsynchronized ground loot, bag reordering and character edits
+		// are not available in a shared tactical scene.
+		foreach (name in ["onSortButtonClicked","onDismissCharacter","onDiceThrow","onUnlockPerk",
+			"onSwapInventoryItem","onDestroyInventoryItem","onRepairInventoryItem",
+			"onEquipInventoryItem","onDropInventoryItemIntoBag","onSwapBagItem",
+			"onDropBagItemIntoInventory","onDropPaperdollItem","onDropPaperdollItemIntoBag",
+			"onUpdateNameAndTitle","onCommitStatsIncreaseValues","onUpdateRosterPosition"])
+		{
+			local stock=screen[name];
+			screen[name]=function(...)
+			{
+				if ("CoopScopedNative" in root) return null;
+				local args=[this];
+				args.extend(vargv);
+				return stock.acall(args);
+			};
+		}
+	}
+
+	function showCharacterScreen( _forced = false )
+	{
+		local scope=this.getroottable();
+		if ("CoopScopedNative" in scope &&
+			(!("Driver" in scope.CoopScopedNative) || !scope.CoopScopedNative.Driver.localInput(this.Tactical))) return;
+'@
+$t=Replace-One $t $a $b
+$bar=Join-Path $root 'scripts\ui\screens\tactical\modules\turn_sequence_bar\turn_sequence_bar.nut'
+$ui=[IO.File]::ReadAllText($bar).Replace([string][char]13,'')
+$a=@'
+	function onEndTurnAllButtonPressed()
+	{
+		if ("CoopQACampaignEncounter" in this.getroottable()) return;
+'@
+$b=@'
+	function onEndTurnAllButtonPressed()
+	{
+		local scope=this.getroottable();
+		if ("CoopScopedNative" in scope)
+		{
+			local state=scope.CoopScopedNative, actor=this.getActiveEntity();
+			if (!("Driver" in state) || !state.Driver.localInput(this.Tactical) ||
+				state.Driver.m.SkipRound == this.Time.getRound()) return;
+			this.Tactical.State.showDialogPopup("End Round", "Skip the remaining turns for your fighters in this round?", function()
+			{
+				if (this.getActiveEntity() == actor)
+					state.Driver.skipRound(actor,this.Tactical,this.Time,this.Const);
+			}.bindenv(this), null);
+			return;
+		}
+		if ("CoopQACampaignEncounter" in scope) return;
+'@
+$ui=Replace-One $ui $a $b
+[IO.File]::WriteAllText($bar,$ui)
 [IO.File]::WriteAllText($wf,$w)
 [IO.File]::WriteAllText($tf,$t)

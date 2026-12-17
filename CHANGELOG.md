@@ -1,5 +1,14 @@
 # Журнал изменений / Changelog
 
+## Боевой ввод v7 / v7 combat input
+
+- RU: Смена основного оружия между рукой и карманом передаётся обоим клиентам и сохраняется у владельца. Поддерживается вариант со свободной второй рукой; подбор с земли и остальные изменения боевого инвентаря отключены.
+- EN: Main-hand-to-bag swaps replicate to both clients and persist for the owner. Requires an empty off hand; ground looting and other tactical inventory mutations are disabled.
+- RU: Выстрел (включая промах) и перезарядка арбалета, F/пробел для завершения хода и R для пропуска оставшихся ходов своего отряда. Диалог рассинхрона теперь возвращает в меню без записи результата боя.
+- EN: Crossbow fire (including misses), reloading, F/Space to end turn, and R to skip the remainder of your own company's round. The desync dialog now returns to the menu without saving the battle outcome.
+- RU: На двух клиентах одного ПК подтверждены смена арбалета на нож у хоста, удар ножом и парная контрольная точка. Сетевые тесты проверили команды смены оружия и перезарядки гостя. Тест двух физических ПК с Radmin остаётся открытым.
+- EN: Two clients on one PC verified the host's crossbow-to-knife swap, a knife strike and a paired checkpoint. Network tests cover the guest swap and reload commands. A two-PC Radmin test is still open.
+
 ## Проверка мышью / Mouse-input verification
 
 - RU: На двух клиентах одного ПК принят обычный контракт Armed Courier. После выхода из города клик левой кнопкой по земле сдвинул каждый отряд, без тестовых команд движения. На обоих экранах у сблизившихся отрядов отображался напарник, скорость была ×1. В отдельном бою первый клик хоста построил путь на две клетки, второй запустил ход; оба клиента подтвердили одну клетку назначения, 5 ОД и 8 усталости. Через Radmin на двух физических ПК текущая сборка ещё не проверена.

@@ -63,7 +63,10 @@ if($installName -ceq 'Battle Brothers Co-op v4' -and (Test-Path -LiteralPath $re
 $mixedMarker=Join-Path $PSScriptRoot 'scoped-preview-mixed.marker'
 if($installName -ceq 'Battle Brothers Co-op v5' -and (Test-Path -LiteralPath $mixedMarker -PathType Leaf) -and
     [IO.File]::ReadAllText($mixedMarker).Trim() -ceq 'BB-COOP-SCOPED-MIXED-1'){
-    $installName='Battle Brothers Co-op v6'
+    $kitModule=Join-Path $PSScriptRoot 'src\scripts\coop_scoped_kit_order.nut'
+    $installName=if(Test-Path -LiteralPath $kitModule -PathType Leaf){
+        'Battle Brothers Co-op v7'
+    }else{'Battle Brothers Co-op v6'}
 }
 $defaultDestination=Join-Path $env:LOCALAPPDATA $installName
 if($SelfTestInstall){

@@ -1,10 +1,12 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort)
 $ErrorActionPreference='Stop'
+if($VerifyKitActions){$VerifyCombatInputs=$true}
+if($VerifyAbort){$RunGameActions=$true}
 if($RequireMapClick){$VerifyStockContract=$true}
 if($VerifyStockContract){$VerifyReportedMap=$true}
 if($RequireCasualty -or $VerifyReportedMap){$RunCheckpoint=$true}
-if($RunCheckpoint -or $VerifyFullRoute -or $VerifyTacticalClick){$RunGameActions=$true}
+if($RunCheckpoint -or $VerifyFullRoute -or $VerifyTacticalClick -or $VerifyCombatInputs){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
    ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -125,6 +127,38 @@ if($VerifyTacticalClick){
 '@+[Environment]::NewLine+$marker)
     $proof=$proof.Replace('$witness+=($mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)','$witness+=($clickWalk[0].Groups[1].Value+"|"+$mixedProof[0].Groups[1].Value+"|"+$victory[0].Groups[1].Value)')
 }
+if($VerifyCombatInputs -and !$VerifyKitActions){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'PREVIEW_CROSSBOW_[A-Z_]+(?<!PASS)[^<]*' -and $h -match 'PREVIEW_CROSSBOW_(INPUT_REFUSED|INCOMPLETE)'){throw $Matches[0]}
+            if($h -notmatch "COOP_PREVIEW_CROSSBOW_PASS role=party_$s hp=\d+:\d+ ammo=\d+(?=<)"){continue}
+            if($h -notmatch "COOP_PREVIEW_KEY_QUEUED role=party_$s key=(16|39)(?=<)"){continue}
+'@+[Environment]::NewLine+$marker)
+}
+if($VerifyKitActions){
+    $marker='            $idle=[regex]::Matches'
+    $proof=$proof.Replace($marker,@'
+            if($h -match 'PREVIEW_(SWAP|RELOAD)_(INPUT_REFUSED|FIXTURE)'){throw $Matches[0]}
+            if($h -notmatch "COOP_PREVIEW_QA_KIT role=party_$s kind=swap owner=party_A slot=3 ap=\d+(?=<)"){continue}
+            if($h -notmatch "COOP_PREVIEW_QA_STAB role=party_$s hp=-?\d+(?=<)"){continue}
+'@+[Environment]::NewLine+$marker)
+}
+if($VerifyAbort){
+    $proof=@'
+            if($h -match 'COOP_PREVIEW_VICTORY|COOP_PREVIEW_WORLD_SAVED|COOP_PREVIEW_CHECKPOINT_SAVED'){
+                throw 'Aborted battle wrote a result or checkpoint.'
+            }
+            if($s -ceq "A" -and $h -notmatch 'COOP_PREVIEW_ROUND_KEY_PASS role=party_A(?=<)'){continue}
+            if($h -notmatch "COOP_PREVIEW_ROUND_TURN_MATCHED role=party_$s next=(party_[AB]|enemy)(?=<)"){continue}
+            if($h -match 'COOP_PREVIEW_BATTLE_STOPPED PREVIEW_ABORT_FIXTURE(?=<)' -and
+               $h -match "COOP_PREVIEW_ABORT_CONFIRMED role=party_$s(?=<)" -and
+               $h -match 'WorldState::onSiblingSentMessage\(TacticalFromWorldState : (?:QuitToMenu|ExitToMenu)\)'){
+                $witness+='ABORT_WITHOUT_SAVE'
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+}
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($RequireMapClick -or $VerifyTacticalClick){
     $before=' -JourneyAgreementDemo -SessionTag $room'
@@ -145,7 +179,7 @@ try{
         if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
-            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})))
+            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})+$(if($VerifyCombatInputs){' -VerifyCombatInputs'}else{''})+$(if($VerifyKitActions){' -VerifyKitActions'}else{''})+$(if($VerifyAbort){' -VerifyAbort'}else{''})))
         if($RunCheckpoint -and !$nativeCheckpoint){
             [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
             $checkpointProbeStaged=$true

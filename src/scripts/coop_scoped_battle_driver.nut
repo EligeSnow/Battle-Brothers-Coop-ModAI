@@ -1,7 +1,7 @@
 // Scoped tactical runtime adapter. It installs ordinary game input callbacks
 // and waits for them; it never picks a move, a target or an end-turn for either player.
 this.coop_scoped_battle_driver <- {
-    m={ Ctx=null, Controls=null, Channel=null, AI=null, Input=null, Failed=false, Stopped=false },
+    m={ Ctx=null, Controls=null, Channel=null, AI=null, Input=null, SkipRound=null, Swaps=null, Failed=false, Stopped=false },
 
     function start( _ctx, _root, _tactical, _const )
     {
@@ -18,6 +18,7 @@ this.coop_scoped_battle_driver <- {
         this.m.Ctx=_ctx;
         this.m.Controls=controls;
         this.m.Channel=channel;
+        this.m.Swaps=[];
         local me=this;
         local move=function(actor,tile){return me.submit("move",actor,tile,null,_tactical,_const);};
         local finish=function(actor){return me.submit("turn",actor,null,null,_tactical,_const);};
@@ -35,6 +36,15 @@ this.coop_scoped_battle_driver <- {
     {
         if (!this.localInput(_tactical)) return false;
         return this.m.Channel.choose(_kind,_actor,_tile,_skill,_tactical,_const);
+    },
+
+    // End Round is a local preference. Only this party's eligible turns
+    // are submitted, each through the ordinary acknowledged end-turn path.
+    function skipRound( _actor, _tactical, _time, _const )
+    {
+        if (!this.submit("turn",_actor,null,null,_tactical,_const)) return false;
+        this.m.SkipRound=_time.getRound();
+        return true;
     },
 
     function localInput( _tactical )
@@ -67,9 +77,19 @@ this.coop_scoped_battle_driver <- {
             if (this.m.Channel.m.Flight != null || (actor != null && gate.ownerOf(actor.getID()) != null &&
                 !_tactical.Entities.isCombatFinished()))
             {
+                if (this.m.SkipRound != null && this.m.SkipRound != _time.getRound()) this.m.SkipRound=null;
+                if (this.m.SkipRound != null && this.localInput(_tactical))
+                    this.submit("turn",actor,null,null,_tactical,_const);
                 local seed=_root.coopNativeSessionSeed();
                 local swing=_testSwing == null ? function(order){_seed("BB-COOP-ACTION:"+seed+":"+order);} : _testSwing;
-                return this.m.Channel.tick(_root,_tactical,_const,_time,swing);
+                local result=this.m.Channel.tick(_root,_tactical,_const,_time,swing);
+                if (result != null && result.Kind == "swap")
+                {
+                    if (this.m.Swaps.len() >= 512) throw "scoped-swap-history-limit";
+                    local q=result.Order.Query, p=result.After;
+                    this.m.Swaps.push({Owner=q.Owner, Slot=q.Slot, Bag=q.Skill, Before=p.Spare, After=p.Main});
+                }
+                return result;
             }
             if (actor == null || _tactical.Entities.isCombatFinished()) return null;
             local enemy=null;

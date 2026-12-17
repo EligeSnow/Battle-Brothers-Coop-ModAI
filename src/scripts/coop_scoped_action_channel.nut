@@ -34,6 +34,8 @@ this.coop_scoped_action_channel <- {
         if (q.Owner != "party_B") return null;
         local msg=this.guestHeader(q);
         if (_order.Kind == "turn") return msg+";kind=end-turn";
+        if (_order.Kind == "reload") return msg+";kind=reload-bolt";
+        if (_order.Kind == "swap") return msg+";kind=swap-main;bag="+q.Skill;
         if (_order.Kind == "retreat")
         {
             local pieces=this.new("scripts/coop_encounter_snapshot").pieces(_order.Wire,59);
@@ -70,6 +72,13 @@ this.coop_scoped_action_channel <- {
         local actor=_tactical.TurnSequenceBar.getActiveEntity();
         local kind=null, skill=null, xy=null, tile=null;
         if (f[7] == "kind=end-turn" && f.len() == 8) kind="turn";
+        if (f[7] == "kind=reload-bolt" && f.len() == 8) kind="reload";
+        if (f[7] == "kind=swap-main" && f.len() == 9 && f[8].find("bag=") == 0 &&
+            codec.boundedDecimal(f[8].slice(4),"15"))
+        {
+            kind="swap";
+            skill=f[8].slice(4).tointeger();
+        }
         if (f[7] == "kind=retreat-edge" && f.len() == 11) kind="retreat";
         if (f[7] == "kind=move" && f.len() == 14){kind="move";xy=10;}
         if (f[7] == "kind=attack" && (f.len() == 14 || f.len() == 15) && f[8].find("skill=") == 0)
@@ -104,6 +113,8 @@ this.coop_scoped_action_channel <- {
     function aftermath( _report )
     {
         local p=_report.After, kind=_report.Kind;
+        if (kind == "swap") return p.AP+","+p.Fat+","+p.Main+","+p.Spare;
+        if (kind == "reload") return p.AP+","+p.Fat+","+p.Ammo;
         if (kind == "move") return p.X+","+p.Y+","+p.AP+","+p.Fat;
         if (kind == "melee")
             return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+

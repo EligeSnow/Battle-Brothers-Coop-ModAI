@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -88,6 +88,14 @@ $route=@'
 						state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
 							function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
 '@
+if(!$t.Contains($route.Replace([string][char]13,''))){
+    $route=@'
+					if (!routed)
+						this.coopRefreshKitAction(state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
+							function(seed){this.Math.seedRandomString(seed);}.bindenv(this)));
+'@
+    $b=$b.Replace('					if (outcome != null)','					this.coopRefreshKitAction(outcome);'+[Environment]::NewLine+'					if (outcome != null)')
+}
 if($t.Contains($route.Replace([string][char]13,''))){
     $a=$route.Replace([string][char]13,'')
     $b=$b.Replace('local outcome=state.Driver.tick','local outcome=routed ? null : state.Driver.tick')
@@ -142,6 +150,192 @@ if($VerifyFullRoute){
 					if (outcome != null)
 '@
     $t=Replace-One $t $mark $proof
+}
+if($VerifyCombatInputs){
+    $start=@'
+						if (q != null)
+						{
+							foreach(skill in ["actives.thrust","actives.chop","actives.slash","actives.stab"])
+'@
+    $new=@'
+						if (q != null)
+						{
+							foreach (row in state.Enemies)
+							{
+								if (row.Actor == null || !row.Actor.isAlive() || !row.Actor.isPlacedOnMap()) continue;
+								local target=row.Actor.getTile(), shot=controls.query(current,current,1,target,"actives.shoot_bolt");
+								if (controls.proposal("melee",shot,this.Tactical,this.Const) == null) continue;
+								this.m.SelectedSkillID="actives.shoot_bolt";
+								this.executeEntitySkill(current,target);
+								if (controls.pending() == null) throw "PREVIEW_CROSSBOW_INPUT_REFUSED";
+								sent=true;
+								break;
+							}
+							foreach(skill in sent ? [] : ["actives.thrust","actives.chop","actives.slash","actives.stab"])
+'@
+    $t=Replace-One $t $start $new
+    $start='							if (!sent) this.Tactical.TurnSequenceBar.onNextTurnButtonPressed();'
+    $new=@'
+							if (!sent)
+							{
+								local key=state.Role == "party_A" ? 16 : 39;
+								local input={ getKey=function(){return key;}, getState=function(){return 0;}, getModifier=function(){return 0;} };
+								this.onKeyInput(input);
+								if (controls.pending() != null)
+									this.logInfo("COOP_PREVIEW_KEY_QUEUED role="+state.Role+" key="+key);
+							}
+'@
+    $t=Replace-One $t $start $new
+    $start='					if (outcome != null)'
+    $new=@'
+					if (outcome != null && outcome.Kind == "melee" && outcome.Order.Query.Skill == "actives.shoot_bolt")
+					{
+						local p=outcome.Order.Before, a=outcome.After;
+						if (a.AP >= p.AP || a.Loaded) throw "PREVIEW_CROSSBOW_INCOMPLETE";
+						this.logInfo("COOP_PREVIEW_CROSSBOW_PASS role="+state.Role+" hp="+p.HP+":"+a.HP+" ammo="+a.Ammo);
+					}
+					if (outcome != null)
+'@
+    $t=Replace-One $t $start $new
+}
+if($VerifyAbort){
+    $a='					local current=this.Tactical.TurnSequenceBar.getActiveEntity();'
+    $b=@'
+					local current=this.Tactical.TurnSequenceBar.getActiveEntity();
+					local controls=state.Driver.m.Controls, gate=root.CoopTacticalOwnership;
+					if (state.Role == "party_A" && gate.m.LastEpoch == "1" &&
+						state.Driver.localInput(this.Tactical))
+					{
+						if (!("PreviewRoundKeyOpened" in state) && this.Time.getRealTimeF() > 0)
+						{
+							local key={getKey=function(){return 28;},getState=function(){return 0;},getModifier=function(){return 0;}};
+							if (!this.isInputLocked())
+							{
+								this.onKeyInput(key);
+								state.PreviewRoundKeyOpened <- true;
+							}
+						}
+						else if (!("PreviewRoundKeyDone" in state) && this.DialogScreen.isVisible() && !this.DialogScreen.isAnimating())
+						{
+							this.DialogScreen.onOkPressed();
+							if (controls.pending() == null || state.Driver.m.SkipRound != this.Time.getRound())
+								throw "PREVIEW_ROUND_KEY_REFUSED";
+							state.PreviewRoundKeyDone <- true;
+							this.logInfo("COOP_PREVIEW_ROUND_KEY_PASS role="+state.Role);
+						}
+					}
+					local applied=state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
+						function(seed){this.Math.seedRandomString(seed);}.bindenv(this));
+					if (applied != null && applied.Kind == "turn" && applied.Order.Query.Epoch == "1")
+					{
+						this.logInfo("COOP_PREVIEW_ROUND_TURN_MATCHED role="+state.Role+" next="+applied.After.Owner);
+						throw "PREVIEW_ABORT_FIXTURE";
+					}
+					this.setInputLocked(!state.Driver.localInput(this.Tactical));
+					this.Tactical.CameraDirector.update();
+					this.Tactical.getCamera().update();
+					this.Tactical.update();
+					this.updateScene();
+					this.updateOrientationOverlays();
+					this.updateCameraScrolling();
+					this.m.Factions.update();
+					return;
+'@
+    $t=Replace-One $t $a $b
+    $a='			local localTurn="Driver" in state && state.Driver.localInput(this.Tactical);'
+    $b=@'
+			if ("PreviewError" in state && !("PreviewAbortClicked" in state) &&
+				this.DialogScreen.isVisible() && !this.DialogScreen.isAnimating())
+			{
+				state.PreviewAbortClicked <- true;
+				this.logInfo("COOP_PREVIEW_ABORT_CONFIRMED role="+state.Role);
+				this.DialogScreen.onOkPressed();
+				return;
+			}
+			local localTurn="Driver" in state && state.Driver.localInput(this.Tactical);
+'@
+    $t=Replace-One $t $a $b
+}
+if($VerifyKitActions){
+    $wf=Join-Path $root 'scripts\states\world_state.nut'
+    $world=[IO.File]::ReadAllText($wf).Replace([string][char]13,'')
+    $a='				local captureProbe = rm.captureLocal(roster);'
+    $b=@'
+				local crossbowman=roster.getAll()[2], gear=crossbowman.getItems();
+				local backup=gear.getItemAtBagSlot(0);
+				if (backup == null || backup.getSlotType() != this.Const.ItemSlot.Mainhand)
+					throw "PREVIEW_SWAP_FIXTURE";
+				local captureProbe = rm.captureLocal(roster);
+'@
+    $world=Replace-One $world $a $b
+    [IO.File]::WriteAllText($wf,$world)
+    $a='							foreach (row in state.Enemies)'
+    $b=@'
+							local gear=current.getItems();
+							local reload=controls.query(current,current,1,null,null);
+							if ("PreviewShotByLocal" in state && !("PreviewReloadSent" in state) &&
+								controls.proposal("reload",reload,this.Tactical,this.Const) != null)
+							{
+								this.m.SelectedSkillID="actives.reload_bolt";
+								this.executeEntitySkill(current,current.getTile());
+								if (controls.pending() == null) throw "PREVIEW_RELOAD_INPUT_REFUSED";
+								state.PreviewReloadSent <- true;
+								sent=true;
+							}
+							local backup=gear.getItemAtBagSlot(0);
+							if (!sent && state.Role == "party_A" && q.Slot == 3 && !("PreviewSwapSent" in state) && backup != null)
+							{
+								local swap=controls.query(current,current,1,null,0);
+								if (controls.proposal("swap",swap,this.Tactical,this.Const) != null)
+								{
+									this.m.CharacterScreen.onEquipBagItem([current.getID(),backup.getInstanceID()]);
+									if (controls.pending() == null) throw "PREVIEW_SWAP_INPUT_REFUSED";
+									state.PreviewSwapSent <- true;
+									sent=true;
+								}
+							}
+							foreach (row in sent || !("PreviewHostStabbed" in state) ? [] : state.Enemies)
+'@
+    $t=Replace-One $t $a $b
+    $a='								this.m.SelectedSkillID="actives.shoot_bolt";'
+    $b=@'
+								if ("PreviewShotByLocal" in state && !("PreviewSwapSent" in state)) continue;
+								this.m.SelectedSkillID="actives.shoot_bolt";
+'@
+    $t=Replace-One $t $a $b
+    $a='						local p=outcome.Order.Before, a=outcome.After;'
+    $b=@'
+						if (outcome.Order.Query.Owner == state.Role) state.PreviewShotByLocal <- true;
+						local p=outcome.Order.Before, a=outcome.After;
+'@
+    $t=Replace-One $t $a $b
+    $a='							foreach(skill in sent ? [] : ["actives.thrust","actives.chop","actives.slash","actives.stab"])'
+    $b=@'
+							local permitted=sent ? [] : ("PreviewHostStabbed" in state ?
+								["actives.thrust","actives.chop","actives.slash","actives.stab"] :
+								(state.Role == "party_A" && q.Slot == 3 && "PreviewHostKnifeReady" in state ? ["actives.stab"] : []));
+							foreach(skill in permitted)
+'@
+    $t=Replace-One $t $a $b
+    $a='					if (outcome != null)'
+    $b=@'
+					if (outcome != null && outcome.Kind == "swap" && outcome.Order.Query.Owner == "party_A")
+						state.PreviewHostKnifeReady <- true;
+					if (outcome != null && outcome.Kind == "melee" && outcome.Order.Query.Owner == "party_A" &&
+						outcome.Order.Query.Slot == 3 && outcome.Order.Query.Skill == "actives.stab")
+					{
+						state.PreviewHostStabbed <- true;
+						this.logInfo("COOP_PREVIEW_QA_STAB role="+state.Role+" hp="+outcome.After.HP);
+					}
+					if (outcome != null && (outcome.Kind == "swap" || outcome.Kind == "reload"))
+					{
+						local q=outcome.Order.Query;
+						this.logInfo("COOP_PREVIEW_QA_KIT role="+state.Role+" kind="+outcome.Kind+" owner="+q.Owner+
+							" slot="+q.Slot+" ap="+outcome.After.AP);
+					}
+					if (outcome != null)
+'@
+    $t=Replace-One $t $a $b
 }
 if($VerifyTacticalClick){
     $start='					if ("PreviewProbeAwake" in state && state.Driver.localInput(this.Tactical) && mark != null)'

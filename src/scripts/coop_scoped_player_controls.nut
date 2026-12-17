@@ -1,7 +1,7 @@
 // Shared scoped-battle input adapter. It does not publish, receive or trust
 // packets itself: only the active host-signed coordinator may call begin().
 this.coop_scoped_player_controls <- {
-    m={Ctx=null, Step=null, Melee=null, Turn=null, Retreat=null, Choice=null, Busy=null,
+    m={Ctx=null, Step=null, Melee=null, Kit=null, Turn=null, Retreat=null, Choice=null, Busy=null,
        NextNonce=0, LastByOwner=null},
 
     function configure( _ctx )
@@ -14,6 +14,7 @@ this.coop_scoped_player_controls <- {
         this.m.Step=this.new("scripts/coop_scoped_native_step");
         this.m.Melee=this.new("scripts/coop_scoped_melee_order");
         this.m.Turn=this.new("scripts/coop_scoped_turn_handoff");
+        if ("AllowKitActions" in _ctx && _ctx.AllowKitActions) this.m.Kit=this.new("scripts/coop_scoped_kit_order");
         if ("AllowRetreat" in _ctx && _ctx.AllowRetreat) this.m.Retreat=this.new("scripts/coop_scoped_retreat_order");
         this.m.LastByOwner={};
         return true;
@@ -71,6 +72,11 @@ this.coop_scoped_player_controls <- {
             local p=this.m.Melee.plan(_q,_const);
             return p == null ? null : p.Wire;
         }
+        if ((_kind == "swap" || _kind == "reload") && this.m.Kit != null)
+        {
+            local p=this.m.Kit.plan(_kind,_q,_const);
+            return p == null ? null : p.Wire;
+        }
         if (_kind == "turn") return this.m.Turn.prepare(_q);
         if (_kind == "retreat" && this.m.Retreat != null)
         {
@@ -108,6 +114,17 @@ this.coop_scoped_player_controls <- {
         {
             kind="melee"; nonceAt=5; targetAt=8; skill=f[6].slice(6);
         }
+        else if ((f.len() == 11 || f.len() == 13) && f[0] == "SK1")
+        {
+            nonceAt=4;
+            if (f[5] == "kind=reload" && f[6] == "bag=-" && f.len() == 11) kind="reload";
+            if (f[5] == "kind=swap" && f.len() == 13 && f[6].find("bag=") == 0 &&
+                codec.boundedDecimal(f[6].slice(4),"15"))
+            {
+                kind="swap";
+                skill=f[6].slice(4).tointeger();
+            }
+        }
         else if (f.len() == 6 && f[0] == "ST1"){kind="turn"; nonceAt=4;}
         else if (f.len() == 7 && f[0] == "SR1"){kind="retreat"; nonceAt=4;}
         if (kind == null || f[nonceAt].find("nonce=") != 0 ||
@@ -137,6 +154,11 @@ this.coop_scoped_player_controls <- {
         if (order.Kind == "move") ok=this.m.Step.begin(q,_wire,_tactical,_const,_time);
         if (order.Kind == "turn") ok=this.m.Turn.commit(q,_wire,_tactical.TurnSequenceBar);
         if (order.Kind == "retreat") ok=this.m.Retreat.begin(q,_wire,_tactical,this.m.Ctx);
+        if (order.Kind == "swap" || order.Kind == "reload")
+        {
+            order.KitResult <- this.m.Kit.apply(order.Kind,q,_const,_wire);
+            ok=order.KitResult != null;
+        }
         if (order.Kind == "melee")
         {
             order.Before <- this.m.Melee.apply(q,_wire,_const,_fixtureSeed);
@@ -156,6 +178,7 @@ this.coop_scoped_player_controls <- {
         if (busy == null) return null;
         if (_time.getRealTimeF()-busy.At > 10.0) throw "scoped-control-timeout kind="+busy.Order.Kind;
         local order=busy.Order, after=null;
+        if (order.Kind == "swap" || order.Kind == "reload") after=order.KitResult;
         if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time);
         if (order.Kind == "turn") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies);
         if (order.Kind == "retreat") after=this.m.Retreat.next(_tactical,this.m.Ctx);
@@ -165,10 +188,11 @@ this.coop_scoped_player_controls <- {
             local hp=previous.Target.getHitpoints();
             local head=previous.Target.getArmor(_const.BodyPart.Head), body=previous.Target.getArmor(_const.BodyPart.Body);
             local ranged=previous.Weapon != null;
-            // For an airborne bolt, observing AP alone is premature. Wait for
-            // a measured impact and for the stock weapon to become unloaded.
+            // A legal shot may miss. Wait for stock virtual events and the
+            // unloaded weapon, not for target damage that might never occur.
             if (ranged && (previous.Weapon.isLoaded() ||
-                (hp == previous.HP && head.tointeger() == previous.Head && body.tointeger() == previous.Body))) return null;
+                _time.hasEventScheduled(this.TimeUnit.Virtual) ||
+                _time.getRealTimeF()-busy.At < 1.5)) return null;
             if (previous.Actor.getActionPoints() < previous.AP && _time.getRealTimeF()-busy.At >= 0.35)
             {
                 after={ AP=previous.Actor.getActionPoints(), Fat=previous.Actor.getFatigue(),

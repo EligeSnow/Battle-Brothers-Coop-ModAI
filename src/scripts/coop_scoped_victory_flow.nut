@@ -17,7 +17,7 @@ this.coop_scoped_victory_flow <- {
         return true;
     },
 
-    function acceptNative( _root, _rows, _entities, _const, _gate, _assets, _flags, _retreatRoster=null )
+    function acceptNative( _root, _rows, _entities, _const, _gate, _assets, _flags, _retreatRoster=null, _swaps=null )
     {
         local ctx=this.m.Ctx, native=_entities.getCombatResult();
         local routed=native == _const.Tactical.CombatResult.EnemyRetreated;
@@ -41,6 +41,7 @@ this.coop_scoped_victory_flow <- {
         if (tx == null || payout.apply(request,tx,view,_assets,_flags) != null ||
             _assets.getMoney() != ctx.Money) return false;
         this.m.Routed=routed;
+        proof.Swaps <- _swaps == null ? [] : clone _swaps;
         this.m.Survivors=proof;
         this.m.Request=request;
         this.m.Credit=tx;
@@ -76,13 +77,34 @@ this.coop_scoped_victory_flow <- {
         local view=this.new("scripts/coop_encounter_snapshot").decode(_root.coopNativeEncounterSnapshot());
         if (view == null || view.A.Id != "0" || view.B.Id != "0") return null;
         local survivor=this.new("scripts/coop_scoped_survivor_state");
-        local localPlan=survivor.prepareOwn(this.m.Survivors,this.m.Ctx.Role,_roster);
-        if (localPlan == null || !survivor.apply(localPlan)) return null;
+        local role=this.m.Ctx.Role, before=_roster.getAll(), settled=this.m.Survivors.By[role];
+        if (before.len() != settled.len()) return null;
+        local kit=this.new("scripts/coop_scoped_kit_order"), swaps=[];
+        local undo=function() {
+            for (local i=swaps.len()-1;i>=0;--i)
+                if (!kit.exchange(swaps[i].Actor,swaps[i].Bag,this.Const)) throw "scoped-swap-rollback";
+        }.bindenv(this);
+        foreach (s in this.m.Survivors.Swaps)
+        {
+            if (s.Owner != role) continue;
+            local i=s.Slot-1;
+            if (i < 0 || i >= before.len()) { undo(); return null; }
+            if ("Fallen" in settled[i]) continue;
+            local actor=before[i], items=actor.getItems(), main=items.getItemAtSlot(this.Const.ItemSlot.Mainhand);
+            local spare=s.Bag < items.getUnlockedBagSlots() ? items.getItemAtBagSlot(s.Bag) : null;
+            if (actor.getID() != settled[i].Id || main == null || spare == null ||
+                main.ClassNameHash != s.Before || spare.ClassNameHash != s.After ||
+                !kit.exchange(actor,s.Bag,this.Const)) { undo(); return null; }
+            swaps.push({Actor=actor,Bag=s.Bag});
+        }
+        local localPlan=survivor.prepareOwn(this.m.Survivors,role,_roster);
+        if (localPlan == null || !survivor.apply(localPlan)) { undo(); return null; }
         local payout=this.new("scripts/coop_scoped_campaign_payout");
         local paid=payout.apply(this.m.Request,this.m.Credit,view,_assets,_flags);
         if (paid == null)
         {
             survivor.rollback(localPlan);
+            undo();
             return null;
         }
         // Death is committed only after both native clients agreed on the win

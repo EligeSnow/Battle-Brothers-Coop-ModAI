@@ -12,6 +12,7 @@
 'src\scripts\coop_scoped_native_step.nut'
 'src\scripts\coop_scoped_turn_handoff.nut'
 'src\scripts\coop_scoped_melee_order.nut'
+'src\scripts\coop_scoped_kit_order.nut'
 'src\scripts\coop_scoped_player_controls.nut'
 'src\scripts\coop_scoped_action_channel.nut'
 'src\scripts\coop_campaign_enemy_turn_qa.nut'

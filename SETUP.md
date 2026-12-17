@@ -1,20 +1,15 @@
 # Battle Brothers Co-op: установка и тест / Setup and testing
 
-### Setup v6 Preview: бой с тремя противниками / Three-enemy preview
-
-На обоих ПК используйте один и тот же Setup v6 и свою установленную Battle Brothers GOG 1.5.0.15. Setup создаёт отдельную папку **Battle Brothers Co-op v6**. Открывайте ярлык из этой папки, а не старую v5. В общей LAN или сети Radmin хост выбирает «Создать игру», гость — «Найти игру». После завершения боя дождитесь контрольной точки на обоих клиентах. Для продолжения хост открывает «Продолжить», гость снова находит его комнату.
-
-Это один подготовленный бой с упрощённым набором действий врагов. Если враги побежали, в превью оба клиента завершают бой без отдельного окна выбора погони; за этот исход пробная добыча не выдаётся. Проверки на двух клиентах одного ПК не подтверждают работу на двух физических ПК или полную кампанию. В v6 не переносятся точки сохранения из v5.
-
-Use the same v6 installer on both PCs, each with its own installed GOG 1.5.0.15 game. Setup creates a separate **Battle Brothers Co-op v6** folder. Open its shortcut rather than an old v5 copy. On the same LAN or Radmin network, the host creates a game and the guest finds it. Wait for both checkpoints after battle. To resume, the original host chooses Continue and the guest finds that room again.
-
-This is one prepared fight with a limited set of enemy actions. When the enemies rout, both clients end the preview battle without a separate pursuit prompt; this outcome grants no preview loot. Two clients on one machine do not verify two physical PCs or unrestricted campaign play. v5 checkpoints are separate.
-
-
 ## Русский
 
 В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
 
+
+### Setup v7 Combat Input Preview
+
+v7 устанавливается отдельно от v6. Установите одинаковый Setup на два ПК, откройте новый ярлык и начните новый тестовый сеанс. В бою F и пробел передают ход, R пропускает оставшиеся ходы только вашего отряда в текущем раунде. Смена основного оружия поддерживается между рукой и карманом, когда в другой руке ничего нет. Подбор с земли и прочие изменения боевого инвентаря пока отключены.
+
+Если бой перестал синхронизироваться, подтверждение возвращает в главное меню, не записывая неподтверждённый бой. Можно продолжить с последней парной контрольной точки, если она была создана.
 
 ### Setup v5 Preview: продолжение
 
@@ -43,6 +38,12 @@ v5 устанавливается отдельно от v4. После проб�
 
 This repository contains source code, not the finished EXE. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
 
+
+### Setup v7 Combat Input Preview
+
+v7 installs beside v6. Install the same Setup on both PCs and open the new shortcut to start a fresh test session. F and Space end the current turn. R skips only your own fighters' remaining turns in the current round. Main-hand swaps between hand and bag are supported with an empty off hand. Ground looting and other tactical inventory changes are disabled for now.
+
+If combat stops synchronizing, accepting the dialog returns to the main menu without saving the unconfirmed fight. Continue from the last paired checkpoint if one exists.
 
 ### Setup v5 Preview: continuing
 

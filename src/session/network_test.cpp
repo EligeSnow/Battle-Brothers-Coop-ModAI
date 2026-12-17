@@ -299,6 +299,19 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(15, 120));
     assert(host.takeGuestTactical(received) && received.ends_with(";vote=0"));
     assert(!host.takeGuestTactical(received));
+    const std::string swap = head + "16;kind=swap-main;bag=";
+    assert(!guest.publishGuestTactical(swap + "16", reason));
+    assert(!guest.publishGuestTactical(swap + "00", reason));
+    assert(!guest.publishGuestTactical(swap + "0;actor=7", reason));
+    assert(guest.publishGuestTactical(swap + "0", reason));
+    assert(awaitAck(16, 120));
+    assert(host.takeGuestTactical(received) && received == swap + "0");
+    const auto reload = head + "17;kind=reload-bolt";
+    assert(!guest.publishGuestTactical(reload + ";ammo=100", reason));
+    assert(guest.publishGuestTactical(reload, reason));
+    assert(awaitAck(17, 120));
+    assert(host.takeGuestTactical(received) && received == reload);
+    assert(!host.takeGuestTactical(received));
     const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
         constexpr std::uint64_t seed = 123456;
         const std::string secret = "campaign-world-phase-qa-fixture";

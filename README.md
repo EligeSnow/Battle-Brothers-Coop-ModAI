@@ -6,7 +6,7 @@
 
 ## Русский
 
-**Setup v9 ещё не выпущен.** «Локально» означает, что сценарий прошли два клиента **на одном ПК**. Это не подтверждение игры через Radmin на двух компьютерах.
+**[Скачать Setup v9 Preview](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** «Локально» означает, что сценарий прошли два клиента **на одном ПК**. Это не подтверждение игры через Radmin на двух компьютерах.
 
 | Функция | Статус | Что сделано / чего не хватает |
 | --- | --- | --- |
@@ -31,7 +31,7 @@
 | Общий рынок | 🟡 Частично | В штатном магазине хост и гость купили товары друг друга; после общего боя и перезапуска предметы сохранились у покупателей. В отдельном прогоне сохранился и непроданный лот. Ассортимент ограничен, два физических ПК ещё не проверены. |
 | Арена и корабли | 🟡 Частично | Есть ограниченные локальные прогоны арены и мгновенного рейса; остальные особые локации и цепочки событий не проверены. |
 | Два физических ПК | ⬜ Впереди | Нужен повтор полного цикла текущей v9 на двух ПК через обычную LAN и Radmin VPN. |
-| Setup v9 | ⬜ Впереди | Не выпущен. Перед выпуском нужно проверить одинаковую чистую установку и весь сценарий на обоих ПК. |
+| Setup v9 | 🟡 Preview | Один EXE дал две одинаковые чистые установки на одном ПК. Для финальной версии ещё нужен тест на двух физических ПК. |
 | Полная кампания | ⬜ Впереди | Проверить и перенести остальные механики одиночной игры после стабилизации текущих сценариев. |
 
 [План подробнее](ROADMAP.md) · [Ветка v9](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Журнал изменений](CHANGELOG.md) · [Сборка и тесты](docs/BUILD.md)
@@ -40,7 +40,7 @@
 
 ## English
 
-**The v9 installer has not been released.** “Local test” means the scenario passed with two clients **on one PC**, not two physical computers over Radmin.
+**[Download the v9 Preview Setup](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** “Local test” means the scenario passed with two clients **on one PC**, not two physical computers over Radmin.
 
 | Feature | Status | What works / what remains |
 | --- | --- | --- |
@@ -65,7 +65,7 @@
 | Shared market | 🟡 Partial | Host and guest bought each other's goods through the stock shop. Both purchases survived the shared battle and a restart. An unsold listing survived a separate cold-restart test. Item coverage is limited, and two physical PCs remain untested. |
 | Arena and ship travel | 🟡 Partial | Limited local tests covered the arena and instant ship travel. Other special locations and event chains remain unverified. |
 | Two physical PCs | ⬜ Planned | Repeat the full current v9 flow on two physical PCs over LAN and Radmin VPN. |
-| v9 installer | ⬜ Planned | Not released. Matching clean installations and the full two-PC flow need verification first. |
+| v9 installer | 🟡 Preview | The same executable produced two matching clean installations on one PC. A two-PC test is still required before a stable release. |
 | Full campaign | ⬜ Planned | Verify and port the remaining single-player mechanics after the current scenarios are stable. |
 
 [Detailed roadmap](ROADMAP.md#english) · [v9 branch](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Changelog](CHANGELOG.md) · [Build and tests](docs/BUILD.md)

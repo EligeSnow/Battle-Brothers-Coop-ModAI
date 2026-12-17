@@ -20,3 +20,17 @@ This is an acceptance checklist, not a feature announcement.
 The initial ruins prototype checks the stock battlefield, garrison classes,
 positions, health, and equipment on two clients. This does not substitute for
 campaign entry or contract settlement verification.
+
+## Что проверено / What has been verified
+
+- RU: На двух клиентах одного ПК прошли приглашение с карты, бой в штатных бандитских руинах, согласованную победу и сохранение. После холодного запуска руины не вернулись, у игроков остались свои бойцы, экипировка и задания. В длинном прогоне проверки запас здоровья гарнизона был снижен только в тестовом сценарии.
+- EN: Two clients on one PC tested the campaign invitation, a stock bandit ruin, an agreed victory, and the shared checkpoint. On cold restart the cleared ruin stayed gone, with separate fighters, gear, and contracts retained. Defender HP was lowered in the disposable end-to-end fixture only.
+
+- RU: Две чистые установки тестового кандидата дали одинаковый отпечаток. В установленном кандидате гость увидел движение врагов, нейтралов и зверей. Эти отображения ещё не заменяют взаимодействие с отрядами.
+- EN: Two clean candidate installs produced the same compatibility fingerprint. The installed guest saw visible hostile, neutral, and beast parties move. These map observations do not implement interactions with those parties.
+
+- RU: Для одного проверенного бандита обычный клик вызвал штатную реакцию: попадание остановило отход, блок щитом позволил перейти на соседнюю клетку. Проверены два локальных клиента; остальные противники и сочетания не заявлены.
+- EN: Normal tile clicks triggered stock reactions from one reviewed brigand: a hit stopped disengagement and a shield block allowed the adjacent move. This was verified on two local clients, not across all enemies and combinations.
+
+- RU: Это не релиз v9. Отдельно проверяются выплата, варианты боёв и игра на двух физических ПК; полный перенос одиночной кампании не завершён.
+- EN: This is not a v9 release. Contract payout, additional battle variants, and two physical PCs are separate checks; full single-player campaign parity is unfinished.

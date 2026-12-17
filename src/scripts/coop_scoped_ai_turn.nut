@@ -65,6 +65,14 @@ this.coop_scoped_ai_turn <- {
 
     // Count completed native evaluations, not rendered frames or elapsed
     // wall time. A changed action/position/health always resets the count.
+    function evaluationCycle(_wasEvaluating,_previousStep,_evaluating,_nextStep)
+    {
+        // Stock evaluate() may run the complete behavior list from its
+        // heat-preparation step (-1) and execute before think() returns.
+        return _evaluating && (!_wasEvaluating ||
+            (_previousStep >= -1 && _nextStep == -3));
+    }
+
     function recordCycle(_key)
     {
         if (_key == null || typeof _key != "string" || _key.len() == 0) return false;
@@ -146,11 +154,11 @@ this.coop_scoped_ai_turn <- {
         {
             local agent=actor.getAIAgent();
             if (agent == null) throw "scoped-ai-no-agent";
-            local spentEvaluation=!agent.isEvaluating(), previousStep=agent.m.NextBehaviorToEvaluate;
+            local wasEvaluating=agent.isEvaluating(), previousStep=agent.m.NextBehaviorToEvaluate;
             _runAI();
             // The stock think() can finish evaluation and execute it in
             // the same frame; both sampled ends may still report "evaluating".
-            local cycle=spentEvaluation || (previousStep >= 0 && agent.m.NextBehaviorToEvaluate <= -3);
+            local cycle=this.evaluationCycle(wasEvaluating,previousStep,agent.isEvaluating(),agent.m.NextBehaviorToEvaluate);
             if (!agent.isFinished() && "RecoverRaidAI" in c && c.RecoverRaidAI &&
                 cycle && agent.isEvaluating() && actor.isAlive() && actor.isPlacedOnMap() &&
                 !_tactical.getNavigator().IsTravelling &&

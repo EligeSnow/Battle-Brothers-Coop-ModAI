@@ -32,7 +32,7 @@ this.coop_market_sale_observer <- {
         local original=slot==null ? null : slot.item;
         if(original==null || this.count(_player,original)!=1 || this.count(pin.Stock,original)!=0) return null;
         local body=this.m.Fingerprint(original), price=original.getSellPrice();
-        if(typeof body!="string" || body.len()==0 || body.len()>256 || typeof price!="integer" || price<1) return null;
+        if(typeof body!="string" || body.len()==0 || body.len()>256 || (typeof price!="integer" && typeof price!="float") || !(price>=1 && price<=1000000) || price!=price.tointeger()) return null;
         return {Pin=pin,Original=original,Body=body,Before=_gold(),Price=price};
     },
     function invoke(_args,_player,_gold,_stockCall)

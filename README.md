@@ -1,27 +1,73 @@
 # Battle Brothers Co-op ModAI
 
-[Русский](#русский) · [English](#english) · [Что готово и что планируется / Roadmap](ROADMAP.md)
+[Русский: статус по функциям](#русский) · [English: feature status](#english)
+
+Кооператив на двух игроков / Two-player co-op for **Battle Brothers GOG 1.5.0.15 (Windows, x86)**.
 
 ## Русский
 
-Экспериментальный кооператив на двух игроков для **Battle Brothers GOG 1.5.0.15 (Windows, x86)**.
+**Setup v9 ещё не выпущен.** «Локально» означает, что сценарий прошли два клиента **на одном ПК**. Это не подтверждение игры через Radmin на двух компьютерах.
 
-**Уже проверено на двух клиентах одного ПК:** общая карта, отдельные отряды и кассы, совместный пошаговый бой и восстановление после загрузки. В ветке v9 также проверены общий бой в руинах, разовая выплата владельцу личного контракта без перезапуска и перепродажа одного и того же копья через штатный магазин в обе стороны.
+| Функция | Статус | Что сделано / чего не хватает |
+| --- | --- | --- |
+| Кнопка «Кооператив» | ✅ Локально | Появляется в главном меню тестовой копии при обычном запуске игры. |
+| Создать и найти игру | ✅ Локально | Хост создаёт комнату, гость находит её без ручного ввода IP. Проверено на одном ПК. |
+| Вход в общий мир | ✅ Локально | Проверена загрузка общего мира с двумя клиентами. |
+| Два своих отряда | ✅ Локально | У каждого игрока свой отряд, кошелёк, состояние и экипировка. |
+| Движение по глобальной карте | ✅ Локально | Проверено обычным кликом по земле. Напарник отображается на карте. |
+| Плавность и зум | ✅ Локально | В v8 добавлено сглаживание движения отряда напарника. Колёсико меняет зум на карте и в бою. |
+| Пауза только у хоста | ✅ Локально | Гость не может снять общую паузу в проверенном сценарии. |
+| Совместный пошаговый бой | ✅ Локально | Оба клиента подтверждают один исход; игрок управляет своими бойцами. |
+| Хоткеи и очередь хода | ✅ Локально | F завершает ход, пробел и Wait Turn откладывают его в проверенных сценариях. |
+| Экипировка и арбалет | 🟡 Частично | Есть проверки смены оружия, выстрела и перезарядки. Не все действия с экипировкой покрыты. |
+| Гуляющие отряды | 🟡 Частично | В тестовой v9 на карте гостя проверены движущиеся враги, нейтралы и чудовища. Не вся карта и не все типы. |
+| Бой во вражеской локации | 🟡 Частично | На ветке v9 подтверждены общий бой в руинах, победа и удаление зачищенной цели. Не все локации. |
+| Подкрепление и отдельные бои | 🟡 Частично | Есть локальные прогоны входа с края и двух боёв одновременно. Вход в любой момент не подтверждён. |
+| Отступление и зона контроля | 🟡 Частично | Проверены ограниченные сценарии выхода с края и ответного удара при отходе. Нужны остальные варианты. |
+| Сохранение и продолжение | ✅ Локально | После общего боя оба загрузили свои сохранения. Позиции, здоровье и экипировка восстановились в проверенных сценариях. |
+| Личные контракты | 🟡 Частично | В v9 разные задания не мешали друг другу. За один контракт владелец получил 330 крон один раз без перезапуска. |
+| Общие контракты | 🛠 В работе | В отдельном тесте оба подтверждают одно задание. В игре ещё нужно проверить совместное принятие и выплату каждому. |
+| Общие трофеи | 🛠 В работе | Проверки логики не дают двум игрокам получить один предмет. Окно после боя и запись в оба сохранения ещё не подтверждены. |
+| Общий рынок | 🟡 Частично | Хост и гость по очереди продавали одно копьё: второй покупал именно его без дубля. Весь ассортимент и сохранение сделок ещё не проверены. |
+| Арена и корабли | 🟡 Частично | Есть ограниченные локальные прогоны арены и мгновенного рейса; остальные особые локации и цепочки событий не проверены. |
+| Два физических ПК | ⬜ Впереди | Нужен повтор полного цикла текущей v9 на двух ПК через обычную LAN и Radmin VPN. |
+| Setup v9 | ⬜ Впереди | Не выпущен. Перед выпуском нужно проверить одинаковую чистую установку и весь сценарий на обоих ПК. |
+| Полная кампания | ⬜ Впереди | Проверить и перенести остальные механики одиночной игры после стабилизации текущих сценариев. |
 
-**В работе:** полноценный общий рынок с сохранением сделок, окно общих трофеев, личные и совместные контракты с раздельными выплатами, стабильность кампании и проверка на двух физических ПК по LAN и Radmin VPN. **Установщик v9 ещё не выпущен.**
-
-[Подробный статус и план](ROADMAP.md) · [Ветка v9](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Журнал изменений](CHANGELOG.md) · [Сборка и тесты](docs/BUILD.md)
+[План подробнее](ROADMAP.md) · [Ветка v9](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Журнал изменений](CHANGELOG.md) · [Сборка и тесты](docs/BUILD.md)
 
 В этой ветке лежат исходники, а не файлы игры или личные сохранения. Для тестов используйте отдельную установку.
 
 ## English
 
-Experimental two-player co-op for **Battle Brothers GOG 1.5.0.15 (Windows, x86)**.
+**The v9 installer has not been released.** “Local test” means the scenario passed with two clients **on one PC**, not two physical computers over Radmin.
 
-**Verified with two clients on one PC:** a shared world map, separate companies and funds, joint turn-based combat, and save recovery. The v9 development branch also verified a joint ruins battle, a one-time personal contract payout without restarting, and resale of the same spear through the stock shop in both directions.
+| Feature | Status | What works / what remains |
+| --- | --- | --- |
+| Co-op menu button | ✅ Local test | Appears in the test copy's main menu when the game is launched normally. |
+| Host and find a game | ✅ Local test | The host creates a room and the guest finds it without typing an IP. Verified on one PC. |
+| Joining the same world | ✅ Local test | Both clients loaded the same world in a local test. |
+| Separate companies | ✅ Local test | Each player has their own company, funds, condition, and equipment. |
+| World map movement | ✅ Local test | Both companies moved with normal map clicks. The partner's company appears on the map. |
+| Smoother movement and zoom | ✅ Local test | v8 added smoother remote-company movement. Mouse-wheel zoom works on the world and tactical maps. |
+| Host-only pause | ✅ Local test | The guest cannot unpause in the tested scenario. |
+| Joint turn-based combat | ✅ Local test | Both clients agree on the result; each player controls their own fighters. |
+| Hotkeys and turn order | ✅ Local test | F ends the turn; Space and Wait Turn defer it in the tested scenarios. |
+| Equipment and crossbows | 🟡 Partial | Weapon swaps, firing, and reloading have been tested. Not all equipment actions are covered. |
+| Roaming parties | 🟡 Partial | The v9 test copy showed moving hostile, neutral, and beast parties to the guest. Full coverage is still open. |
+| Hostile location battles | 🟡 Partial | v9 verified a joint ruins battle, victory, and the cleared location staying retired. Other locations are still open. |
+| Reinforcements and separate battles | 🟡 Partial | Local trials covered edge deployment and two simultaneous battles. Joining at any point is unverified. |
+| Retreat and zone of control | 🟡 Partial | Limited scenarios covered withdrawal at the edge and opportunity strikes. More cases remain. |
+| Save and resume | ✅ Local test | Both players reloaded their own saves after a joint battle. Positions, health, and equipment were restored in tested scenarios. |
+| Personal contracts | 🟡 Partial | Different quests stayed independent in v9. One contract paid its owner 330 crowns once without restarting. |
+| Joint contracts | 🛠 In progress | Standalone tests cover both players opting into the same quest. Live acceptance and payout to both are still open. |
+| Shared loot | 🛠 In progress | Logic tests prevent both players from claiming the same item. The live results window and persistence in both saves are unverified. |
+| Shared market | 🟡 Partial | In separate runs, each player sold one spear and the other bought that same item without a duplicate. Arbitrary stock and persistence remain open. |
+| Arena and ship travel | 🟡 Partial | Limited local tests covered the arena and instant ship travel. Other special locations and event chains remain unverified. |
+| Two physical PCs | ⬜ Planned | Repeat the full current v9 flow on two physical PCs over LAN and Radmin VPN. |
+| v9 installer | ⬜ Planned | Not released. Matching clean installations and the full two-PC flow need verification first. |
+| Full campaign | ⬜ Planned | Verify and port the remaining single-player mechanics after the current scenarios are stable. |
 
-**In progress:** a shared market with persistent trades, a common loot window, personal and joint contracts with separate payouts, campaign stability, and testing on two physical PCs over LAN and Radmin VPN. **The v9 installer has not been released.**
-
-[Detailed status and roadmap](ROADMAP.md#english) · [v9 branch](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Changelog](CHANGELOG.md) · [Build and tests](docs/BUILD.md)
+[Detailed roadmap](ROADMAP.md#english) · [v9 branch](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Changelog](CHANGELOG.md) · [Build and tests](docs/BUILD.md)
 
 This branch contains source code, not game files or personal saves. Use a separate installation for testing.

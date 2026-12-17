@@ -1,15 +1,24 @@
 // Isolated stock shop cross-client probe. Does not replicate items or change the real game.
 this.coop_market_stock_probe <- {
     m={At=null, Body=null, Rev=null, Done=false, Share=false, Held=null, Seen=false,
-       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false, Codec=null, AppQA=false, Armed=false, Seller="party_A", StockShop=false},
+       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false, Codec=null, AppQA=false, Armed=false, Seller="party_A", StockShop=false, Kind=null, Purchase=null},
 
-    function configure(_share,_appQA=false,_reverse=false,_stockShop=false)
+    function configure(_share,_appQA=false,_reverse=false,_stockShop=false,_fixture="Spear")
     {
         if (typeof _share != "bool" || typeof _reverse != "bool" ||
             (_reverse && (!_appQA || !_share)) || this.m.At != null) return false;
         this.m.Seller=_reverse ? "party_B" : "party_A";
         this.m.Share=_share;
         this.m.StockShop=_stockShop;
+        local kinds={
+            Spear={Path="weapons/militia_spear",Body="MR1,1,7375,-1",Signature="weapon.militia_spear:7375",Condition=7.375,Ammo=-1},
+            Surcoat={Path="armor/ragged_surcoat",Body="MR1,5,17250,-1",Signature="armor.body.rugged_surcoat:17250",Condition=17.25,Ammo=-1},
+            Bolts={Path="ammo/quiver_of_bolts",Body="MR1,4,1000,3",Signature="ammo.bolts:1000:3",Condition=1.0,Ammo=3}
+        };
+        if(!(_fixture in kinds)) return false;
+        this.m.Kind=kinds[_fixture];
+        this.m.Purchase=this.new("scripts/coop_market_native_purchase");
+        if(!this.m.Purchase.arm("BB-COOP-MARKET-NATIVE-PURCHASE-QA-1")) return false;
         this.m.AppQA=_appQA;
         this.m.Codec=this.new("scripts/coop_market_item_codec");
         if (!this.m.Codec.configure(function(path){ return this.new(path); }.bindenv(this))) throw "MARKET_VISIBILITY_QA_CODEC "+this.m.Codec.m.Refusal;
@@ -30,7 +39,10 @@ this.coop_market_stock_probe <- {
 
     function conditionKey(_item)
     {
-        return _item == null ? "" : _item.getID()+":"+(_item.m.Condition*1000).tointeger();
+        if(_item==null) return "";
+        local ammo="";
+        try {if(_item.getAmmoMax()>0) ammo=":"+_item.getAmmo();}catch(e){}
+        return _item.getID()+":"+(_item.m.Condition*1000).tointeger()+ammo;
     },
 
     function stockCount(_stock,_signature)
@@ -44,13 +56,14 @@ this.coop_market_stock_probe <- {
     {
         _market.Town.updateShop(true);
         local stash=this.World.Assets.getStash(), stock=_market.Shop.getStash();
-        local sold=this.new("scripts/items/weapons/militia_spear");
-        // Distinct test-only condition lets both peers identify this exact
-        // physical sale without relying on process-local instance IDs.
-        sold.m.Condition=7.375;
+        local kind=this.m.Kind;
+        local sold=this.new("scripts/items/"+kind.Path);
+        // Distinct fixture state identifies the sale without sending a process-local ID.
+        sold.setCondition(kind.Condition);
+        if(kind.Ammo>=0) sold.setAmmo(kind.Ammo);
         local signature=this.conditionKey(sold), before=this.World.Assets.getMoney();
         local body=this.m.Codec.encode(sold);
-        if (body != "MR1,1,7375,-1") throw "MARKET_VISIBILITY_QA_NATIVE_CODEC";
+        if (body != kind.Body || signature!=kind.Signature) throw "MARKET_VISIBILITY_QA_NATIVE_CODEC";
         if (stock == null || stash == null || !stash.hasEmptySlot() || this.stockCount(stock,signature) != 0)
             throw "MARKET_VISIBILITY_QA_STAGING";
         local idx=stash.add(sold);
@@ -187,26 +200,27 @@ this.coop_market_stock_probe <- {
         if (doc != this.grant(_root,market,held.Signature) || stash == null || !stash.hasEmptySlot() ||
             this.stockCount(stock,held.Signature) != 0 || this.stockCount(stash,held.Signature) != 0)
             throw "MARKET_VISIBILITY_QA_GUEST_PRECONDITION";
-        // Exact fixture item; production uses a bounded local catalogue and
-        // proceeds from a durable transaction, never a peer-provided path.
-        local sold=this.m.Codec.build("MR1,1,7375,-1");
-        if (sold==null || this.conditionKey(sold)!=held.Signature)
+        local kind=this.m.Kind, preview=this.m.Codec.build(kind.Body);
+        if(preview==null || this.conditionKey(preview)!=held.Signature)
             throw "MARKET_VISIBILITY_QA_NATIVE_ITEM_BUILD";
-        local idx=stock.add(sold);
-        if (idx == null || this.stockCount(stock,held.Signature) != 1)
-            throw "MARKET_VISIBILITY_QA_GUEST_STOCK_INSERT";
         _worldState.setLastEnteredTown(market.Town);
         local screen=_worldState.getTownScreen().getShopDialogModule();
         screen.setShop(market.Shop);
-        local price=sold.getBuyPrice(), before=this.World.Assets.getMoney();
-        if (price < 1 || before < price) throw "MARKET_VISIBILITY_QA_GUEST_BUY_TERMS";
-        local answer=screen.onSwapItem([idx,"world-town-screen-shop-dialog-module.shop",null,
-            "world-town-screen-shop-dialog-module.stash"]);
+        local price=preview.getBuyPrice(), before=this.World.Assets.getMoney();
+        if(price<1 || price!=price.tointeger()) throw "MARKET_VISIBILITY_QA_NATIVE_QUOTE";
+        local townID=market.Town.getID();
+        local result=this.m.Purchase.apply({Token="market-qa:"+_root.coopNativeSessionSeed()+":"+held.Signature,
+            Town=townID,Body=kind.Body,Quote=price.tointeger()},
+            function(){return screen.getShop()==market.Shop ? {Town=townID,Stock=stock,Player=stash}:null;},
+            this.m.Codec,
+            function(){return this.World.Assets.getMoney();}.bindenv(this),
+            function(i){return screen.onSwapItem([i,"world-town-screen-shop-dialog-module.shop",null,
+                "world-town-screen-shop-dialog-module.stash"]);});
         screen.setShop(null);
         _worldState.m.LastEnteredTown=null;
-        if (answer == null || answer.Result != 0 || this.World.Assets.getMoney() != before-price ||
-            this.stockCount(stash,held.Signature) != 1 || this.stockCount(stock,held.Signature) != 0)
-            throw "MARKET_VISIBILITY_QA_GUEST_PURCHASE";
+        if(result!="COMMITTED" || this.World.Assets.getMoney()!=before-price ||
+            this.stockCount(stash,held.Signature)!=1 || this.stockCount(stock,held.Signature)!=0)
+            throw "MARKET_VISIBILITY_QA_GUEST_PURCHASE:"+result+":"+this.m.Purchase.m.Reason;
         this.m.Purchased=true;
         this.logInfo("COOP_MARKET_QA_TRANSFER_CONFIRMED role="+_root.coopNativeLocalPartyId()+" sameTown=1 listingBefore=1 listingAfter=0 bought=1");
     },
@@ -256,7 +270,7 @@ this.coop_market_stock_probe <- {
         local f=this.new("scripts/coop_encounter_snapshot").pieces(data,59);
         if (f.len() != 6 || f[0] != "NPSB1" || f[1] != "rev=0" || f[2] != "MARKET_QA1" ||
             f[3] != "seed="+_root.coopNativeSessionSeed() || f[4].find("town=") != 0 ||
-            f[5] != "item=weapon.militia_spear:7375") throw "MARKET_VISIBILITY_QA_BAD_WITNESS";
+            f[5] != "item="+this.m.Kind.Signature) throw "MARKET_VISIBILITY_QA_BAD_WITNESS";
         local p=this.new("scripts/coop_world_sync").parsePair(f[4].slice(5));
         if (p == null) throw "MARKET_VISIBILITY_QA_BAD_TOWN";
         local market=this.locate(this.World,p.X,p.Y);

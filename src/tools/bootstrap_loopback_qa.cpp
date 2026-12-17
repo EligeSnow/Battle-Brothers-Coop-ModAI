@@ -434,6 +434,22 @@ void guestProcess(std::uint16_t port, const std::filesystem::path& destination,
 
 int wmain(int argc, wchar_t** argv) {
     try {
+#if defined(BBCOOP_CAMPAIGN_TRANSFER)
+        // The shipping command never accepts raw paths or loopback probes.
+        if (argc==6) {
+            const std::wstring_view mode=argv[1];
+            if (mode==L"--host" || mode==L"--join") {
+                const auto local=requireIpText(argv[2]), peer=requireIpText(argv[3]);
+                validatePrivatePair(local,peer);
+                const auto port=requirePort(argv[4]);
+                require(port!=0,"use a concrete LAN game port");
+                if(mode==L"--host") hostProcess(approvedPrivateSource(argv[5]),port,local,peer,true);
+                else guestProcess(port,approvedPrivateDestination(argv[5]),local,peer);
+                return 0;
+            }
+        }
+        throw std::runtime_error("usage: campaign-transfer (--host|--join) local-ip peer-ip port approved-session");
+#else
         if (argc==3 && std::wstring_view(argv[1])==L"--host") { hostProcess(argv[2]); return 0; }
         if (argc==4 && std::wstring_view(argv[1])==L"--guest") { guestProcess(requirePort(argv[2]),argv[3]); return 0; }
         if (argc==6 && std::wstring_view(argv[1])==L"--host-private-qa") {
@@ -515,8 +531,13 @@ int wmain(int argc, wchar_t** argv) {
                   << " authenticated loopback documents; SHA-256 " << hex
                   << "; bounded duplicate and corruption checks passed\n";
         return 0;
+#endif
     } catch (const std::exception& e) {
+#if defined(BBCOOP_CAMPAIGN_TRANSFER)
+        std::cerr << "Campaign transfer failed: " << e.what() << '\n';
+#else
         std::cerr << "Bootstrap QA failed: " << e.what() << '\n';
+#endif
         return 1;
     }
 }

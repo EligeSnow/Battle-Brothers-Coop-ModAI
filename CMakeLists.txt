@@ -123,6 +123,25 @@ if(MSVC)
   target_compile_options(bb-coop-bootstrap-wire-qa PRIVATE /W4 /permissive- /utf-8)
 endif()
 
+# Production campaign transfer and route validation. The first target
+# excludes raw-path and loopback entry points at compile time. The second
+# never creates a socket or transfers any campaign data.
+set(BBCOOP_LAN_COMPONENTS src/protocol/coop_protocol.cpp src/transport/coop_transport.cpp
+    src/session/coop_host.cpp src/session/network_session.cpp)
+add_executable(bb-coop-campaign-transfer src/tools/bootstrap_loopback_qa.cpp ${BBCOOP_LAN_COMPONENTS})
+add_executable(bb-coop-lan-route src/tools/coop_lan_route.cpp ${BBCOOP_LAN_COMPONENTS})
+foreach(target bb-coop-campaign-transfer bb-coop-lan-route)
+  target_compile_features(${target} PRIVATE cxx_std_20)
+  target_compile_definitions(${target} PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+  target_include_directories(${target} PRIVATE src/protocol src/transport src/session)
+  target_link_libraries(${target} PRIVATE bcrypt ws2_32 iphlpapi)
+  if(MSVC)
+    target_compile_options(${target} PRIVATE /W4 /permissive- /utf-8 /Brepro)
+    target_link_options(${target} PRIVATE /Brepro)
+  endif()
+endforeach()
+target_compile_definitions(bb-coop-campaign-transfer PRIVATE BBCOOP_CAMPAIGN_TRANSFER=1)
+
 # QA-only offline archive adapter for a verified post-battle save pair.
 add_executable(bb-coop-pair-archive-qa src/tools/pair_archive_qa.cpp src/persistence/checkpoint.cpp)
 target_compile_features(bb-coop-pair-archive-qa PRIVATE cxx_std_20)

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$LiveV9,[switch]$ReleaseHelpers)
 $ErrorActionPreference='Stop'
 if (!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7) {throw 'Use PowerShell 7 on Windows.'}
 $compiler=Get-Command cmake -CommandType Application
@@ -14,11 +14,17 @@ $out=Join-Path $stage 'native'
 $null=New-Item -Path $out -ItemType Directory -Force
 $runtime=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
     'bb-coop-bootstrap-wire-qa.exe','bb-coop-peer-probe-qa.exe','bb-coop-pair-archive-qa.exe')
+if($ReleaseHelpers){
+    if(!$LiveV9){throw 'Release helpers are scoped to the live v9 build.'}
+    $runtime=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe',
+        'bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')
+}
 $tests=@('bb-coop-protocol-test','bb-coop-transport-test','bb-coop-host-test','bb-coop-network-test','bb-coop-recovery-test','bb-coop-battle-assignments-test','bb-coop-arena-lineup-test')
 $targets=@($runtime | ForEach-Object {[IO.Path]::GetFileNameWithoutExtension($_)})+$tests
-& $compiler.Source -S $source -B $build -G 'Visual Studio 17 2022' -A Win32
+$mode=if($LiveV9){'ON'}else{'OFF'}
+& $compiler.Source -S $source -B $build -G 'Visual Studio 17 2022' -A Win32 "-DBBCOOP_APPLICATION_LANE=$mode" -DBBCOOP_APPLICATION_LANE_QA=OFF -DBBCOOP_SCOPED_LOOPBACK_QA=OFF
 if ($LASTEXITCODE -ne 0) {throw 'Install the Visual Studio 2022 x86 build tools and CMake before preparing the native build.'}
-& $compiler.Source --build $build --config Release --target @targets --parallel
+& $compiler.Source --build $build --config Release --target @targets --parallel 2
 if ($LASTEXITCODE -ne 0) {throw 'Release native build failed.'}
 & $ctest.Source --test-dir $build -C Release -j 5 --output-on-failure
 if ($LASTEXITCODE -ne 0) {throw 'The native build did not pass all tests; nothing was staged.'}
@@ -31,8 +37,7 @@ $files=@(foreach($name in $runtime){
     if($sum -cne (Get-FileHash -LiteralPath $from).Hash){throw "Staged native asset differs: $name."}
     @{file=$name;sha256=$sum}
 })
-@{format=1;architecture='x86';configuration='Release';files=$files} |
+@{format=1;architecture='x86';configuration='Release';live_application_lane=[bool]$LiveV9;debug_application_lane=$false;release_helpers=[bool]$ReleaseHelpers;files=$files} |
     ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $out 'manifest.json') -Encoding utf8
 "BB_NATIVE_PLAYTEST_STAGED=$out"
 'The generated folder contains mod binaries only. It is not a game installer and does not change the active build.'
-

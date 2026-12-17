@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Запасные порты для локальной игры / LAN fallback ports
+
+- RU: Если Windows не даёт хосту занять штатные UDP-порты, лаунчер выбирает свободную пару и передаёт её гостю по защищённому соединению. Создание и продолжение проверены на двух локальных адресах одного ПК с занятым портом. Проверка на двух физических ПК остаётся открытой.
+- EN: If Windows blocks the default UDP ports, the launcher selects an available pair and shares it over the pinned connection. Starting and resuming were checked on two loopback addresses on one PC with the default port unavailable. Two physical PCs are still unverified.
+
 ## Setup v6 Preview: бой и контрольная точка / Battle and checkpoint
 
 - RU: Из точного установщика два клиента одного ПК прошли подготовленный бой с тремя одинаковыми противниками. После подтверждённого бегства врагов оба записали один исход и общую контрольную точку; отряд гостя потерял одного бойца, хост не потерял никого. Пробный противник закрывается на обеих картах, временные маркеры не попадают в сохранения. Обычная кампания и два физических ПК не проверены.

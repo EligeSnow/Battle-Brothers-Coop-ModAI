@@ -251,6 +251,8 @@ $timer.Add_Tick({
             $status.Text='Время ожидания истекло: гость не подключился. Проверь общую сеть и одинаковую сборку.'
         }elseif($line -match 'Radmin route not available|Хост не в той же'){
             $status.Text='Нет маршрута к хосту. Проверь, что оба ПК в одной LAN или в одной сети Radmin.'
+        }elseif($line -match 'LAN-UDP-UNAVAILABLE|HOST-UDP-10013|HOST-UDP-10048'){
+            $status.Text='Не удалось открыть UDP-порт для кооператива. Код: '+$Matches[0]
         }elseif($line -match '\b(WORLD-[A-Z]+)\b'){
             $status.Text='Передача мира не завершилась. Код: '+$Matches[1]
         }elseif($line -match 'несовместим|fingerprint|exact build|match the reviewed'){

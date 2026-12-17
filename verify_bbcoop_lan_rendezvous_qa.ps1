@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([switch]$Resume)
 $ErrorActionPreference='Stop'
-$root='C:\Games\Battle Brothers - COOP TEST\local\coop-campaign-1.5.0.15-build'
+$root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Build
 $dir=Join-Path $root ('lan-handshake-'+[guid]::NewGuid().ToString('N'))
 $null=New-Item -Path $dir -ItemType Directory
 $exec=(Get-Command pwsh -CommandType Application | Select-Object -First 1).Source
@@ -13,19 +13,26 @@ function StartProbe([string[]]$argsForProbe) {
     foreach($a in @('-NoLogo','-NoProfile','-NonInteractive','-File',$f)+$argsForProbe){$psi.ArgumentList.Add($a)}
     [Diagnostics.Process]::Start($psi)
 }
-$hostP=$null;$bad=$null;$good=$null
+. (Join-Path $PSScriptRoot 'get_bbcoop_lan_discovery_qa.ps1')
+$hostP=$null;$bad=$null;$good=$null;$block=[Net.Sockets.UdpClient]::new()
+$serverIp=[Net.IPAddress]::Parse('127.0.0.2')
 try{
+    # Hold the default gameplay port open if Windows has not already
+    # reserved it, so the real offer must use a fallback on every machine.
+    $block.Client.ExclusiveAddressUse=$true
+    try{$block.Client.Bind([Net.IPEndPoint]::new($serverIp,$script:BBCoopLanGamePort))}
+    catch [Net.Sockets.SocketException]{if($_.Exception.NativeErrorCode -notin @(10013,10048)){throw}}
     $hostOptions=@('-Mode','ProbeHost');if($Resume){$hostOptions+='-ProbeResume'}
     $hostP=StartProbe $hostOptions
     $line=$hostP.StandardOutput.ReadLineAsync()
     if(!$line.Wait(18000)){throw 'Loopback host did not report readiness.'}
     if($line.Result -cnotmatch '^BB_LAN_PROBE_HOST port=(\d+) (BBLAN1;.*)$'){throw 'Invalid loopback host listing.'}
     $port=$Matches[1];$beacon=$Matches[2]
-    $bad=StartProbe @('-Mode','ProbeJoin','-Peer','127.0.0.1','-Beacon',$beacon,'-ProbePort',$port,'-RejectTestPin')
+    $bad=StartProbe @('-Mode','ProbeJoin','-Peer','127.0.0.2','-Beacon',$beacon,'-ProbePort',$port,'-RejectTestPin')
     $badErr=$bad.StandardError.ReadToEndAsync()
     $badOut=$bad.StandardOutput.ReadToEndAsync()
     if(!$bad.WaitForExit(17000) -or $bad.ExitCode -eq 0 -or $badOut.Result -match 'PROBE_GUEST=PASS'){throw 'A wrong TLS certificate was not refused.'}
-    $good=StartProbe @('-Mode','ProbeJoin','-Peer','127.0.0.1','-Beacon',$beacon,'-ProbePort',$port)
+    $good=StartProbe @('-Mode','ProbeJoin','-Peer','127.0.0.2','-Beacon',$beacon,'-ProbePort',$port)
     $goodOut=$good.StandardOutput.ReadToEndAsync();$goodErr=$good.StandardError.ReadToEndAsync()
     $hostOut=$hostP.StandardOutput.ReadToEndAsync();$hostErr=$hostP.StandardError.ReadToEndAsync()
     if(!$good.WaitForExit(17000)){throw 'Verified client did not finish.'}
@@ -39,8 +46,33 @@ try{
        $goodOut.Result -notmatch 'BB_LAN_PROBE_GUEST=PASS'){
         throw 'Missing successful and refused TLS handoff proofs.'
     }
-    if($Resume){'BB_LAN_RESUME_TLS=PASS saved frontier verified over pinned TLS; loopback only'}else{'BB_LAN_TLS_HANDOFF=PASS verified pin, wrong pin refused, no game or external connection'}
+    $pattern='(?m)^BB_LAN_PROBE_UDP_OFFSET=(100|200|300)\r?$'
+    $hostChoice=[regex]::Match($hostOut.Result,$pattern)
+    $guestChoice=[regex]::Match($goodOut.Result,$pattern)
+    if(!$hostChoice.Success -or !$guestChoice.Success -or $hostChoice.Groups[1].Value -cne $guestChoice.Groups[1].Value){
+        throw 'Host and guest did not agree on the same fallback over pinned TLS.'
+    }
+    $offset=[int]$hostChoice.Groups[1].Value
+    foreach($basePort in @($script:BBCoopLanBootstrapPort,$script:BBCoopLanGamePort)){
+        if($Resume -and $basePort -ne $script:BBCoopLanGamePort){continue}
+        $rx=[Net.Sockets.UdpClient]::new();$tx=[Net.Sockets.UdpClient]::new()
+        try {
+            $endpoint=[Net.IPEndPoint]::new($serverIp,$basePort+$offset)
+            $rx.Client.ExclusiveAddressUse=$true
+            $rx.Client.Bind($endpoint);$rx.Client.ReceiveTimeout=3000
+            $tx.Client.Bind([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+            $packet=[byte[]](42,17,99)
+            $null=$tx.Send($packet,$packet.Length,$endpoint)
+            $from=[Net.IPEndPoint]::new([Net.IPAddress]::Any,0)
+            $seen=$rx.Receive([ref]$from)
+            if(!$from.Address.Equals([Net.IPAddress]::Loopback) -or [Convert]::ToHexString($seen) -cne '2A1163'){
+                throw 'Selected fallback did not deliver the local test packet.'
+            }
+        }finally{$rx.Dispose();$tx.Dispose()}
+    }
+    if($Resume){'BB_LAN_RESUME_TLS=PASS matching save and working fallback; split loopback'}else{'BB_LAN_TLS_HANDOFF=PASS working fallback for both ports, wrong pin refused; split loopback'}
 }finally{
+    $block.Dispose()
     foreach($p in @($bad,$good,$hostP)){
         if ($p){if(!$p.HasExited){$p.Kill();$null=$p.WaitForExit(5000)};$p.Dispose()}
     }

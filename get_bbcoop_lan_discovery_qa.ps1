@@ -4,6 +4,26 @@ $script:BBCoopLanControlPort=54556
 $script:BBCoopLanBootstrapPort=54554
 $script:BBCoopLanGamePort=54555
 
+function Select-CoopLanUdpPair([Net.IPAddress]$Address,[switch]$Resume) {
+    # Port choice remains limited to the co-op port pairs and is shared
+    # inside the pinned, build-matched TLS handshake, never via broadcast.
+    foreach($offset in @(0,100,200,300)){
+        $sockets=@()
+        try {
+            $ports=if($Resume){@($script:BBCoopLanGamePort+$offset)}else{@(($script:BBCoopLanBootstrapPort+$offset),($script:BBCoopLanGamePort+$offset))}
+            foreach($port in $ports){
+                $udp=[Net.Sockets.UdpClient]::new([Net.Sockets.AddressFamily]::InterNetwork)
+                $sockets+= $udp
+                $udp.Client.ExclusiveAddressUse=$true
+                $udp.Client.Bind([Net.IPEndPoint]::new($Address,$port))
+            }
+            return $offset
+        } catch [Net.Sockets.SocketException] {
+            if($_.Exception.NativeErrorCode -notin @(10013,10048)){throw}
+        } finally {foreach($udp in $sockets){$udp.Dispose()}}
+    }
+    return $null
+}
 function Read-CoopLanBeacon([byte[]]$bytes) {
     if (!$bytes -or $bytes.Length -gt 220) {return}
     if (@($bytes | Where-Object {$_ -lt 32 -or $_ -gt 126}).Count) {return}
@@ -79,29 +99,29 @@ function Find-CoopLanBinding([Net.IPAddress]$peer) {
 
 function Read-CoopLanHandoff([string]$text,[string]$room,[string]$build) {
     if (!$text -or $text.Length -gt 400) {return}
-    if ($text -cmatch '^BBLAN-GRANT1;room=([A-F0-9]{32});build=([A-F0-9]{64});world=([A-F0-9]{64});bootstrap=([A-F0-9]{64});session=([A-F0-9]{64})\z' -and
+    if ($text -cmatch '^BBLAN-GRANT1;room=([A-F0-9]{32});build=([A-F0-9]{64});world=([A-F0-9]{64});bootstrap=([A-F0-9]{64});session=([A-F0-9]{64})(?:;udp=(100|200|300))?\z' -and
         $Matches[1] -ceq $room -and $Matches[2] -ceq $build -and $Matches[4] -cne $Matches[5]) {
-        [pscustomobject]@{World=$Matches[3];Bootstrap=$Matches[4];Session=$Matches[5]}
+        [pscustomobject]@{World=$Matches[3];Bootstrap=$Matches[4];Session=$Matches[5];UdpOffset=[int]$Matches[6]}
     }
 }
 
-function New-CoopLanResumeGrant([string]$Room,[string]$Build,$Checkpoint,[string]$Key) {
+function New-CoopLanResumeGrant([string]$Room,[string]$Build,$Checkpoint,[string]$Key,[ValidateSet(0,100,200,300)][int]$UdpOffset=0) {
     if (!$Checkpoint -or $Checkpoint.Role -cne 'A' -or
         $Checkpoint.SessionTag -cnotmatch '^[A-F0-9]{32}$' -or $Checkpoint.WorldHash -cnotmatch '^[A-F0-9]{64}$' -or
         $Checkpoint.Snapshot -cnotmatch '^F1;seed=\d+;seq=[1-9]\d*;tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3}\z' -or
         $Checkpoint.SessionBuild -cne $Build -or $Key -cnotmatch '^[A-F0-9]{64}$' -or
         $Room -cnotmatch '^[A-F0-9]{32}$') {throw 'Cannot form a valid resume offer.'}
     $f=[Convert]::ToHexString([Text.Encoding]::ASCII.GetBytes($Checkpoint.Snapshot))
-    "BBLAN-RESUME1;room=$Room;build=$Build;old=$($Checkpoint.SessionTag);world=$($Checkpoint.WorldHash);frontier=$f;key=$Key"
+    "BBLAN-RESUME1;room=$Room;build=$Build;old=$($Checkpoint.SessionTag);world=$($Checkpoint.WorldHash);frontier=$f;key=$Key"+$(if($UdpOffset){";udp=$UdpOffset"})
 }
 function Read-CoopLanResumeGrant([string]$Text,[string]$Room,[string]$Build) {
     if (!$Text -or $Text.Length -gt 700 -or
-        $Text -cnotmatch '^BBLAN-RESUME1;room=([A-F0-9]{32});build=([A-F0-9]{64});old=([A-F0-9]{32});world=([A-F0-9]{64});frontier=([A-F0-9]{36,360});key=([A-F0-9]{64})\z' -or
+        $Text -cnotmatch '^BBLAN-RESUME1;room=([A-F0-9]{32});build=([A-F0-9]{64});old=([A-F0-9]{32});world=([A-F0-9]{64});frontier=([A-F0-9]{36,360});key=([A-F0-9]{64})(?:;udp=(100|200|300))?\z' -or
         $Matches[1] -cne $Room -or $Matches[2] -cne $Build -or $Matches[5].Length % 2 -ne 0){return}
     $from=$Matches.Clone()
     $s=[Text.Encoding]::ASCII.GetString([Convert]::FromHexString($from[5]))
     if ($s -cnotmatch '^F1;seed=\d+;seq=[1-9]\d*;tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3}\z'){return}
-    [pscustomobject]@{Tag=$from[3];World=$from[4];Snapshot=$s;Key=$from[6];Build=$Build}
+    [pscustomobject]@{Tag=$from[3];World=$from[4];Snapshot=$s;Key=$from[6];Build=$Build;UdpOffset=[int]$from[7]}
 }
 function Test-CoopLanResumePair($Offer,$LocalCheckpoint) {
     return ($null -ne $Offer -and $null -ne $LocalCheckpoint -and

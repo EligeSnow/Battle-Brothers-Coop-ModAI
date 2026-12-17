@@ -249,6 +249,9 @@ this.coop_shared_bandit_contract <- {
         if (h == null || h.Coords.X != this.m.Objective.HX || h.Coords.Y != this.m.Objective.HY ||
             c.getActiveState().ID != "Return" || this.destination(c) != null)
             return "wait-stock-return";
+        local employer=c.getHome();
+        if (employer == null || employer.isNull() || !c.isPlayerAt(employer))
+            return "return-to-employer";
         local screen=c.getScreen("Success1");
         if (screen == null || screen.ID != "Success1" || screen.Options.len() != 1 ||
             typeof screen.Options[0].getResult != "function") return "unsupported-success";

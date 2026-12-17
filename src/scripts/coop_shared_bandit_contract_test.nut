@@ -61,7 +61,7 @@ function fixture(role,id,start,amount, flags=null)
         function getContractsDone(){return this.Done;}};
     local payment={Amount=amount,function getOnCompletion(){return this.Amount;}};
     local contract={m={Flags=flagStore(),Destination=refTo(dest),Payment=payment}, Home=refTo(hometown),
-        LocalId=id, State="Running", Label="Same text is not an identity", Screen=null, Calls=0, Updates=0, Fail=false,
+        LocalId=id, State="Running", Label="Same text is not an identity", Screen=null, Calls=0, Updates=0, Fail=false, AtEmployer=true,
         function update(){
             need(this.m.Destination == null && this.State == "Running","only own stock completion tick");
             ++this.Updates;
@@ -69,7 +69,7 @@ function fixture(role,id,start,amount, flags=null)
         },
         function getType(){return "contract.drive_away_bandits";},
         function getActiveState(){return {ID=this.State};},
-        function getHome(){return this.Home;}, function getID(){return this.LocalId;},
+        function getHome(){return this.Home;}, function isPlayerAt(h){return this.AtEmployer && h==this.Home;}, function getID(){return this.LocalId;},
         function getScreen(name){return {ID=name,Options=[{getResult=function(){return 0;}}]};},
         function setScreen(name){this.Screen=name;},
         function processInput(i) {
@@ -154,6 +154,11 @@ b.M.Active=foreign;
 need(right.settle(b.R,worldScreen,b.F)=="owner-changed" && b.A.Money==400 && b.M.Active==foreign,
     "different personal contract is untouched");
 b.M.Active=b.C;
+b.C.AtEmployer=false;
+need(right.settle(b.R,worldScreen,b.F)=="return-to-employer" &&
+    b.A.Money==400 && b.C.Calls==0 && b.M.Active==b.C,
+    "off-site settlement must not pay or consume the receipt");
+b.C.AtEmployer=true;
 need(right.settle(b.R,worldScreen,b.F)=="paid" && b.A.Money==461 && b.C.Calls==1 &&
     a.A.Money==900 && a.M.Active==a.C,"guest can settle own terms first without host assets");
 need(left.settle(a.R,worldScreen,a.F)=="paid" && a.A.Money==1075 && a.C.Calls==1 &&

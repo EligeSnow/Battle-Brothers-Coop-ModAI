@@ -48,4 +48,9 @@ check(e.Module.apply(grant("resizable-full"),e.Scope,e.Codec,e.Balance,flexible)
     e.Stock.Items[0]=="unrelated" && e.Stock.Items[1]=="also unrelated" &&
     e.Player.Items[0].Body=="MR1,1,7375,-1" && e.Funds.Funds==420,
     "expandable stock which reports no empty slot can still complete");
+local live=clone module, gate=true;
+live.m=clone live.m;
+check(live.armLive(@()gate),"live venue-gate arm");
+gate=false;
+check(live.apply(grant("closed"),a.Scope,a.Codec,a.Balance,buy)==null,"no write after live scope disappears");
 print("BB_COOP_MARKET_NATIVE_PURCHASE_QA=PASS\n");

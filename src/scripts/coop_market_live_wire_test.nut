@@ -56,5 +56,11 @@ foreach(raw in ["ML1;QUERY;1;0;0;0;0","ML1;QUERY;1;0;0;2147483648;0",
     check(w.read(raw,"1",b,a)==null,"invalid query "+raw);
 query.Price <- 11;
 check(w.encode("QUERY",seed,b,a,query)==null,"query no price");
+local disposition={X=-12,Y=99,Request=12,Seller=b,Sale=4,Count=1,Item="MR1,4,1000,3",Code="COMMITTED"};
+local paid=round("DISPOSITION",a,b,disposition);
+check(w.read(paid,seed,a,b).Value.Seller==b && w.encode("DISPOSITION",seed,b,a,disposition)==null,
+      "host can confirm a purchase from the guest without exposing its wallet");
+disposition.Seller=a;
+check(w.encode("DISPOSITION",seed,a,b,disposition)==null,"no disposition of host goods");
 print("BB_COOP_MARKET_LIVE_WIRE_PASS\n");
 

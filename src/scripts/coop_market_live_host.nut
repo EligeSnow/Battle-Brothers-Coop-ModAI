@@ -1,7 +1,7 @@
 // Host-side protocol coordinator. Authenticated peer records are canonical
 // messages, not evidence that a native callback wrote money or an object.
 this.coop_market_live_host <- {
-    m={Seed=null,Wire=null,Ledger=null,Dependency=null,Reply=null,Pending=null,LastQuery=0,Frozen=false},
+    m={Seed=null,Wire=null,Ledger=null,Dependency=null,Reply=null,Pending=null,LastQuery=0,LocalRequest=0,Frozen=false},
     function setup(_seed,_wire,_ledger,_dep)
     {
         if(this.m.Seed!=null || _wire==null || _ledger==null || _dep==null ||
@@ -17,6 +17,41 @@ this.coop_market_live_host <- {
         local m=this.m;
         if(m.Seed==null || m.Frozen || !m.Ledger.stableTown(_town) || !m.Dependency.canonical(_body)) return null;
         return m.Ledger.recordSale(m.Seed,"party_A",_sale,_town,_body);
+    },
+    function localRows(_town)
+    {
+        local m=this.m;
+        if(m.Seed==null || m.Frozen || !m.Ledger.stableTown(_town)) return null;
+        local p=m.Wire.split(_town,44);
+        if(!m.Dependency.isInTown("party_A",m.Wire.signed(p[0]),m.Wire.signed(p[1]))) return null;
+        local value=m.Ledger.view(m.Seed,_town), rows=[];
+        if(value==null) return null;
+        foreach(r in value.Rows)
+            if(r.Seller=="party_B" && m.Dependency.canonical(r.Body)) rows.push({ID=r.ID,Body=r.Body});
+        if(rows.len()>12) rows.resize(12);
+        return {Town=_town,Revision=value.Revision,Rows=rows};
+    },
+    function localBuyFromUI(_town,_id,_body)
+    {
+        local m=this.m;
+        if(m.Seed==null || m.Frozen || m.Reply!=null || m.Pending!=null ||
+           !("applyNative" in m.Dependency) || !m.Ledger.stableTown(_town) ||
+           typeof _id!="string" || _id.find("party_B:")!=0 || !m.Dependency.canonical(_body)) return null;
+        local p=m.Wire.split(_town,44), x=m.Wire.signed(p[0]), y=m.Wire.signed(p[1]),
+            sale=m.Wire.number(_id.slice(8),"2147483647");
+        if(sale==null || !m.Dependency.isInTown("party_A",x,y)) return null;
+        if(m.LocalRequest<m.Ledger.m.Highest.party_A) m.LocalRequest=m.Ledger.m.Highest.party_A;
+        if(m.LocalRequest>=2147483647) return null;
+        local token=++m.LocalRequest;
+        local v={X=x,Y=y,Request=token,Seller="party_B",Sale=sale,Count=1,Item=_body};
+        if(m.Ledger.buy(m.Seed,"party_A",token,_town,_id,_body)!="GRANTED") return null;
+        local code="UNCERTAIN";
+        try{code=m.Dependency.applyNative(v);}catch(_){}
+        if(code!="VERIFIED_NO_WRITE" && code!="COMMITTED") code="UNCERTAIN";
+        if(code!="UNCERTAIN" && !m.Ledger.settle(m.Seed,"party_A",token,code)) code="UNCERTAIN";
+        v.Code <- code;
+        if(!this.response("DISPOSITION",v)) m.Frozen=true;
+        return {Token=token.tostring(),Outcome=code};
     },
     function same(_a,_b)
     {

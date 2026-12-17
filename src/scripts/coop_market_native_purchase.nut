@@ -1,12 +1,19 @@
 // Local receiver side of a host-reserved co-op purchase. A network delivery
 // ACK alone may never call this module. The caller must authenticate the grant.
 this.coop_market_native_purchase <- {
-    m={ Marker=null, Seen={}, Busy=false, Frozen=false, Reason=null },
+    m={ Marker=null, Seen={}, Busy=false, Frozen=false, Reason=null, LiveGate=null },
 
     function arm(_marker)
     {
         if(this.m.Marker!=null || _marker!="BB-COOP-MARKET-NATIVE-PURCHASE-QA-1") return false;
         this.m.Marker=_marker; this.m.Seen={};
+        return true;
+    },
+
+    function armLive(_gate)
+    {
+        if(this.m.Marker!=null || typeof _gate!="function" || _gate()!=true) return false;
+        this.m.Marker="LIVE";this.m.LiveGate=_gate;this.m.Seen={};
         return true;
     },
 
@@ -35,6 +42,7 @@ this.coop_market_native_purchase <- {
             typeof _grant.Town!="integer" || _grant.Town<=0 || typeof _grant.Body!="string" ||
             _grant.Body.len()<1 || _grant.Body.len()>256 || typeof _grant.Quote!="integer" ||
             _grant.Quote<=0 || _grant.Quote>1000000) return null;
+        if(this.m.LiveGate!=null && this.m.LiveGate()!=true) return null;
         this.m.Reason=null; local token=_grant.Token;
         if(token in this.m.Seen)
         {

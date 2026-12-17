@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$UseLiveMenu)
 $ErrorActionPreference='Stop'
 $r=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Mod).ProviderPath
 if($r.Name -cne 'mod' -or $r.Parent.Parent.Name -cne 'role-qa' -or
@@ -27,12 +27,27 @@ Change @'
 '@ @'
 	// Never installed by Setup. Only the isolated exercise drives UI and
 	// places local parties; the normal location/contract paths own the result.
+	function coopSharedSiegeWitness(_root)
+	{
+		if (__USE_LIVE_MENU__)
+		{
+			if (!("CoopLiveContractMenuProbe" in _root) || _root.CoopLiveContractMenuProbe.m.Stage!=5 ||
+				!("CoopLiveContractView" in _root)) return null;
+			local probe=_root.CoopLiveContractMenuProbe.m, c=_root.CoopLiveContractView.m.Control;
+			if (c.m.Stage!="READY" && c.m.Stage!="ADMITTED") return null;
+			return {Policy=c.m.Policy,Provider=c.m.Provider,Contract=probe.Offer,Town=probe.Town,
+				Done=probe.Done,P=c.m.Proposal,Live=c};
+		}
+		if (!("CoopSharedStockRendezvousQA" in _root) ||
+			_root.CoopSharedStockRendezvousQA.m.Status!="READY") return null;
+		return _root.CoopSharedStockRendezvousQA.m.Bootstrap.m;
+	}
+
 	function coopSharedSiegeProbe(_root)
 	{
-		if (!("CoopSharedStockRendezvousQA" in _root) ||
-			_root.CoopSharedStockRendezvousQA.m.Status!="READY" ||
-			!this.isVisible() || this.isInLoadingScreen()) return;
-		local boot=_root.CoopSharedStockRendezvousQA.m.Bootstrap.m, policy=boot.Policy;
+		local boot=this.coopSharedSiegeWitness(_root);
+		if (boot==null || !this.isVisible() || this.isInLoadingScreen()) return;
+		local policy=boot.Policy;
 		local l=this.coopLocationPilotLobby(_root), state=_root.CoopScopedNative;
 		if (l==null || state==null) return;
 		local event=this.getEventScreen(), town=this.m.WorldTownScreen, now=this.Time.getRealTimeF();
@@ -149,9 +164,9 @@ Change @'
 Change @'
 			if (!this.new("scripts/coop_location_victory").prepare(lobby.m.Ticket.Plan,"party_B","1"))
 '@ @'
-			local shared="CoopSharedSiegeQA" in _root &&
-				_root.CoopSharedStockRendezvousQA.m.Bootstrap.m.Provider.m.Bound &&
-				_root.CoopSharedStockRendezvousQA.m.Bootstrap.m.Provider.m.PeerBound;
+			local scope=this.coopSharedSiegeWitness(_root);
+			local shared=scope!=null && "CoopSharedSiegeQA" in _root &&
+				scope.Provider.m.Bound && scope.Provider.m.PeerBound;
 			if (!this.new("scripts/coop_location_victory").prepare(lobby.m.Ticket.Plan,"party_B","1",shared))
 '@
 Change @'
@@ -159,10 +174,12 @@ Change @'
 				throw "Location changed after admission; no stock battle was started.";
 '@ @'
 			local shared="CoopSharedSiegeQA" in _root && _root.CoopSharedSiegeQA.Stage==4 ?
-				_root.CoopSharedStockRendezvousQA.m.Bootstrap.m : null;
+				this.coopSharedSiegeWitness(_root) : null;
 			if (shared==null || !result.prepare(event.Plan,lobby.m.Role,event.Encounter,true) ||
 				!shared.Policy.bindBattle(_root,result))
 				throw "COOP_SHARED_SIEGE_QA_UNBOUND_ADMISSION";
+			if ("Live" in shared && shared.Live.admitted()!=shared.Policy)
+				throw "COOP_SHARED_SIEGE_QA_UNBOUND_UI";
 '@
 Change @'
 			this.logInfo("COOP_PREVIEW_CHECKPOINT_SAVED role="+_s.Role+" seq="+seq+" local="+x+","+y);
@@ -170,5 +187,20 @@ Change @'
 			_s.SharedSiegeSaved <- true;
 			this.logInfo("COOP_PREVIEW_CHECKPOINT_SAVED role="+_s.Role+" seq="+seq+" local="+x+","+y);
 '@
-[IO.File]::WriteAllText($f,$script:s)
+if($UseLiveMenu){
+    $a='rootCold.CoopLiveContractView.tick(this.getEventScreen());'
+    $b=@'
+{
+		local idles=true;
+		if ("CoopSharedSiegeQA" in rootCold && rootCold.CoopSharedSiegeQA.Stage>=4)
+		{
+			local snap=this.new("scripts/coop_encounter_snapshot").decode(rootCold.coopNativeEncounterSnapshot());
+			idles=snap!=null && snap.A.Id=="0" && snap.B.Id=="0";
+		}
+		if (idles) rootCold.CoopLiveContractView.tick(this.getEventScreen());
+	}
+'@
+    Change $a $b
+}
+[IO.File]::WriteAllText($f,$script:s.Replace('__USE_LIVE_MENU__',$(if($UseLiveMenu){'true'}else{'false'})))
 'BB_COOP_SHARED_SIEGE_STAGE=PASS guarded_native_admission'

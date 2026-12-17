@@ -78,6 +78,11 @@ this.coop_market_live_guest <- {
                 return false;
             m.View=v;return true;
         }
+        if(decoded.Op=="DISPOSITION")
+        {
+            if(!("settleSeller" in m.Dependency) || !m.Dependency.canonical(v.Item)) return false;
+            return m.Dependency.settleSeller(v.Sale,v.X+","+v.Y,v.Item,v.Request,v.Code)==true;
+        }
         if(decoded.Op!="GRANT" || m.Pending==null || !this.same(v,m.Pending.Input)) return false;
         local q=m.Pending;
         if(q.Result!=null) return false;

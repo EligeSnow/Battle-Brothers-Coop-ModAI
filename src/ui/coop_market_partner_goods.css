@@ -1,0 +1,53 @@
+.bb-coop-market-tray {
+    position: absolute;
+    top: .6rem;
+    left: 1.6rem;
+    z-index: 4;
+    text-align: left;
+}
+.bb-coop-market-toggle,
+.bb-coop-market-buy {
+    padding: .3rem .85rem;
+    border: 1px solid #876331;
+    border-radius: .2rem;
+    background: #36241a;
+    color: #efd697;
+    font: inherit;
+    cursor: pointer;
+}
+.bb-coop-market-toggle:hover,
+.bb-coop-market-buy:hover { background: #503824; }
+.bb-coop-market-toggle:focus,
+.bb-coop-market-buy:focus { outline: 1px solid #f3cb74; }
+.bb-coop-market-buy[disabled] { opacity: .48; cursor: default; }
+.bb-coop-market-panel {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    width: 33rem;
+    padding: .8rem 1rem;
+    border: 1px solid #876331;
+    border-radius: .25rem;
+    background: #261b14;
+    color: #ecd7aa;
+    box-shadow: 0 .4rem 1rem #130e0a;
+}
+.bb-coop-market-heading { margin-bottom: .45rem; color: #efd697; }
+.bb-coop-market-contents { max-height: 15rem; overflow-y: auto; }
+.bb-coop-market-row {
+    display: flex;
+    align-items: center;
+    min-height: 2.4rem;
+    border-top: 1px solid #543a24;
+}
+.bb-coop-market-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding-right: .55rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.bb-coop-market-price { flex: 0 0 4.5rem; text-align: right; padding-right: .75rem; }
+.bb-coop-market-buy { flex: 0 0 auto; margin: .2rem .25rem .2rem 0; }
+.bb-coop-market-status { color: #d3b77f; }

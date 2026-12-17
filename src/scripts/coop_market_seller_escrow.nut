@@ -77,6 +77,22 @@ this.coop_market_seller_escrow <- {
         e.Buyer=_buyer;e.Request=_request;e.State="RESERVED";
         return true;
     },
+    // Guest receives only authenticated host disposition for its own sale.
+    // The original has been held since before publication, not edited by UI.
+    function hostDisposition(_sale,_town,_body,_request,_code)
+    {
+        if(this.m.Role!="party_B" || this.m.Entries==null || !(_sale in this.m.Entries)) return false;
+        local e=this.m.Entries[_sale];
+        if(e.Town!=_town || e.Body!=_body) return false;
+        if(e.State=="SOLD") return this.settle(_sale,"party_A",_request,_code);
+        if(_code!="COMMITTED" && _code!="VERIFIED_NO_WRITE" && _code!="UNCERTAIN") return false;
+        if(typeof _request!="integer" || _request<1 ||
+           "LastHostRequest" in e && _request<=e.LastHostRequest) return false;
+        if(!this.reserve(_sale,_town,_body,"party_A",_request)) return false;
+        if("LastHostRequest" in e) e.LastHostRequest=_request;
+        else e.LastHostRequest <- _request;
+        return this.settle(_sale,"party_A",_request,_code);
+    },
     function settle(_sale,_buyer,_request,_result)
     {
         if(this.m.Entries==null || !(_sale in this.m.Entries)) return false;

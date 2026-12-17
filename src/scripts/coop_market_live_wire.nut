@@ -47,7 +47,7 @@ this.coop_market_live_wire <- {
     function direction(op,from,to)
     {
         if(op=="SALE" || op=="BUY" || op=="RESULT" || op=="QUERY") return from=="party_B" && to=="party_A";
-        if(op=="VIEW" || op=="GRANT") return from=="party_A" && to=="party_B";
+        if(op=="VIEW" || op=="GRANT" || op=="DISPOSITION") return from=="party_A" && to=="party_B";
         return false;
     },
     function row(q)
@@ -56,9 +56,9 @@ this.coop_market_live_wire <- {
            !this.serial(q.Sale) || typeof q.Count!="integer" || q.Count!=1 || this.item(q.Item)==null) return null;
         return q.Seller+":"+q.Sale+":"+q.Count+":"+q.Item;
     },
-    function transfer(v)
+    function transfer(v,_seller)
     {
-        if(!this.serial(v.Request) || !this.role(v.Seller) || v.Seller!="party_A" ||
+        if(!this.serial(v.Request) || !this.role(v.Seller) || v.Seller!=_seller ||
            !this.serial(v.Sale) || typeof v.Count!="integer" || v.Count!=1 || this.item(v.Item)==null) return null;
         return v.Request+";"+v.Seller+";"+v.Sale+";"+v.Count+";"+v.Item;
     },
@@ -102,14 +102,14 @@ this.coop_market_live_wire <- {
             local ks=["X","Y","Request","Seller","Sale","Count","Item"];
             if(op!="BUY") ks.push("Code");
             if(!this.exact(v,ks)) return null;
-            tail=this.transfer(v);
+            tail=this.transfer(v,op=="DISPOSITION" ? "party_B":"party_A");
             if(tail==null) return null;
             if(op=="GRANT")
             {
                 if(v.Code!="GRANTED" && v.Code!="UNAVAILABLE") return null;
                 tail+=";"+v.Code;
             }
-            if(op=="RESULT")
+            if(op=="RESULT" || op=="DISPOSITION")
             {
                 if(v.Code!="COMMITTED" && v.Code!="VERIFIED_NO_WRITE" && v.Code!="UNCERTAIN") return null;
                 tail+=";"+v.Code;

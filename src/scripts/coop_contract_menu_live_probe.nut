@@ -1,7 +1,7 @@
 // Isolated controller exercise. All button dispatch goes through the staged
 // stock event callback. Never put this module in the installer.
 this.coop_contract_menu_live_probe <- {
-    m={Stage=0,Offer=null,Town=null,At=null,Key=null,Last=null,Actions=0,SeenInvite=false,SeenShared=false},
+    m={Stage=0,Offer=null,Town=null,At=null,Key=null,Last=null,Actions=0,SeenInvite=false,SeenShared=false,Done=null},
     function start(_world,_key)
     {
         if(this.m.At!=null || typeof _key!="string") return false;
@@ -87,6 +87,7 @@ this.coop_contract_menu_live_probe <- {
         if(!p.SeenInvite || !p.SeenShared || mgr.getActiveContract()!=offer ||
             offer.getActiveState().ID!="Running" || control.m.Proposal.Key!=p.Key)
             throw "COOP_LIVE_CONTRACT_MENU_QA_NOT_ACTIVE";
+        p.Done=mgr.getContractsDone();
         p.Stage=5;
         this.logInfo("COOP_LIVE_CONTRACT_MENU_QA_ACTIVE role="+role+" objective="+p.Key);
     }

@@ -1,9 +1,18 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane,[switch]$VerifyMarketReverse,[switch]$VerifyMarketLiveFacade,[switch]$VerifyMarketShadow,[string]$MarketStockTownSource,[switch]$VerifyLocationTrophyQA,[switch]$VerifySharedBanditBootstrap,[switch]$VerifySharedBanditSiege,[string]$LiveContractMenuStock,[switch]$ExerciseLiveContractMenu,[ValidateSet('Spear','Surcoat','Bolts')][string]$MarketFixtureItem='Spear')
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane,[switch]$VerifyMarketReverse,[switch]$VerifyMarketLiveFacade,[switch]$VerifyMarketShadow,[string]$MarketStockTownSource,[switch]$VerifyLocationTrophyQA,[switch]$VerifySharedBanditBootstrap,[switch]$VerifySharedBanditSiege,[string]$LiveMarketMenuStock,[switch]$ExerciseLiveMarketMenu,[string]$LiveContractMenuStock,[switch]$ExerciseLiveContractMenu,[switch]$ExerciseLiveContractSiege,[ValidateSet('Spear','Surcoat','Bolts')][string]$MarketFixtureItem='Spear')
 $ErrorActionPreference='Stop'
+if($ExerciseLiveMarketMenu -and !$LiveMarketMenuStock){throw 'Need exact stock source for the live market exercise.'}
+if($LiveMarketMenuStock){
+    if($VerifyMarketListing -or $VerifyMarketHandoff -or $VerifyMarketLiveFacade -or $VerifyMarketShadow -or
+       $VerifyLocationStockContract -or $VerifyLocationTrophyQA -or $LiveContractMenuStock){
+        throw 'Run ordinary market UI independently.'
+    }
+    $RunCheckpoint=$true
+}
+if($ExerciseLiveContractSiege){$ExerciseLiveContractMenu=$true;$VerifySharedBanditSiege=$true}
 if($ExerciseLiveContractMenu -and !$LiveContractMenuStock){throw 'Need exact stock source for the live menu exercise.'}
 if($LiveContractMenuStock){
-    if($VerifySharedBanditBootstrap -or $VerifySharedBanditSiege -or $VerifyMarketHandoff -or
+    if(!$ExerciseLiveContractSiege -and ($VerifySharedBanditBootstrap -or $VerifySharedBanditSiege) -or $VerifyMarketHandoff -or
        $VerifyMarketShadow -or $VerifyMarketLiveFacade -or $VerifyLocationStockContract -or $VerifyLocationTrophyQA){
         throw 'Run the live contract-menu smoke independently.'
     }
@@ -361,6 +370,10 @@ if($VerifySharedBanditBootstrap){
             $shared=[regex]::Matches($h,"COOP_SHARED_STOCK_BOOTSTRAP_READY role=party_$s objective=([^<]+)(?=<)")
             if($shared.Count -ne 1 -or $h -notmatch ("COOP_SHARED_STOCK_BOOTSTRAP_RUNNING role=party_"+$s+" objective="+[regex]::Escape($shared[0].Groups[1].Value)+"(?=<)")){continue}
 '@
+    if($ExerciseLiveContractSiege){
+        $snip='            $shared=[regex]::Matches($h,"COOP_LIVE_CONTRACT_MENU_QA_ACTIVE role=party_$s objective=([^<]+)(?=<)")'+
+            [Environment]::NewLine+'            if($shared.Count -ne 1){continue}'
+    }
     $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
     if($VerifySharedBanditSiege){
         $extra=@"
@@ -385,6 +398,14 @@ if($LiveContractMenuStock){
         $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
     }
 }
+if($LiveMarketMenuStock){
+    $marker='            $idle=[regex]::Matches'
+    $snip='            if([regex]::Matches($h,"COOP_LIVE_MARKET_MENU_READY role=party_$s(?=<)").Count -ne 1){continue}'
+    if($ExerciseLiveMarketMenu){
+        $snip+='; if([regex]::Matches($h,"COOP_LIVE_MARKET_MENU_QA_TRADE role=party_$s bothDirections=1 exactStock=1 wallet=1(?=<)").Count -ne 1){continue}'
+    }
+    $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
+}
 $proof=$proof.Replace('$verifyLocationSafe',$(if($VerifyLocationSafety){'$true'}else{'$false'}))
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($VerifySharedBanditSiege){
@@ -406,7 +427,7 @@ if($RequireMapClick -or $VerifyTacticalClick){
 }
 $code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($RequireMapClick -or $VerifyTacticalClick){'    $bothReady=$null; $end=(Get-Date).AddSeconds(460)'}elseif($VerifyLocationStockContract -or $VerifySharedBanditSiege){'    $bothReady=$null; $end=(Get-Date).AddSeconds(700)'}elseif($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
-    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($VerifySharedBanditSiege){'BB_COOP_PREVIEW_SHARED_STOCK_PAYOUT=PASS'}elseif($VerifySharedBanditBootstrap){'BB_COOP_PREVIEW_SHARED_STOCK_ACTIVATION=PASS'}elseif($ExerciseLiveContractMenu){'BB_COOP_LIVE_CONTRACT_MENU_ACTIVATION=PASS'}elseif($LiveContractMenuStock){'BB_COOP_LIVE_CONTRACT_MENU_SMOKE=PASS'}elseif($VerifyLocationTrophyQA){'BB_PREVIEW_LOCATION_TROPHY_SHADOW=PASS'}elseif($MarketStockTownSource){'BB_PREVIEW_MARKET_NATIVE_SHOP=PASS'}elseif($VerifyMarketLiveFacade){'BB_PREVIEW_MARKET_LIVE_TRANSPORT=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_MARKET_SHADOW_WRITTEN=PASS'}elseif($VerifyMarketReverse){'BB_PREVIEW_MARKET_REVERSE=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
+    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($ExerciseLiveContractSiege){'BB_COOP_LIVE_CONTRACT_MENU_PAYOUT=PASS'}elseif($VerifySharedBanditSiege){'BB_COOP_PREVIEW_SHARED_STOCK_PAYOUT=PASS'}elseif($VerifySharedBanditBootstrap){'BB_COOP_PREVIEW_SHARED_STOCK_ACTIVATION=PASS'}elseif($ExerciseLiveContractMenu){'BB_COOP_LIVE_CONTRACT_MENU_ACTIVATION=PASS'}elseif($LiveContractMenuStock){'BB_COOP_LIVE_CONTRACT_MENU_SMOKE=PASS'}elseif($ExerciseLiveMarketMenu){'BB_COOP_LIVE_MARKET_MENU_TRADE=PASS'}elseif($LiveMarketMenuStock){'BB_COOP_LIVE_MARKET_MENU_SMOKE=PASS'}elseif($VerifyLocationTrophyQA){'BB_PREVIEW_LOCATION_TROPHY_SHADOW=PASS'}elseif($MarketStockTownSource){'BB_PREVIEW_MARKET_NATIVE_SHOP=PASS'}elseif($VerifyMarketLiveFacade){'BB_PREVIEW_MARKET_LIVE_TRANSPORT=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_MARKET_SHADOW_WRITTEN=PASS'}elseif($VerifyMarketReverse){'BB_PREVIEW_MARKET_REVERSE=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
 $form=$null
 try{
     [IO.File]::WriteAllText($runner,$code)
@@ -474,7 +495,7 @@ try{
             $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
               ('    & (Join-Path $PSScriptRoot ''test_bbcoop_location_map_entry_qa.ps1'') $mod'+$(if($VerifyLocationStockContract){[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_location_stock_contract_qa.ps1'') $mod'+$(if($VerifyLocationTrophyQA){' -TrophyFixture'}else{''})}else{''})))
         }
-        if($VerifySharedBanditBootstrap){
+        if($VerifySharedBanditBootstrap -and !$ExerciseLiveContractSiege){
             $mods=@('coop_shared_bandit_rendezvous_qa.nut','coop_shared_bandit_bootstrap_qa.nut',
                 'coop_shared_bandit_contract.nut','coop_shared_bandit_contract_wire.nut',
                 'coop_shared_bandit_acceptance.nut','coop_shared_bandit_event_overlay.nut',
@@ -502,6 +523,34 @@ try{
             $launch=$launch.Replace($resume,$resume+[Environment]::NewLine+
                 '        & (Join-Path $PSScriptRoot ''stage_bbcoop_shared_bandit_rendezvous_qa.ps1'') -Mod $mod'+$finish)
         }
+        if($LiveMarketMenuStock){
+            $shop=(Resolve-Path -LiteralPath $LiveMarketMenuStock).ProviderPath
+            $inputs=@('stage_bbcoop_live_market_menu_qa.ps1','src\ui\coop_market_partner_goods.js',
+                'src\ui\coop_market_shop_integration.js','src\ui\coop_market_partner_goods.css')+@(@(
+                'coop_live_application_mux.nut','coop_market_live_runtime.nut','coop_market_live_wire.nut',
+                'coop_market_item_codec.nut','coop_market_seller_escrow.nut','coop_market_sale_observer.nut',
+                'coop_market_resale.nut','coop_market_live_view.nut','coop_market_live_host.nut','coop_market_live_guest.nut',
+                'coop_market_native_purchase.nut'
+            )|ForEach-Object{"src\scripts\$_"})
+            if($ExerciseLiveMarketMenu){$inputs+='src\scripts\coop_market_menu_live_probe.nut'}
+            foreach($name in $inputs){
+                $from=Join-Path $source $name
+                $to=Join-Path $project $name
+                if(!(Test-Path -LiteralPath $to)){
+                    $parent=Split-Path -Parent $to
+                    if(!(Test-Path -LiteralPath $parent)){[IO.Directory]::CreateDirectory($parent)|Out-Null}
+                    [IO.File]::Copy($from,$to,$false)
+                    $extraProbes+=$to
+                }elseif((Get-FileHash -LiteralPath $from).Hash -cne (Get-FileHash -LiteralPath $to).Hash){
+                    throw 'An existing live market-menu script differs from the tested source.'
+                }
+            }
+            $resume='        & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_overlay_qa.ps1'') (Join-Path $mod ''scripts\states\world_state.nut'')'
+            if([regex]::Matches($launch,[regex]::Escape($resume)).Count -ne 1){throw 'Missing isolated market menu smoke seam.'}
+            $call='        & (Join-Path $PSScriptRoot ''stage_bbcoop_live_market_menu_qa.ps1'') -Mod $mod -StockShop '''+$shop.Replace("'","''")+''''
+            if($ExerciseLiveMarketMenu){$call+=' -Exercise'}
+            $launch=$launch.Replace($resume,$resume+[Environment]::NewLine+$call)
+        }
         if($LiveContractMenuStock){
             $event=(Resolve-Path -LiteralPath $LiveContractMenuStock).ProviderPath
             $inputs=@('stage_bbcoop_live_contract_menu_qa.ps1')+@(@(
@@ -511,6 +560,7 @@ try{
                 'coop_shared_bandit_application_provider.nut','coop_location_encounter_plan.nut'
             )|ForEach-Object{"src\scripts\$_"})
             if($ExerciseLiveContractMenu){$inputs+=@('src\scripts\coop_contract_menu_live_probe.nut','src\scripts\coop_shared_bandit_bootstrap_qa.nut')}
+            if($ExerciseLiveContractSiege){$inputs+='stage_bbcoop_shared_bandit_siege_qa.ps1'}
             foreach($name in $inputs){
                 $from=Join-Path $source $name
                 $to=Join-Path $project $name
@@ -525,6 +575,9 @@ try{
             if([regex]::Matches($launch,[regex]::Escape($resume)).Count -ne 1){throw 'Missing isolated menu smoke seam.'}
             $call='        & (Join-Path $PSScriptRoot ''stage_bbcoop_live_contract_menu_qa.ps1'') -Mod $mod -StockEvent '''+$event.Replace("'","''")+''''
             if($ExerciseLiveContractMenu){$call+=' -Exercise'}
+            if($ExerciseLiveContractSiege){
+                $call+=[Environment]::NewLine+'        & (Join-Path $PSScriptRoot ''stage_bbcoop_shared_bandit_siege_qa.ps1'') -Mod $mod -UseLiveMenu'
+            }
             $launch=$launch.Replace($resume,$resume+[Environment]::NewLine+$call)
         }
         if($VerifyLocationTrophyQA){
@@ -595,7 +648,7 @@ try{
     & (Join-Path $build 'bb-coop-desktop-check.exe') $hwnd
     if($LASTEXITCODE -ne 0){throw 'The isolated test window did not validate.'}
     if($ReplaySourceWorld){
-        if(!$VerifyLocationStockContract -and !$VerifySharedBanditBootstrap -and !$VerifyMarketApplicationLane -and !$LiveContractMenuStock){throw 'Replay is only supported for stock siege, shared contracts, or the isolated application-lane market regression.'}
+        if(!$VerifyLocationStockContract -and !$VerifySharedBanditBootstrap -and !$VerifyMarketApplicationLane -and !$LiveContractMenuStock -and !$LiveMarketMenuStock){throw 'Replay is only supported for stock siege, shared contracts, or the isolated application-lane market regression.'}
         $run=Get-Item -LiteralPath (Resolve-Path -LiteralPath $ReplaySourceWorld).ProviderPath
         $expected=Join-Path $build 'qa-runs'
         if(!$run.PSIsContainer -or $run.Parent.FullName -cne $expected -or

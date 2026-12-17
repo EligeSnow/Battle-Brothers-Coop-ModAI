@@ -13,10 +13,18 @@ this.coop_contract_event_view <- {
         this.m.Labels=clone _labels;
         return true;
     },
+    function isContractScreen(_screen)
+    {
+        if(_screen==null) return false;
+        // The adopted stock class exposes m via its delegate; checking
+        // raw membership would suppress legitimate native contract screens.
+        try { return _screen.m.IsContract==true; }
+        catch(_) { return false; }
+    },
     function candidate(_screen,_c)
     {
         local c=this.m.Control,r=this.m.Root;
-        if(c==null || _screen==null || _c==null || !("m" in _screen) || !_screen.m.IsContract ||
+        if(c==null || _c==null || !this.isContractScreen(_screen) ||
             c.m.World.Contracts.m.LastShown!=_c || c.m.World.Contracts.getActiveContract()!=null ||
             _c.m.ActiveScreen==null || _c.m.ActiveScreen.ID!="Overview") return null;
         local role=r.coopNativeLocalPartyId();

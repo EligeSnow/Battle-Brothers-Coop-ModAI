@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ExerciseMarket)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ExerciseMarket,[switch]$ExerciseContract)
 $ErrorActionPreference='Stop'
 function Checked([string]$Path) {
     $file=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Path).ProviderPath
@@ -103,6 +103,27 @@ rootCold.CoopLiveMarketRuntime.tick();
         }
 '@
     $after=Change $after 'rootCold.CoopLiveMarketRuntime.tick();' $driver
+}
+if($ExerciseContract){
+    $modules+=@('coop_contract_menu_live_probe.nut','coop_shared_bandit_bootstrap_qa.nut')
+    $anchor='rootCold.CoopLiveContractView.tick(this.getEventScreen());'
+    $driver=@'
+rootCold.CoopLiveContractView.tick(this.getEventScreen());
+        if ("CoopLiveContractView" in rootCold && "CoopScopedNative" in rootCold &&
+            rootCold.CoopScopedNative!=null && "Checkpoint" in rootCold.CoopScopedNative &&
+            rootCold.CoopScopedNative.Checkpoint.Done && this.isVisible() && !this.isInLoadingScreen())
+        {
+            if (!("CoopLiveContractMenuProbe" in rootCold))
+            {
+                local p=this.new("scripts/coop_contract_menu_live_probe");
+                if (!p.start(this.World,"contract.drive_away_bandits,66,100,R,73,85"))
+                    throw "COOP_AUTHORED_CONTRACT_QA_NO_NATURAL_OFFER";
+                rootCold.CoopLiveContractMenuProbe <- p;
+            }
+            rootCold.CoopLiveContractMenuProbe.tick(rootCold,this);
+        }
+'@
+    $after=Change $after $anchor $driver
 }
 foreach($name in $modules){
     $from=Checked (Join-Path $PSScriptRoot "src\scripts\$name")

@@ -4,7 +4,9 @@ function need(c,m){if(!c)throw m;}
 local role="party_A", refresh=0, invites=0, chooses=0, stock=0,
     root={coopNativeLocalPartyId=@()role}, contract={m={ActiveScreen={ID="Overview"}}}, manager={
         m={LastShown=contract},getActiveContract=@()null};
-local policy={objectiveKey=@(o) o.Key}, s={m={IsContract=true},isVisible=@()true,isAnimating=@()false};
+local policy={objectiveKey=@(o) o.Key}, s={isVisible=@()true,isAnimating=@()false};
+s.setdelegate({m={IsContract=true}});
+need(s.m.IsContract && !("m" in s),"model the game's inherited screen state");
 local c={m={World={Contracts=manager},Stage="IDLE",Policy=null,Contract=null,Proposal=null},
     objective=@(p,j) {Key="town,ruin"},policy=@()policy,
     render=function(screen,data,event,label){if(this.m.Stage!="CHOOSE" || this.m.Contract!=event)return data;

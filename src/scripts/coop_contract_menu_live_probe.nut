@@ -57,7 +57,21 @@ this.coop_contract_menu_live_probe <- {
             if(role=="party_B" && control.m.Stage!="CHOOSE") return;
             local data=s.convertEventToUIData(offer), bind=view.m.Bound;
             if(bind==null || bind.Contract!=offer || bind.Screen!=s ||
-                bind.Action!=(role=="party_A" ? "Invite":"Select")) throw "COOP_LIVE_CONTRACT_MENU_QA_PRIMARY_BUTTON";
+                bind.Action!=(role=="party_A" ? "Invite":"Select"))
+            {
+                local candidate=view.candidate(s,offer), detail=candidate==null?"none":candidate,
+                    policy=control.policy(), site=policy.destination(offer), home=policy.homeTile(offer),
+                    model=this.new("scripts/coop_location_encounter_plan");
+                local reason=site==null ? "nosite" : ("alive="+site.isAlive()+" dest="+site.isDestructible()+
+                    " tile="+(site.getTile()!=null)+" event="+site.getFlags().get("IsEventLocation")+
+                    " death="+("OnDestroyed" in site.m && site.m.OnDestroyed != null)+
+                    " combat="+("OnCombatWithPlayerCallback" in site.m && site.m.OnCombatWithPlayerCallback != null)+
+                    " kind="+model.kind(site)+" scene="+(model.scene(site,model.kind(site))!=null));
+                throw "COOP_LIVE_CONTRACT_MENU_QA_PRIMARY_BUTTON candidate="+detail+
+                    " contract="+s.m.IsContract+" stage="+control.m.Stage+" active="+offer.getActiveState().ID+
+                    " valid="+offer.isValid()+" type="+policy.stockType(offer)+" home="+(home!=null)+
+                    " same="+(mgr.m.LastShown==offer)+" ready="+(mgr.getActiveContract()==null)+" "+reason;
+            }
             local found=false;
             foreach(b in data.buttons) if(b.id==bind.ID && b.text==view.m.Labels[bind.Action]) found=true;
             if(!found) throw "COOP_LIVE_CONTRACT_MENU_QA_NOT_RENDERED";

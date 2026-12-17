@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyRaidContract)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyRaidContract,[switch]$FocusNativeTurnIn)
 $ErrorActionPreference='Stop'
+if($FocusNativeTurnIn -and !$VerifyRaidContract){throw 'Focused payout requires the stock raid QA path.'}
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
     (Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $root))) -cne 'role-qa') {
@@ -106,13 +107,13 @@ if($VerifyRaidContract){
 						// Only the disposable contract test shortens enemy HP.
 						// Keep real troops, equipment, movement, AI and attacks.
 						foreach(testEnemy in state.Enemies)
-							if (testEnemy.Actor.isAlive()) testEnemy.Actor.setHitpoints(this.Math.min(10,testEnemy.Actor.getHitpoints()));
+							if (testEnemy.Actor.isAlive()) testEnemy.Actor.setHitpoints(this.Math.min(__BB_QA_RAID_HP__,testEnemy.Actor.getHitpoints()));
 						state.PreviewProbeAwake <- true;
 						this.logInfo("COOP_STOCK_BANDIT_QA_RAID_STARTED role="+state.Role);
 					}
 					if (!("PreviewProbeAt" in state)) state.PreviewProbeAt <- this.Time.getRealTimeF();
 '@
-    $a=$a.Replace([string][char]13,'');$b0=$b0.Replace([string][char]13,'')
+    $a=$a.Replace([string][char]13,'');$b0=$b0.Replace([string][char]13,'').Replace('__BB_QA_RAID_HP__',$(if($FocusNativeTurnIn){'1'}else{'10'}))
     if([regex]::Matches($b.Replace([string][char]13,''),[regex]::Escape($a)).Count -ne 1){throw 'Stock raid probe init seam missing'}
     $b=$b.Replace([string][char]13,'').Replace($a,$b0)
 }

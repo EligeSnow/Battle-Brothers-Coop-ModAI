@@ -49,3 +49,10 @@ campaign entry or contract settlement verification.
 RU: Правила общих заданий и выбора трофеев пока прошли только отдельные тесты без игрового интерфейса. [Рыночный QA-прототип](V9_MARKET_PROBE.md) прошёл один сценарий с копьём на двух локальных клиентах, но не включён в установщик.
 
 EN: Shared-contract and loot-claim rules have passed standalone tests, without a game UI. The [market QA prototype](V9_MARKET_PROBE.md) passed one spear handoff on two local clients; it is not included in the installer.
+
+
+### Сдача личного задания без перезапуска / Live personal contract turn-in
+
+RU: Контрольный прогон без исправления подтвердил ошибку: оба клиента победили и записали парный чекпоинт, но контракт остался Running после удаления цели. С исправлением оба локальных клиента завершили отдельный бой в руинах, согласовали результат и записали второй чекпоинт; штатный контракт перешёл из Running в Return и при сдаче выдал владельцу 330 крон один раз. У гостя отдельная доставка и кошелёк не изменились после расчёта. Это один контрольный сценарий с пониженным здоровьем врагов только в QA, не проверка боя нормальной сложности, совместной выплаты, гостя как владельца задания или двух физических ПК. Установщик не менялся.
+
+EN: The baseline reached victory and a paired checkpoint, but the contract remained Running after the target was retired. With the fix, two clients on one PC agreed on victory and wrote the second checkpoint; the ordinary contract advanced to Return and paid its owner 330 crowns once. The guest's separate courier contract and wallet were unchanged by payment. This focused case lowers enemy health in QA only. It does not certify normal combat balance, dual payout, guest ownership, or a two-PC run. No installer changes.

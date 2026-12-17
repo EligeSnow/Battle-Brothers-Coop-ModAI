@@ -136,7 +136,34 @@ $b=@'
 			// Like stock onCombatFinished: allow the native contract manager
 			// to observe the retired destination, without paying or advancing it here.
 			lastRaid.StockReturnScheduled <- true;
+			lastRaid.StockReturnRetryAt <- this.Time.getRealTimeF()+1.0;
 			this.m.IsTriggeringContractUpdatesOnce = true;
+		}
+		if (lastRaid != null && "StockReturnRetryAt" in lastRaid && this.isVisible() &&
+			!this.isInLoadingScreen() && !this.m.MenuStack.hasBacksteps() &&
+			this.Time.getRealTimeF() >= lastRaid.StockReturnRetryAt)
+		{
+			local owner=this.World.Contracts.getActiveContract();
+			local ticket=lastRaid.LocationResult.m.Ticket;
+			if (owner != null && ticket.Contract != null && owner.getID() == ticket.Contract &&
+				owner.getType() == "contract.drive_away_bandits" && owner.getActiveState() != null &&
+				(owner.m.Destination == null || owner.m.Destination.isNull()))
+			{
+				local phase=owner.getActiveState().ID;
+				if (phase == "Running" && !("StockRunningPoked" in lastRaid))
+				{
+					lastRaid.StockRunningPoked <- true;
+					owner.update();
+					local after=owner.getActiveState();
+					this.logInfo("COOP_LOCATION_CONTRACT_TURNIN_ROUTE initial=Running after="+(after==null ? "-" : after.ID));
+				}
+				else if (phase == "Return" && !this.isPaused() && !("StockAtEmployerPoked" in lastRaid) &&
+					owner.getHome() != null && !owner.getHome().isNull() && owner.isPlayerAt(owner.getHome()))
+				{
+					lastRaid.StockAtEmployerPoked <- true;
+					owner.update();
+				}
+			}
 		}
 		this.coopLocationPilotTick(rootCold);
 		if (!this.isVisible() && "CoopScopedNative" in rootCold &&

@@ -12,12 +12,16 @@ entire proposal including role. Neither ACK alone nor remote READY alone
 activates a contract. Bind requires local proof, peer READY and transport ACK
 for the local READY; binding does not distribute money or admit a raid.
 
-Close/discard the instance on scope change, disconnect or cancel and allocate
-a fresh proposal nonce; do not resume acceptance after a restart. If a
-player is already on a stock contract, fallback is personal, never rolled
-back by this provider. The caller must enforce proposal uniqueness, orderly
-abort, availability/frontier and scope, and coordinate actual shared raid
-admission once both bindings are complete. No extra dual-local-BOUND wire
-phase is implemented here; delivery ACK is not proof of the peer's binding.
-Exercise any asymmetry or post-READY cancellation in the future live
-admission coordinator. No release or live runtime integration.
+Immediately before authoritative location admission, require mayAdmit on
+the selected offer. It drains pending peer documents, verifies the same
+local instance is active, and requires exact peer READY and BOUND, plus
+delivery ACK for local BOUND. READY, bare ACK, wrong nonce, and pre-READY
+BOUND are not sufficient. Cancel immediately revokes the local gate and
+queues ABORT while still available; received exact ABORT closes the peer.
+Discard on disconnect/cancel, allocate a fresh nonce and never resume this
+barrier after a restart. Any already active stock contract stays personal.
+
+Future live integration must arrange exclusive c consumption and an atomic
+authoritative admission transition; a cancel sent but not yet received
+cannot retroactively stop already-started admission. No game test, release
+or payout integration was made.

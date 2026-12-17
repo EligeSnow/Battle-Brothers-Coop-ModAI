@@ -2,7 +2,7 @@
 // coordinator; receipt alone never opts a player into the stock contract.
 this.coop_shared_bandit_application_provider <- {
     m={Root=null, Proposal=null, Policy=null, Adapter=null, Wire=null,
-       Role=null, Sent=null, PeerReady=false, Bound=false, Closed=false},
+       Role=null, Sent=null, PeerReady=false, Bound=false, BoundSent=null, PeerBound=false, Closed=false, AbortPending=false},
 
     function open(_root,_proposal,_policy,_adapter)
     {
@@ -25,9 +25,9 @@ this.coop_shared_bandit_application_provider <- {
         return true;
     },
 
-    function document(_role)
+    function document(_role,_stage="ready")
     {
-        return "CAB1;ready=1;role="+_role+this.m.Wire.signature(this.m.Proposal);
+        return "CAB1;"+_stage+"=1;role="+_role+this.m.Wire.signature(this.m.Proposal);
     },
 
     function validLocal()
@@ -47,54 +47,99 @@ this.coop_shared_bandit_application_provider <- {
         return _v.len() != _old.len() ? _v.len() > _old.len() : _v >= _old;
     },
 
-    function abort()
+    function publish(_stage)
     {
-        this.m.Closed=true;
+        local r=this.m.Root.coopNativePublishApplicationQA("c|"+this.document(this.m.Role,_stage));
+        return typeof r == "string" && r.find("QUEUED:") == 0 &&
+            this.m.Wire.positive(r.slice(7),"18446744073709551615") ? r.slice(7) : null;
     },
 
-    // Caller gives this instance exclusive ownership of c until it closes.
-    // The native authenticated peer transport is the origin; payloads are
-    // exact session/offer/rev/nonce/objective/role comparisons, not authority.
+    // Local cancel immediately closes even if the notification cannot yet be
+    // queued; subsequent ticks may retry it while the scope is still healthy.
+    function abort(_notify=true)
+    {
+        if (this.m.Closed) return;
+        this.m.Closed=true;
+        this.m.AbortPending=_notify;
+    },
+
+    function available()
+    {
+        return this.m.Root != null &&
+            this.m.Wire.canUse(this.m.Root,this.m.Role,this.m.Proposal,this.m.Policy);
+    },
+
+    // Call once more immediately before trying location admission. The
+    // existing encounter coordinator still owns the atomic scope transition.
+    // Once scoped, it must not evaluate this pre-admission world gate again.
+    function mayAdmit()
+    {
+        return this.tick() == "ADMIT_READY";
+    },
+
     function tick()
     {
-        local root=this.m.Root, policy=this.m.Policy, wire=this.m.Wire;
-        if (root == null || this.m.Closed) return "CLOSED";
-        if (!wire.canUse(root,this.m.Role,this.m.Proposal,policy) || policy.m.Declined)
+        local root=this.m.Root, policy=this.m.Policy;
+        if (!this.available())
         {
-            this.abort();
+            this.abort(false);
             return "CLOSED";
         }
-        if (this.m.Bound) return "BOUND";
-        local active=this.validLocal();
-        if (!active && this.m.Sent != null)
+        local peer=this.m.Role == "party_A" ? "party_B" : "party_A";
+        local drained=false;
+        local ready=this.document(peer), bound=this.document(peer,"bound"), cancel=this.document(peer,"abort");
+        for (local i=0;i<8;++i)
         {
-            this.abort(); // prepared local contract is no longer the same
+            local doc=root.coopNativeTakeApplicationQA("c");
+            if (doc == "UNAVAILABLE" || doc == null) {drained=true; break;}
+            if (doc == cancel)
+            {
+                this.abort(false);
+                this.m.AbortPending=false;
+            }
+            if (doc == ready) this.m.PeerReady=true;
+            // An early/out-of-order BOUND cannot be promoted on a later READY.
+            if (this.m.PeerReady && doc == bound) this.m.PeerBound=true;
+        }
+
+        local active=this.validLocal();
+        if (policy.m.Declined || (!active && this.m.Sent != null) ||
+            (this.m.Bound && policy.m.Contract != this.m.Adapter.m.Activated)) this.abort();
+        if (this.m.Closed)
+        {
+            if (this.m.AbortPending && this.publish("abort") != null) this.m.AbortPending=false;
             return "CLOSED";
         }
 
-        local peer=this.m.Role == "party_A" ? "party_B" : "party_A";
-        local doc=root.coopNativeTakeApplicationQA("c");
-        if (doc == this.document(peer)) this.m.PeerReady=true;
+        if (!drained) return "WAIT_INGRESS"; // do not pass over an already queued cancel
         if (!active) return "WAIT_LOCAL";
         if (this.m.Sent == null)
         {
-            local r=root.coopNativePublishApplicationQA("c|"+this.document(this.m.Role));
-            if (typeof r != "string" || r.find("QUEUED:") != 0 ||
-                !wire.positive(r.slice(7),"18446744073709551615")) return "WAIT_QUEUE";
-            this.m.Sent=r.slice(7);
+            this.m.Sent=this.publish("ready");
+            if (this.m.Sent == null) return "WAIT_QUEUE";
         }
 
         if (!this.m.PeerReady) return "WAIT_PEER";
-        if (!this.decimalAtLeast(root.coopNativeApplicationAckedQA("c"),this.m.Sent))
-            return "WAIT_DELIVERY";
-        if (!policy.observePeerAccept(root,peer,policy.acceptance(peer)) ||
-            !this.m.Adapter.bindAfterPeerActivation(true))
+        local ack=root.coopNativeApplicationAckedQA("c");
+        if (!this.decimalAtLeast(ack,this.m.Sent)) return "WAIT_DELIVERY";
+        if (!this.m.Bound)
         {
-            this.abort();
-            return "CLOSED";
+            if (!policy.observePeerAccept(root,peer,policy.acceptance(peer)) ||
+                !this.m.Adapter.bindAfterPeerActivation(true))
+            {
+                this.abort();
+                return "CLOSED";
+            }
+            this.m.Bound=true;
         }
-        this.m.Bound=true;
-        return "BOUND";
+        if (this.m.BoundSent == null)
+        {
+            this.m.BoundSent=this.publish("bound");
+            if (this.m.BoundSent == null) return "WAIT_BOUND_QUEUE";
+        }
+        if (!this.m.PeerBound) return "WAIT_PEER_BOUND";
+        if (!this.decimalAtLeast(ack,this.m.BoundSent)) return "WAIT_BOUND_DELIVERY";
+        return "ADMIT_READY";
     }
 };
 

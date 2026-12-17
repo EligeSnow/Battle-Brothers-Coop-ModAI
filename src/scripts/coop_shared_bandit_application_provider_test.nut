@@ -15,7 +15,7 @@ function side(role,n)
     r.coopNativePublishApplicationQA <- function(s){
         if (this.Busy) return "BUSY";
         need(s.find("c|")==0,"c lane");
-        this.Sent.push(s.slice(2)); return "QUEUED:11";
+        this.Sent.push(s.slice(2)); return "QUEUED:"+(10+this.Sent.len());
     };
     r.coopNativeTakeApplicationQA <- function(c){need(c=="c","c ingress");return this.In.len()==0?"UNAVAILABLE":this.In.remove(0);};
     r.coopNativeApplicationAckedQA <- function(c){need(c=="c","c ack");return this.Ack;};
@@ -51,10 +51,22 @@ need(g.X.tick()=="WAIT_LOCAL" && !g.P.ready() && g.Root.Sent.len()==0,"remote on
 activate(g);
 need(g.X.tick()=="WAIT_DELIVERY" && !g.P.ready(),"peer READY distinct from ACK");
 h.Root.In.push(g.Root.Sent[0]);
-need(h.X.tick()=="BOUND" && h.P.m.Contract==h.Contract,"host local bind");
+need(h.X.tick()=="WAIT_PEER_BOUND" && h.P.m.Contract==h.Contract,"host local bind without admission");
 g.Root.Ack="11";
-need(g.X.tick()=="BOUND" && g.P.m.Contract==g.Contract && g.P.m.Assets!=h.P.m.Assets,"distinct guest bind and economics");
-need(g.X.tick()=="BOUND" && g.Root.Sent.len()==1,"repeated tick no duplicate");
+need(g.X.tick()=="WAIT_PEER_BOUND" && g.P.m.Contract==g.Contract && g.P.m.Assets!=h.P.m.Assets,"distinct guest bind and economics");
+need(!g.X.mayAdmit() && g.Root.Sent.len()==2,"no peer BOUND with local READY ack");
+h.Root.In.push(stale.X.document("party_B","bound"));
+need(!h.X.mayAdmit(),"wrong nonce BOUND");
+g.Root.In.push(h.Root.Sent[1]);
+need(!g.X.mayAdmit(),"peer BOUND without local BOUND ACK");
+h.Root.In.push(g.Root.Sent[1]);
+need(h.X.mayAdmit() && h.Root.Sent.len()==2,"host paired BOUND");
+g.Root.Ack="12";
+need(g.X.mayAdmit() && g.Root.Sent.len()==2,"guest paired BOUND");
+h.X.abort();
+need(!h.X.mayAdmit() && h.Root.Sent.len()==3,"explicit local cancel immediately revokes");
+g.Root.In.push(h.Root.Sent[2]);
+need(!g.X.mayAdmit(),"authenticated post-BOUND peer cancellation");
 local r=side("party_A","59");
 activate(r);
 need(r.X.tick()=="WAIT_PEER","replacement queued");
@@ -62,5 +74,6 @@ r.W.Contracts.Active=clone r.Contract;
 r.Root.In.push(g.X.document("party_B")); r.Root.Ack="11";
 need(r.X.tick()=="CLOSED" && !r.P.ready(),"same objective new stock instance cannot inherit consent");
 print("BB_COOP_SHARED_BANDIT_APPLICATION_PROVIDER_PASS\n");
+
 
 

@@ -1,5 +1,10 @@
 # Журнал изменений / Changelog
 
+## Карта после боя и перезапуск / Map after combat and restart
+
+- RU: На двух клиентах одного ПК после общей победы оба игрока вошли в город и вышли из него, видели отряд напарника и снова смогли двигаться на общей скорости ×1. После перезапуска контрольной точки у гостя восстановились именно три выживших бойца. Взятие обычного контракта и два физических ПК не проверены.
+- EN: After a shared victory, both clients on one PC entered and left a town, could see the other company, and resumed movement at the same 1× speed. Cold resume restored exactly the guest’s three survivors. Normal contract acceptance and two physical PCs remain unverified.
+
 ## Запасные порты для локальной игры / LAN fallback ports
 
 - RU: Если Windows не даёт хосту занять штатные UDP-порты, лаунчер выбирает свободную пару и передаёт её гостю по защищённому соединению. Создание и продолжение проверены на двух локальных адресах одного ПК с занятым портом. Проверка на двух физических ПК остаётся открытой.

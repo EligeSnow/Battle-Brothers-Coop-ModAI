@@ -15,6 +15,9 @@ function Replace-One([string]$Old,[string]$New) {
     $script:s=$script:s.Replace($Old,$New)
 }
 Replace-One 'if (tile == null || this.World.Assets.getName() != "Coop QA A") return;' 'if (tile == null || this.World.Assets.getName() == null || this.World.Assets.getName().len() == 0) return;'
+# The preview validates the actual saved roster below; a fixed QA starter
+# count would silently block a legitimate checkpoint after a casualty.
+Replace-One '		if (names.len() != count) return;' '		if (names.len() < 1 || names.len() > 64) return; count = names.len();'
 $a='		root.CoopQAColdLogged <- true;'
 $b=@'
 		local flags=this.World.Statistics.getFlags();

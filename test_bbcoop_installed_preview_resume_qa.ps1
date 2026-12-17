@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyLiveTrophyReceipt,[switch]$VerifyMarketShadow,[switch]$VerifyLiveMarketLedger,[switch]$VerifySharedContractTrophyReceipt,[switch]$VerifyMarketContractTrophyReceipt
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyLiveTrophyReceipt,[switch]$VerifyMarketShadow,[switch]$VerifyLiveMarketLedger,[switch]$VerifySharedContractTrophyReceipt,[switch]$VerifyMarketContractTrophyReceipt,[switch]$VerifyInstalledV9Candidate
 )
 $ErrorActionPreference='Stop'
 if($VerifyMarketContractTrophyReceipt){$VerifySharedContractTrophyReceipt=$true}
@@ -24,6 +24,12 @@ if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a
 if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){throw 'Existing game: skip isolated resume test.'}
 $source=Join-Path $root 'local\coop-campaign-1.5.0.15'
 $build="$source-build"
+if($VerifyInstalledV9Candidate -ne (Test-Path -LiteralPath (Join-Path $source 'scoped-v9-live.marker') -PathType Leaf)){
+    throw 'The verified resume test must match the installed v9 marker.'
+}
+if($VerifyInstalledV9Candidate -and ($VerifyTrophyShadow -or $VerifyMarketShadow -or $VerifyRaidPayout)){
+    throw 'Installed v9 resume does not use a shadow-save fixture.'
+}
 if([IO.File]::ReadAllText((Join-Path $source 'scoped-preview-v4.marker')).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
     throw 'Missing tested preview package marker.'
 }
@@ -210,6 +216,21 @@ try{
             ('    & (Join-Path $PSScriptRoot ''test_bbcoop_market_shadow_resume_overlay_qa.ps1'') -Mod $mod'+
                 $(if($VerifyLiveMarketLedger){' -VerifyLedger'}else{''})))
     }
+    if($VerifyInstalledV9Candidate){
+        $guard='if($liveMenu -and !$Private){throw ''The shipping co-op launcher only joins private LAN peers.''}'
+        $before=@'
+$probe=Join-Path $b $(if($liveMenu){'bb-coop-lan-route.exe'}else{'bb-coop-peer-probe-qa.exe'})
+$check=if($liveMenu){@(& $probe $LocalIPv4 $PeerIPv4 2>&1)}else{@(& $probe validate $scope $LocalIPv4 $PeerIPv4 $Port 2>&1)}
+if($LASTEXITCODE -ne 0 -or ($check -join ' ') -notmatch $(if($liveMenu){'BB_COOP_LAN_ROUTE=PASS'}else{'BB_PEER_PROBE_SCOPE=PASS'})){throw 'Resume endpoints are outside the verified network.'}
+'@
+        $before=$before.Replace([string][char]13,'')
+        if([regex]::Matches($resumeScript,[regex]::Escape($guard)).Count -ne 1 -or
+           [regex]::Matches($resumeScript,[regex]::Escape($before)).Count -ne 1){
+            throw 'Missing release-only route in the isolated resume copy.'
+        }
+        $resumeScript=$resumeScript.Replace($guard,'if($Private){throw ''Only split loopback is permitted for this test.''}').
+            Replace($before,$before.Replace('if($liveMenu)','if($liveMenu -and $Private)'))
+    }
     [IO.File]::WriteAllText($resume,$resumeScript)
     Add-Type -AssemblyName System.Windows.Forms
     $form=[Windows.Forms.Form]::new()
@@ -239,6 +260,11 @@ try{
             if(!(Test-Path -LiteralPath $log)){continue}
             $text=Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue
             if($text -match 'SCOPED_PREVIEW_RESUME_VERIFICATION_FAILED|PREVIEW_RESUME_MOTION_QA_[A-Z_]+|Script Error'){throw $Matches[0]}
+            if($VerifyInstalledV9Candidate){
+                if($text -match 'COOP_(?:V9_COLD_TROPHY_[A-Z_]+|LIVE_MARKET_RESTORE_REFUSED)' -and
+                    $text -notmatch 'COOP_V9_COLD_TROPHY_SLOT_MATCH'){throw 'Installed v9 refused its paired checkpoint.'}
+                if($text -notmatch "COOP_AUTHORED_MARKET_CLASS_READY role=party_$role(?=<)"){continue}
+            }
             if($VerifyMapMotion){
                 $start=$b.LocalTile.Split(',')
                 $end=([int]$start[0]-1).ToString()+","+$start[1]
@@ -288,7 +314,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyLiveMarketLedger){'BB_PREVIEW_PAIRED_MARKET_LEDGER_COLD=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyMarketContractTrophyReceipt){'BB_COOP_AUTHORED_MARKET_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifySharedContractTrophyReceipt){'BB_COOP_AUTHORED_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifyLiveTrophyReceipt){'BB_COOP_LIVE_TROPHY_PAIRED_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyInstalledV9Candidate){'BB_COOP_V9_INSTALLED_COLD_ROLES=PASS'}elseif($VerifyLiveMarketLedger){'BB_PREVIEW_PAIRED_MARKET_LEDGER_COLD=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyMarketContractTrophyReceipt){'BB_COOP_AUTHORED_MARKET_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifySharedContractTrophyReceipt){'BB_COOP_AUTHORED_CONTRACT_TROPHY_COLD=PASS'}elseif($VerifyLiveTrophyReceipt){'BB_COOP_LIVE_TROPHY_PAIRED_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

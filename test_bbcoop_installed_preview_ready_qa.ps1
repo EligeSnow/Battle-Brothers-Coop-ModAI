@@ -1,7 +1,14 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane,[switch]$VerifyMarketReverse,[switch]$VerifyMarketLiveFacade,[switch]$VerifyMarketShadow,[string]$MarketStockTownSource,[switch]$VerifyLocationTrophyQA,[switch]$VerifyLiveTrophyDriver,[switch]$VerifySharedBanditBootstrap,[switch]$VerifySharedBanditSiege,[switch]$VerifyAuthoredOnlyUi,[string]$LiveMarketMenuStock,[switch]$ExerciseLiveMarketMenu,[switch]$ExerciseLiveMarketLedger,[string]$LiveContractMenuStock,[switch]$ExerciseLiveContractMenu,[switch]$ExerciseLiveContractSiege,[ValidateSet('Spear','Surcoat','Bolts')][string]$MarketFixtureItem='Spear')
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane,[switch]$VerifyMarketReverse,[switch]$VerifyMarketLiveFacade,[switch]$VerifyMarketShadow,[string]$MarketStockTownSource,[switch]$VerifyLocationTrophyQA,[switch]$VerifyLiveTrophyDriver,[switch]$VerifySharedBanditBootstrap,[switch]$VerifySharedBanditSiege,[switch]$VerifyAuthoredOnlyUi,[switch]$VerifyInstalledV9Candidate,[switch]$VerifyLongClock,[string]$LiveMarketMenuStock,[switch]$ExerciseLiveMarketMenu,[switch]$ExerciseLiveMarketLedger,[string]$LiveContractMenuStock,[switch]$ExerciseLiveContractMenu,[switch]$ExerciseLiveContractSiege,[ValidateSet('Spear','Surcoat','Bolts')][string]$MarketFixtureItem='Spear')
 $ErrorActionPreference='Stop'
 $combinedV9=$VerifyAuthoredOnlyUi -and $ExerciseLiveContractSiege -and $VerifyLiveTrophyDriver
+if($VerifyLongClock -and !$VerifyInstalledV9Candidate){throw 'Long clock proof requires one isolated Preview install.'}
+if($VerifyInstalledV9Candidate){
+    if($VerifyAuthoredOnlyUi -or $VerifyLiveTrophyDriver -or $ExerciseLiveContractSiege -or $ExerciseLiveMarketMenu){
+        throw 'Test the installed candidate with a fresh world and only the shipping feature stages.'
+    }
+    $RunCheckpoint=$true
+}
 if($VerifyAuthoredOnlyUi){
     if($LiveMarketMenuStock -or $LiveContractMenuStock -or ($VerifyLiveTrophyDriver -and !$combinedV9) -or
        $VerifySharedBanditBootstrap -or $VerifyMarketHandoff){
@@ -86,6 +93,10 @@ if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a
 if(Get-Process BattleBrothers -ErrorAction SilentlyContinue){throw 'Existing game: skip preview verification.'}
 $project=Join-Path $root 'local\coop-campaign-1.5.0.15'
 $build="$project-build"
+$installedLive=Join-Path $project 'scoped-v9-live.marker'
+if($VerifyInstalledV9Candidate -ne (Test-Path -LiteralPath $installedLive -PathType Leaf)){
+    throw 'The verified candidate test must match the installed v9 marker.'
+}
 if([IO.File]::ReadAllText((Join-Path $project 'scoped-preview-v4.marker')).Trim() -cne 'BB-COOP-SCOPED-PREVIEW-1'){
     throw 'The installed package is not the reviewed preview build.'
 }
@@ -433,6 +444,19 @@ if($VerifyAuthoredOnlyUi){
     }
     $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
 }
+if($VerifyInstalledV9Candidate){
+    $marker='            $idle=[regex]::Matches'
+    $snip=@'
+            if($h -notmatch "COOP_AUTHORED_CONTRACT_CLASS_READY role=party_$s(?=<)" -or
+                $h -notmatch "COOP_AUTHORED_MARKET_CLASS_READY role=party_$s(?=<)"){continue}
+            $seq=[regex]::Match($cp[0].Value,' seq=(\d+) ').Groups[1].Value
+            if(!$seq -or !(Test-Path -LiteralPath (Join-Path $folder ("savegames\bbcoop_qa_campaign_journey_"+$s+"_v9_"+$seq+".sav")) -PathType Leaf)){continue}
+'@
+    if($VerifyLongClock){
+        $snip+='; if($h -notmatch "COOP_LONG_CLOCK_FIXTURE_READY role=party_$s tick=73(?=<)"){continue}'
+    }
+    $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
+}
 $proof=$proof.Replace('$verifyLocationSafe',$(if($VerifyLocationSafety){'$true'}else{'$false'}))
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($VerifySharedBanditSiege){
@@ -454,7 +478,7 @@ if($RequireMapClick -or $VerifyTacticalClick){
 }
 $code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($RequireMapClick -or $VerifyTacticalClick){'    $bothReady=$null; $end=(Get-Date).AddSeconds(460)'}elseif($VerifyLocationStockContract -or $VerifySharedBanditSiege){'    $bothReady=$null; $end=(Get-Date).AddSeconds(700)'}elseif($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
-    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($combinedV9 -and $ExerciseLiveMarketMenu){'BB_COOP_AUTHORED_MARKET_CONTRACT_TROPHY=PASS'}elseif($combinedV9){'BB_COOP_AUTHORED_CONTRACT_TROPHY=PASS'}elseif($ExerciseLiveContractSiege){'BB_COOP_LIVE_CONTRACT_MENU_PAYOUT=PASS'}elseif($VerifySharedBanditSiege){'BB_COOP_PREVIEW_SHARED_STOCK_PAYOUT=PASS'}elseif($VerifySharedBanditBootstrap){'BB_COOP_PREVIEW_SHARED_STOCK_ACTIVATION=PASS'}elseif($ExerciseLiveContractMenu){'BB_COOP_LIVE_CONTRACT_MENU_ACTIVATION=PASS'}elseif($LiveContractMenuStock){'BB_COOP_LIVE_CONTRACT_MENU_SMOKE=PASS'}elseif($VerifyAuthoredOnlyUi -and $ExerciseLiveMarketMenu){'BB_COOP_AUTHORED_STOCK_MARKET_TRADE=PASS'}elseif($VerifyAuthoredOnlyUi){'BB_COOP_AUTHORED_ONLY_UI_SMOKE=PASS'}elseif($ExerciseLiveMarketLedger){'BB_COOP_LIVE_MARKET_LEDGER_SHADOW=PASS'}elseif($ExerciseLiveMarketMenu){'BB_COOP_LIVE_MARKET_MENU_TRADE=PASS'}elseif($LiveMarketMenuStock){'BB_COOP_LIVE_MARKET_MENU_SMOKE=PASS'}elseif($VerifyLiveTrophyDriver){'BB_COOP_LIVE_TROPHY_NATIVE_SHADOW=PASS'}elseif($VerifyLocationTrophyQA){'BB_PREVIEW_LOCATION_TROPHY_SHADOW=PASS'}elseif($MarketStockTownSource){'BB_PREVIEW_MARKET_NATIVE_SHOP=PASS'}elseif($VerifyMarketLiveFacade){'BB_PREVIEW_MARKET_LIVE_TRANSPORT=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_MARKET_SHADOW_WRITTEN=PASS'}elseif($VerifyMarketReverse){'BB_PREVIEW_MARKET_REVERSE=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
+    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($combinedV9 -and $ExerciseLiveMarketMenu){'BB_COOP_AUTHORED_MARKET_CONTRACT_TROPHY=PASS'}elseif($combinedV9){'BB_COOP_AUTHORED_CONTRACT_TROPHY=PASS'}elseif($ExerciseLiveContractSiege){'BB_COOP_LIVE_CONTRACT_MENU_PAYOUT=PASS'}elseif($VerifySharedBanditSiege){'BB_COOP_PREVIEW_SHARED_STOCK_PAYOUT=PASS'}elseif($VerifySharedBanditBootstrap){'BB_COOP_PREVIEW_SHARED_STOCK_ACTIVATION=PASS'}elseif($ExerciseLiveContractMenu){'BB_COOP_LIVE_CONTRACT_MENU_ACTIVATION=PASS'}elseif($LiveContractMenuStock){'BB_COOP_LIVE_CONTRACT_MENU_SMOKE=PASS'}elseif($VerifyAuthoredOnlyUi -and $ExerciseLiveMarketMenu){'BB_COOP_AUTHORED_STOCK_MARKET_TRADE=PASS'}elseif($VerifyAuthoredOnlyUi){'BB_COOP_AUTHORED_ONLY_UI_SMOKE=PASS'}elseif($ExerciseLiveMarketLedger){'BB_COOP_LIVE_MARKET_LEDGER_SHADOW=PASS'}elseif($ExerciseLiveMarketMenu){'BB_COOP_LIVE_MARKET_MENU_TRADE=PASS'}elseif($LiveMarketMenuStock){'BB_COOP_LIVE_MARKET_MENU_SMOKE=PASS'}elseif($VerifyLiveTrophyDriver){'BB_COOP_LIVE_TROPHY_NATIVE_SHADOW=PASS'}elseif($VerifyLocationTrophyQA){'BB_PREVIEW_LOCATION_TROPHY_SHADOW=PASS'}elseif($MarketStockTownSource){'BB_PREVIEW_MARKET_NATIVE_SHOP=PASS'}elseif($VerifyMarketLiveFacade){'BB_PREVIEW_MARKET_LIVE_TRANSPORT=PASS'}elseif($VerifyMarketShadow){'BB_PREVIEW_MARKET_SHADOW_WRITTEN=PASS'}elseif($VerifyMarketReverse){'BB_PREVIEW_MARKET_REVERSE=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($VerifyLongClock){'BB_COOP_LONG_CLOCK_CHECKPOINT=PASS'}elseif($VerifyInstalledV9Candidate){'BB_COOP_V9_INSTALLED_FRESH_ROLES=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
 $form=$null
 try{
     [IO.File]::WriteAllText($runner,$code)
@@ -462,6 +486,15 @@ try{
     if($RunGameActions){
         $roleBackup=[IO.File]::ReadAllBytes($rolePath)
         $launch=[IO.File]::ReadAllText($rolePath).Replace([string][char]13,'')
+        if($VerifyInstalledV9Candidate){
+            # Only modify this quarantined role-script copy and restore it in
+            # finally. The actual installer continues to reject loopback.
+            $guard='if(!$Private -or !$ManualDemo){throw ''Live v9 only starts the verified manual LAN path.''}'
+            if([regex]::Matches($launch,[regex]::Escape($guard)).Count -ne 1){
+                throw 'Missing release-only route in the isolated copy.'
+            }
+            $launch=$launch.Replace($guard,'if($Private){throw ''This harness may only use split loopback.''}')
+        }
         $seam='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_preview_runtime_qa.ps1'') $mod'
         if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
@@ -723,6 +756,16 @@ try{
             $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
                 '    & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_overlay_qa.ps1'') (Join-Path $mod ''scripts\states\world_state.nut'')')
         }
+        if($VerifyLongClock){
+            $leaf='test_bbcoop_long_clock_checkpoint_overlay_qa.ps1'
+            $dst=Join-Path $project $leaf
+            [IO.File]::Copy((Join-Path $source $leaf),$dst,$false)
+            $extraProbes+=$dst
+            $seam='            & (Join-Path $PSScriptRoot ''stage_bbcoop_live_trophies.ps1'') -Mod $mod'
+            if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'No checkpoint stage for long clock.'}
+            $call='            & (Join-Path $PSScriptRoot '''+$leaf+''') -Mod $mod'
+            $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+$call)
+        }
         [IO.File]::WriteAllText($rolePath,$launch)
     }
     Add-Type -AssemblyName System.Windows.Forms
@@ -736,7 +779,7 @@ try{
     & (Join-Path $build 'bb-coop-desktop-check.exe') $hwnd
     if($LASTEXITCODE -ne 0){throw 'The isolated test window did not validate.'}
     if($ReplaySourceWorld){
-        if(!$VerifyLocationStockContract -and !$VerifySharedBanditBootstrap -and !$VerifyMarketApplicationLane -and !$LiveContractMenuStock -and !$LiveMarketMenuStock -and !$VerifyAuthoredOnlyUi){throw 'Replay is only supported for stock siege, shared contracts, or the isolated application-lane market regression.'}
+        if(!$VerifyLocationStockContract -and !$VerifySharedBanditBootstrap -and !$VerifyMarketApplicationLane -and !$LiveContractMenuStock -and !$LiveMarketMenuStock -and !$VerifyAuthoredOnlyUi -and !$VerifyInstalledV9Candidate){throw 'Replay is only supported for stock siege, shared contracts, or the isolated application-lane market regression.'}
         $run=Get-Item -LiteralPath (Resolve-Path -LiteralPath $ReplaySourceWorld).ProviderPath
         $expected=Join-Path $build 'qa-runs'
         if(!$run.PSIsContainer -or $run.Parent.FullName -cne $expected -or

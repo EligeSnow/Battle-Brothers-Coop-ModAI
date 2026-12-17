@@ -7,6 +7,7 @@
 'test_bbcoop_mixed_enemy_overlay_qa.ps1'
 'src\scripts\coop_hostile_troop_manifest.nut'
 'src\scripts\coop_encounter_snapshot.nut'
+'src\scripts\coop_cold_clock_restore.nut'
 'src\scripts\coop_world_combat_admission.nut'
 'src\scripts\coop_tactical_ownership.nut'
 'src\scripts\coop_scoped_native_step.nut'

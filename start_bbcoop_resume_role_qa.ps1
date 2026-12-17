@@ -70,9 +70,11 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
         [IO.File]::ReadAllText($previewResume).Trim() -cne 'BB-COOP-SCOPED-RESUME-1'){
         throw 'The packaged co-op resume marker does not match.'
     }
-    if($ExpectedSnapshot -cnotmatch ';tick=([012]);'){throw 'The saved logical clock is outside this preview.'}
+    if($ExpectedSnapshot -cnotmatch ';tick=(0|[1-9][0-9]{0,4});' -or [int]$Matches[1] -gt 87840){
+        throw 'The saved logical clock is outside the supported bound.'
+    }
     $hour=[int]$Matches[1]
-    foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut')){
+    foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut','coop_cold_clock_restore.nut')){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
     }
     if($liveMenu){

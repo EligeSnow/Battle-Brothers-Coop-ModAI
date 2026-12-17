@@ -27,7 +27,7 @@
 | Сохранение и продолжение | ✅ Локально | После общего боя оба загрузили свои сохранения. Позиции, здоровье и экипировка восстановились в проверенных сценариях. |
 | Личные контракты | 🟡 Частично | В v9 разные задания не мешали друг другу. За один контракт владелец получил 330 крон один раз без перезапуска. |
 | Общие контракты | 🛠 В работе | В отдельном тесте оба подтверждают одно задание. В игре ещё нужно проверить совместное принятие и выплату каждому. |
-| Общие трофеи | 🛠 В работе | Проверки логики не дают двум игрокам получить один предмет. Окно после боя и запись в оба сохранения ещё не подтверждены. |
+| Общие трофеи | 🟡 Частично | Два локальных клиента открыли штатное окно, получили по одному разному тестовому предмету и сохранили их после перезапуска без дублей. Осталось проверить обычные бои, больше предметов и разрывы связи. |
 | Общий рынок | 🟡 Частично | Хост и гость по очереди продавали одно копьё: второй покупал именно его без дубля. Весь ассортимент и сохранение сделок ещё не проверены. |
 | Арена и корабли | 🟡 Частично | Есть ограниченные локальные прогоны арены и мгновенного рейса; остальные особые локации и цепочки событий не проверены. |
 | Два физических ПК | ⬜ Впереди | Нужен повтор полного цикла текущей v9 на двух ПК через обычную LAN и Radmin VPN. |
@@ -61,7 +61,7 @@
 | Save and resume | ✅ Local test | Both players reloaded their own saves after a joint battle. Positions, health, and equipment were restored in tested scenarios. |
 | Personal contracts | 🟡 Partial | Different quests stayed independent in v9. One contract paid its owner 330 crowns once without restarting. |
 | Joint contracts | 🛠 In progress | Standalone tests cover both players opting into the same quest. Live acceptance and payout to both are still open. |
-| Shared loot | 🛠 In progress | Logic tests prevent both players from claiming the same item. The live results window and persistence in both saves are unverified. |
+| Shared loot | 🟡 Partial | Two local clients opened the stock loot screen, received different fixture items, and retained exactly one each after restarting. Normal battles, broader item coverage, and reconnects are still open. |
 | Shared market | 🟡 Partial | In separate runs, each player sold one spear and the other bought that same item without a duplicate. Arbitrary stock and persistence remain open. |
 | Arena and ship travel | 🟡 Partial | Limited local tests covered the arena and instant ship travel. Other special locations and event chains remain unverified. |
 | Two physical PCs | ⬜ Planned | Repeat the full current v9 flow on two physical PCs over LAN and Radmin VPN. |

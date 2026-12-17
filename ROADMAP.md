@@ -17,7 +17,7 @@
 
 ### Что уже есть в коде, но ещё не готово для игры
 
-- **Общие трофеи.** Проверены отдельные запросы на предмет и принцип «один предмет — одному игроку». Штатное окно, запись в рюкзаки и восстановление после загрузки ещё надо проверить вместе в игре.
+- **Общие трофеи.** На двух локальных клиентах проверен контрольный бой: штатное окно открылось у обоих, каждый получил свой тестовый предмет и сохранил его после перезапуска без дублей. Обычные бои, больше типов предметов, повторные бои и разрыв связи ещё надо проверить.
 - **Совместные контракты.** На тестовом стенде оба игрока могут явно подтвердить одно задание. Такой выбор не затрагивает личные контракты. Активация в реальной сессии и выплата обоим ещё не проверены.
 
 ### Что дальше
@@ -46,7 +46,7 @@ The goal is two players in one Battle Brothers campaign, each with a separate co
 
 ### In source, not ready for players
 
-- **Shared loot.** Separate claims and the one-item, one-owner rule passed standalone tests. The stock loot window, inventory writes, and save recovery still need a combined in-game test.
+- **Shared loot.** In a focused game test with two local clients, both opened the stock loot screen, received different fixture items, and retained exactly one each after restarting. Regular battles, broader item coverage, repeat encounters, and disconnects still need testing.
 - **Joint contracts.** In standalone tests, both players can explicitly opt into the same contract without enrolling in each other's personal contracts. Live activation and payout to both players are not yet verified.
 
 ### Planned next

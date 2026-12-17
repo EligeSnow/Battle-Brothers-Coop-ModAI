@@ -94,7 +94,8 @@ this.coop_scoped_battle_driver <- {
             if (actor == null || _tactical.Entities.isCombatFinished()) return null;
             local enemy=null;
             foreach (row in ctx.Enemies)
-                if (row.Actor != null && row.Actor.getID() == actor.getID())
+                if (row.Actor != null && row.Actor.isAlive() && row.Actor.isPlacedOnMap() &&
+                    row.Actor.getID() == actor.getID())
                 {
                     if (enemy != null) throw "scoped-driver-ambiguous-enemy";
                     enemy=row.Actor;
@@ -102,7 +103,8 @@ this.coop_scoped_battle_driver <- {
             if (enemy == null) throw "scoped-driver-unregistered-actor";
             this.m.AI=this.new("scripts/coop_scoped_ai_turn");
             if (!this.m.AI.configure({ Role=ctx.Role, Battle=ctx.Battle, Enemy=enemy, Epoch=gate.m.LastEpoch,
-                Rows=ctx.Rows, Gate=gate, Enemies=ctx.Enemies })) throw "scoped-driver-cannot-start-ai";
+                Rows=ctx.Rows, Gate=gate, Enemies=ctx.Enemies,
+                RecoverRaidAI="RecoverRaidAI" in ctx && ctx.RecoverRaidAI })) throw "scoped-driver-cannot-start-ai";
             return null;
         }
         catch (e)

@@ -2,7 +2,8 @@
 // not admitted until both engines agree on the result and the host releases it.
 this.coop_scoped_ai_turn <- {
     m={ Ctx=null, Before=null, BeforeAt=null, After=null, CompareRev=null,
-        AckSeen=false, ReleaseRev=null, Permit=false, PendingNext=false, Finished=false },
+        AckSeen=false, ReleaseRev=null, Permit=false, PendingNext=false, Finished=false,
+        CycleKey=null, EmptyCycles=0 },
 
     function configure( _ctx )
     {
@@ -23,16 +24,21 @@ this.coop_scoped_ai_turn <- {
     // Resolve by stable roster slot, not by process-local actor ID on the wire.
     function findEnemy( _actor, _enemies )
     {
-        if (_actor == null || _actor.isPlayerControlled() || typeof _enemies != "array" ||
+        if (_actor == null || !_actor.isAlive() || !_actor.isPlacedOnMap() ||
+            _actor.isPlayerControlled() || typeof _enemies != "array" ||
             _enemies.len() < 1 || _enemies.len() > 64) return null;
         local result=null, ids={}, slots={};
         foreach (row in _enemies)
         {
-            if (row.Actor == null || typeof row.Slot != "integer" || row.Slot < 1 || row.Slot > 64) return null;
-            local id=row.Actor.getID();
-            if (id in ids || row.Slot in slots) return null;
-            ids[id] <- true;
+            if (typeof row.Slot != "integer" || row.Slot < 1 || row.Slot > 64 || row.Slot in slots) return null;
             slots[row.Slot] <- true;
+            // A corpse can lose its old native handle when its final
+            // engine references are collected. Its roster slot stays
+            // reserved, but it no longer participates in live ID matching.
+            if (row.Actor == null || !row.Actor.isAlive() || !row.Actor.isPlacedOnMap()) continue;
+            local id=row.Actor.getID();
+            if (id < 1 || id in ids) return null;
+            ids[id] <- true;
             if (id == _actor.getID()) result=row.Slot;
         }
         return result;
@@ -55,6 +61,41 @@ this.coop_scoped_ai_turn <- {
             result.sum=(result.sum*31+row.Slot*23+(row.Company == "party_A" ? 5 : 11))%65521;
         }
         return result;
+    },
+
+    // Count completed native evaluations, not rendered frames or elapsed
+    // wall time. A changed action/position/health always resets the count.
+    function recordCycle(_key)
+    {
+        if (_key == null || typeof _key != "string" || _key.len() == 0) return false;
+        if (this.m.CycleKey != _key)
+        {
+            this.m.CycleKey=_key;
+            this.m.EmptyCycles=0;
+            return false;
+        }
+        ++this.m.EmptyCycles;
+        return this.m.EmptyCycles >= 4;
+    },
+
+    function cycleKey(_snap,_ctx,_const)
+    {
+        if (_snap == null) return null;
+        local key=""+_snap.x+","+_snap.y+","+_snap.ap+","+_snap.fatigue+_snap.body;
+        local step=this.new("scripts/coop_scoped_native_step");
+        foreach(rows in [_ctx.Rows,_ctx.EnemyList])
+        {
+            foreach (row in rows)
+            {
+                local a=row.Actor;
+                if (a == null || !a.isAlive()) {key+=";dead";continue;}
+                local t=a.getTile();
+                if (t == null) return null;
+                key+=";"+t.SquareCoords.X+","+t.SquareCoords.Y+","+a.getActionPoints()+","+
+                    a.getFatigue()+","+step.condition(a,_const);
+            }
+        }
+        return key;
     },
 
     function update( _root, _tactical, _time, _const, _runAI, _seed )
@@ -103,9 +144,32 @@ this.coop_scoped_ai_turn <- {
             " decoded="+(this.m.CompareRev == null ? 0 : 1)+" ready="+this.m.AckSeen+" release="+(this.m.ReleaseRev == null ? 0 : 1);
         if (this.m.After == null)
         {
-            _runAI();
             local agent=actor.getAIAgent();
             if (agent == null) throw "scoped-ai-no-agent";
+            local spentEvaluation=!agent.isEvaluating(), previousStep=agent.m.NextBehaviorToEvaluate;
+            _runAI();
+            // The stock think() can finish evaluation and execute it in
+            // the same frame; both sampled ends may still report "evaluating".
+            local cycle=spentEvaluation || (previousStep >= 0 && agent.m.NextBehaviorToEvaluate <= -3);
+            if (!agent.isFinished() && "RecoverRaidAI" in c && c.RecoverRaidAI &&
+                cycle && agent.isEvaluating() && actor.isAlive() && actor.isPlacedOnMap() &&
+                !_tactical.getNavigator().IsTravelling &&
+                !_tactical.Entities.isCombatFinished() && bar.getActiveEntity() != null && bar.getActiveEntity().getID() == actor.getID())
+            {
+                local now=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+                local empty=this.recordCycle(this.cycleKey(now,c,_const));
+                if (this.m.EmptyCycles == 1 || this.m.EmptyCycles == 3)
+                    this.logInfo("COOP_LOCATION_AI_EMPTY_CYCLE role="+c.Role+" epoch="+c.Epoch+" count="+this.m.EmptyCycles);
+                if (empty && !actor.isPlayingRenderAnimation())
+                {
+                    // A repeating native decision changed none of the units.
+                    // End only this exhausted decision, still requiring the
+                    // same result receipt on both clients before advancing.
+                    agent.setFinished(true);
+                    this.logInfo("COOP_LOCATION_AI_EMPTY_CYCLE_ENDED role="+c.Role+
+                        " epoch="+c.Epoch+" slot="+c.EnemySlot);
+                }
+            }
             if (!agent.isFinished()) return null;
             local a=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
             if (a == null)
@@ -162,7 +226,17 @@ this.coop_scoped_ai_turn <- {
                 {
                     local remote=_root.coopNativeNextNpcEntityStream();
                     if (remote == "UNAVAILABLE") return null;
-                    if (remote != doc) throw "scoped-ai-native-result-differs";
+                    if (remote != doc)
+                    {
+                        if ("RecoverRaidAI" in c && c.RecoverRaidAI)
+                        {
+                            local tag="NPSB1;rev=0;SCOPED_AI_RESULT1;";
+                            local peer=remote.len() <= 1660 && remote.find(tag) == 0 ? remote.slice(tag.len()) : "unexpected-message";
+                            this.logWarning("COOP_LOCATION_AI_RESULT_MISMATCH epoch="+c.Epoch+" slot="+
+                                c.EnemySlot+" local="+body+" peer="+peer);
+                        }
+                        throw "scoped-ai-native-result-differs";
+                    }
                     this.m.CompareRev=true;
                 }
                 if (_root.coopNativePublishGuestTactical(proof) != "QUEUED") return null;

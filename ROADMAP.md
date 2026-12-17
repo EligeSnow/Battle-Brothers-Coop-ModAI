@@ -1,0 +1,61 @@
+# Статус проекта и план / Project status and roadmap
+
+[Русский](#русский) · [English](#english) · [Главная / Home](README.md)
+
+## Русский
+
+Цель: два игрока в одной кампании Battle Brothers с отдельными отрядами. Целевая версия игры: **GOG 1.5.0.15, Windows x86**. Ниже я отделяю то, что проверено в игре, от прототипов и планов.
+
+### Что уже добавлено и проверено
+
+| Возможность | Что подтверждено |
+| --- | --- |
+| Локальный кооператив | Создание и поиск игры, общая карта, отдельные отряды и кошельки, совместный бой и восстановление после загрузки проверены на двух клиентах одного ПК. |
+| Бой и управление | В ограниченных сценариях проверены раздельное управление бойцами, движение по клику, ожидание и завершение хода, зум карты. |
+| Бой в руинах и личный контракт (v9) | Оба клиента завершили тот же бой. В контрольном прогоне после сдачи владелец получил 330 крон один раз без перезапуска. Кошелёк и отдельное задание напарника от выплаты не изменились. |
+| Перепродажа (v9) | В разных прогонах продавали и хост, и гость. Второй игрок купил именно проданное изношенное копьё в том же городе; предмет не задвоился. Проверен один тип предмета, не весь ассортимент. |
+
+### Что уже есть в коде, но ещё не готово для игры
+
+- **Общие трофеи.** Проверены отдельные запросы на предмет и принцип «один предмет — одному игроку». Штатное окно, запись в рюкзаки и восстановление после загрузки ещё надо проверить вместе в игре.
+- **Совместные контракты.** На тестовом стенде оба игрока могут явно подтвердить одно задание. Такой выбор не затрагивает личные контракты. Активация в реальной сессии и выплата обоим ещё не проверены.
+
+### Что дальше
+
+1. Стабилизировать начатые сценарии: бои без зависаний, общий экран трофеев без дублей, личные и совместные задания с раздельными выплатами.
+2. Расширить общий рынок: передавать больше типов предметов, обновлять список и сохранять сделки после перезапуска.
+3. Пройти те же сценарии на двух физических ПК через LAN и Radmin VPN. Подготовить одинаковый Setup v9 для обоих игроков после проверок.
+4. После стабилизации расширять кампанию до возможностей одиночной игры: больше контрактов и особых локаций, арена, путешествия, отдельные бои и подкрепления.
+
+**Статус релиза:** v9 не выпущена. Результаты на двух локальных клиентах не заменяют проверку на двух физических ПК.
+
+[Исходники v9](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [Сценарии приёмки v9](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/blob/v9-development/V9_ACCEPTANCE.md)
+
+## English
+
+The goal is two players in one Battle Brothers campaign, each with a separate company. Target game version: **GOG 1.5.0.15, Windows x86**. The sections below distinguish in-game results from prototypes and planned work.
+
+### Implemented and verified
+
+| Feature | What was verified |
+| --- | --- |
+| Local co-op | Hosting and finding a game, a shared map, separate companies and funds, joint combat, and save recovery were tested with two clients on one PC. |
+| Combat and controls | Separate ownership of fighters, click-to-move, wait/end turn, and map zoom were tested in limited scenarios. |
+| Ruins battle and a personal contract (v9) | Both clients finished the same battle. In the focused test, the owner received 330 crowns once upon turn-in without restarting. The partner's wallet and separate quest were unaffected by the payment. |
+| Resale (v9) | The host and guest each sold in a separate run. The other player bought the same worn spear in the same town, with no duplicate. One item type was tested, not the whole range. |
+
+### In source, not ready for players
+
+- **Shared loot.** Separate claims and the one-item, one-owner rule passed standalone tests. The stock loot window, inventory writes, and save recovery still need a combined in-game test.
+- **Joint contracts.** In standalone tests, both players can explicitly opt into the same contract without enrolling in each other's personal contracts. Live activation and payout to both players are not yet verified.
+
+### Planned next
+
+1. Stabilize the features already underway: battles without stalls, a common loot window without duplicates, and personal and joint quests with separate payouts.
+2. Expand the shared market to more items, refresh listings, and preserve trades across restarts.
+3. Repeat the checks on two physical PCs over LAN and Radmin VPN. Prepare one matching v9 installer for both players after verification.
+4. Once the core is stable, work toward single-player parity: more contracts and special locations, the arena, travel, independent battles, and reinforcements.
+
+**Release status:** v9 has not been released. Testing on two local clients is not a substitute for testing on two physical PCs.
+
+[v9 source](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/tree/v9-development) · [v9 acceptance checklist](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/blob/v9-development/V9_ACCEPTANCE.md)

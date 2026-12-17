@@ -55,4 +55,17 @@ local read=f.sense(fresh);
 must(read.Ammo==7 && read.AmmoCap==10 && read.HP==75 && !f.write(fresh,10,5),"read exact after transfer no second write");
 local captured=c.capture([original,fresh]), wire=c.encode("5","6","7",captured.Rows);
 must(wire!=null && c.decode("5","6","7",wire).len()==2 && c.capture([original,original])==null,"ITL1 stock profile");
-print("BB_LOOT_STOCK_FACTORY_QA=PASS pinned_shapes exact_centi_ammo_variant local_native_id no_live_writes modified_refused\n");
+function makeTransientStockCodec()
+{
+    local helper=clone f, codec=clone c;
+    helper.m=clone f.m; helper.m.Create=null; helper.m.Next=0;
+    codec.m=clone c.m; codec.m.Ready=false;
+    must(helper.configure("BB-COOP-ITEM-CLAIM-STOCK-GOG-15015-QA-1",make,io,stockConst) &&
+        helper.configureCodec(codec),"configure temporary stock factory");
+    return codec;
+}
+local retained=makeTransientStockCodec();
+collectgarbage();
+local delayed=retained.capture([original]);
+must(delayed!=null && delayed.Rows[0].HP==1337,"factory survives across manifest wait and collection");
+print("BB_LOOT_STOCK_FACTORY_QA=PASS pinned_shapes exact_centi_ammo_variant local_native_id no_live_writes modified_refused delayed_factory\n");

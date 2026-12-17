@@ -47,8 +47,13 @@ this.coop_item_claim_stock_factory <- {
         local paths=[];
         foreach(p in this.Profiles) paths.push(p[0]);
         _codec.Paths=paths;
+        // bindenv alone weakly references the receiver on the game VM.
+        // Capture the factory across the asynchronous manifest negotiation.
+        local owner=this;
         return _codec.configure("BB-COOP-ITEM-TROPHIES-PROTOTYPE-1",
-            this.factory.bindenv(this),this.sense.bindenv(this),this.write.bindenv(this));
+            function(path){return owner.factory(path);},
+            function(item){return owner.sense(item);},
+            function(item,hp,ammo){return owner.write(item,hp,ammo);});
     },
 
     function key(_item)

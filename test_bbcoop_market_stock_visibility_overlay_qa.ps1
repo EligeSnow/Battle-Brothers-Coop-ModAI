@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale,[switch]$ApplicationLane)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale,[switch]$ApplicationLane,[switch]$ReverseTrade,[string]$StockTownSource)
 $ErrorActionPreference='Stop'
 $r=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Mod).ProviderPath
 if($r.Name -cne 'mod' -or $r.Parent.Parent.Name -cne 'role-qa' -or
@@ -22,7 +22,7 @@ $b=@'
 		if (!("CoopMarketStockProbe" in rootCold))
 		{
 			rootCold.CoopMarketStockProbe <- this.new("scripts/coop_market_stock_probe");
-			if (!rootCold.CoopMarketStockProbe.configure(__SHARE_TEST__,__APP_TEST__))
+			if (!rootCold.CoopMarketStockProbe.configure(__SHARE_TEST__,__APP_TEST__,__REVERSE_TEST__,__NATIVE_SHOP_TEST__))
 				throw "MARKET_VISIBILITY_QA_CONFIGURATION";
 		}
 		rootCold.CoopMarketStockProbe.update(rootCold,this);
@@ -37,4 +37,10 @@ foreach($name in @('coop_market_item_codec.nut','coop_market_sale_observer.nut')
 }
 $flag=if($ShareSale){'true'}else{'false'}
 $app=if($ApplicationLane){'true'}else{'false'}
-[IO.File]::WriteAllText($f,$s.Replace($a,$b.Replace([string][char]13,'').Replace('__SHARE_TEST__',$flag).Replace('__APP_TEST__',$app)))
+$reverse=if($ReverseTrade){'true'}else{'false'}
+$nativeShop='false'
+if($StockTownSource){
+    & (Join-Path $PSScriptRoot 'stage_bbcoop_market_native_shop_qa.ps1') -Mod $r.FullName -StockTownSource $StockTownSource
+    $nativeShop='true'
+}
+[IO.File]::WriteAllText($f,$s.Replace($a,$b.Replace([string][char]13,'').Replace('__SHARE_TEST__',$flag).Replace('__APP_TEST__',$app).Replace('__REVERSE_TEST__',$reverse).Replace('__NATIVE_SHOP_TEST__',$nativeShop)))

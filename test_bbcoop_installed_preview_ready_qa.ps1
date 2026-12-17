@@ -1,7 +1,8 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety,[switch]$VerifyLocationPlan,[switch]$VerifyLocationMap,[switch]$VerifyLocationAdmission,[switch]$VerifyLocationCombat,[switch]$VerifyLocationWanderers,[switch]$VerifyLocationWorldEntry,[switch]$VerifyLocationStockContract,[ValidateSet('Hit','ShieldMiss')][string]$DepartureVariant,[switch]$VerifyWanderersFromPackage,[string]$ReplaySourceWorld,[switch]$VerifyMarketListing,[switch]$VerifyMarketHandoff,[switch]$FocusNativeTurnIn,[switch]$VerifyMarketApplicationLane,[switch]$VerifyMarketReverse,[string]$MarketStockTownSource)
 $ErrorActionPreference='Stop'
 if($FocusNativeTurnIn -and !$VerifyLocationStockContract){throw 'Focused payout requires the stock raid QA path.'}
+if($VerifyMarketReverse -or $MarketStockTownSource){$VerifyMarketApplicationLane=$true}
 if($VerifyMarketApplicationLane){$VerifyMarketHandoff=$true}
 if($VerifyMarketHandoff){$VerifyMarketListing=$true}
 if($VerifyMarketListing){
@@ -290,15 +291,15 @@ if($VerifyMarketListing){
     $marker='            $idle=[regex]::Matches'
     $proof=$proof.Replace($marker,@'
             if($h -match '\bMARKET_VISIBILITY_QA_[A-Z_]+[^<]*'){throw $Matches[0]}
-            if($s -ceq "A" -and $h -notmatch 'COOP_MARKET_VISIBILITY_QA_SOLD role=party_A nativeStock=1 wallet=1(?=<)'){continue}
-            if($s -ceq "B" -and $h -notmatch 'COOP_MARKET_VISIBILITY_QA_PEER role=party_B sameTown=1 listing=[01](?=<)'){continue}
+            if($s -ceq "__MARKET_SELLER__" -and $h -notmatch "COOP_MARKET_VISIBILITY_QA_SOLD role=party_$s nativeStock=1 wallet=1(?=<)"){continue}
+            if($s -cne "__MARKET_SELLER__" -and $h -notmatch "COOP_MARKET_VISIBILITY_QA_PEER role=party_$s sameTown=1 listing=[01](?=<)"){continue}
 '@+[Environment]::NewLine+$marker)
 }
 if($VerifyMarketHandoff){
     $marker='            $idle=[regex]::Matches'
     $proof=$proof.Replace($marker,@'
-            if($s -ceq "A" -and $h -notmatch 'COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_A nativeStock=0 sellerPaidOnce=1(?=<)'){continue}
-            if($s -ceq "B" -and $h -notmatch 'COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_B sameTown=1 listingBefore=1 listingAfter=0 bought=1(?=<)'){continue}
+            if($s -ceq "__MARKET_SELLER__" -and $h -notmatch "COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_$s nativeStock=0 sellerPaidOnce=1(?=<)"){continue}
+            if($s -cne "__MARKET_SELLER__" -and $h -notmatch "COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_$s sameTown=1 listingBefore=1 listingAfter=0 bought=1(?=<)"){continue}
 '@+[Environment]::NewLine+$marker)
 }
 if($VerifyMarketApplicationLane){
@@ -307,6 +308,12 @@ if($VerifyMarketApplicationLane){
             if($h -notmatch "COOP_MARKET_QA_APPLICATION_ARMED role=party_$s(?=<)"){continue}
 '@+ [Environment]::NewLine + $marker)
 }
+if($MarketStockTownSource){
+    $marker='            $idle=[regex]::Matches'
+    $snip='            if($s -ceq "__MARKET_SELLER__" -and $h -notmatch "COOP_MARKET_QA_NATIVE_SHOP role=party_$s(?=<)"){continue}'
+    $proof=$proof.Replace($marker,$snip+[Environment]::NewLine+$marker)
+}
+$proof=$proof.Replace('__MARKET_SELLER__',$(if($VerifyMarketReverse){'B'}else{'A'}))
 $proof=$proof.Replace('$verifyLocationSafe',$(if($VerifyLocationSafety){'$true'}else{'$false'}))
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($RequireMapClick -or $VerifyTacticalClick){
@@ -316,7 +323,7 @@ if($RequireMapClick -or $VerifyTacticalClick){
 }
 $code=$code.Replace('    $end=(Get-Date).AddSeconds(125)',$(if($RequireMapClick -or $VerifyTacticalClick){'    $bothReady=$null; $end=(Get-Date).AddSeconds(460)'}elseif($VerifyLocationStockContract){'    $bothReady=$null; $end=(Get-Date).AddSeconds(700)'}elseif($mixed){'    $bothReady=$null; $end=(Get-Date).AddSeconds(245)'}else{'    $bothReady=$null; $end=(Get-Date).AddSeconds(160)'}))
 $code=$code.Replace('BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves',
-    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
+    $(if($RequireCasualty){'BB_PREVIEW_PAIRED_CASUALTY_CHECKPOINT=PASS'}elseif($MarketStockTownSource){'BB_PREVIEW_MARKET_NATIVE_SHOP=PASS'}elseif($VerifyMarketReverse){'BB_PREVIEW_MARKET_REVERSE=PASS'}elseif($VerifyMarketApplicationLane){'BB_PREVIEW_MARKET_APPLICATION_LANE=PASS'}elseif($RunCheckpoint){'BB_PREVIEW_PAIRED_CHECKPOINT=PASS'}elseif($RunGameActions){'BB_V4_INSTALLED_PREVIEW_BATTLE=PASS'}else{'BB_V4_INSTALLED_PREVIEW_READY=PASS'}))
 $form=$null
 try{
     [IO.File]::WriteAllText($runner,$code)
@@ -341,9 +348,19 @@ try{
                 $extraProbes+= $file
             }
             $extraProbes+=@($marketSource)
+            if($MarketStockTownSource){
+                $stock=(Resolve-Path -LiteralPath $MarketStockTownSource).ProviderPath
+                $module="src\scripts\coop_market_native_shop.nut"
+                foreach($name in @('stage_bbcoop_market_native_shop_qa.ps1',$module)){
+                    $file=Join-Path $project $name
+                    [IO.File]::Copy((Join-Path $source $name),$file,$false)
+                    $extraProbes+= $file
+                }
+                $stockArg=' -StockTownSource '''+$stock.Replace("'","''")+''''
+            }else{$stockArg=''}
             $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
               ('    & (Join-Path $PSScriptRoot ''test_bbcoop_market_stock_visibility_overlay_qa.ps1'') -Mod $mod'+
-                $(if($VerifyMarketHandoff){' -ShareSale'}else{''})+$(if($VerifyMarketApplicationLane){' -ApplicationLane'}else{''})))
+                $(if($VerifyMarketHandoff){' -ShareSale'}else{''})+$(if($VerifyMarketApplicationLane){' -ApplicationLane'}else{''})+$(if($VerifyMarketReverse){' -ReverseTrade'}else{''})+$stockArg))
         }
         if($DepartureVariant){
             if(!(Test-Path -LiteralPath (Join-Path $project 'scoped-v9-departure.marker') -PathType Leaf)){

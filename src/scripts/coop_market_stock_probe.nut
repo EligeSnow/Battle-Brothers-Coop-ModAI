@@ -1,12 +1,15 @@
 // Isolated stock shop cross-client probe. Does not replicate items or change the real game.
 this.coop_market_stock_probe <- {
     m={At=null, Body=null, Rev=null, Done=false, Share=false, Held=null, Seen=false,
-       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false, Codec=null, AppQA=false, Armed=false},
+       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false, Codec=null, AppQA=false, Armed=false, Seller="party_A", StockShop=false},
 
-    function configure(_share,_appQA=false)
+    function configure(_share,_appQA=false,_reverse=false,_stockShop=false)
     {
-        if (typeof _share != "bool" || this.m.At != null) return false;
+        if (typeof _share != "bool" || typeof _reverse != "bool" ||
+            (_reverse && (!_appQA || !_share)) || this.m.At != null) return false;
+        this.m.Seller=_reverse ? "party_B" : "party_A";
         this.m.Share=_share;
+        this.m.StockShop=_stockShop;
         this.m.AppQA=_appQA;
         this.m.Codec=this.new("scripts/coop_market_item_codec");
         if (!this.m.Codec.configure(function(path){ return this.new(path); }.bindenv(this))) throw "MARKET_VISIBILITY_QA_CODEC "+this.m.Codec.m.Refusal;
@@ -57,16 +60,27 @@ this.coop_market_stock_probe <- {
         screen.setShop(_market.Shop);
         local paid=sold.getSellPrice();
         if (paid < 1) throw "MARKET_VISIBILITY_QA_SELL_TERMS";
-        local observed=null, tap=this.new("scripts/coop_market_sale_observer"), codec=this.m.Codec;
-        if (!tap.attach(screen,
-            function(s){return s==screen && s.getShop()==_market.Shop ? {Town=_market.Town.getID(),Stock=stock} : null;},
-            function(i){return codec.encode(i);},
-            function(t,s,i,b){observed={Town=t,Stock=s,Object=i,Body=b};}))
-            throw "MARKET_VISIBILITY_QA_SALE_ADAPTER";
-        local result=tap.invoke([idx,"world-town-screen-shop-dialog-module.stash",null,
-            "world-town-screen-shop-dialog-module.shop"],stash,
-            function(){return this.World.Assets.getMoney();}.bindenv(this),
-            function(args){return screen.onSwapItem(args);});
+        local observed=null, codec=this.m.Codec, result=null;
+        local pin=function(s){return s==screen && s.getShop()==_market.Shop ? {Town=_market.Town.getID(),Stock=stock} : null;};
+        local fingerprint=function(i){return codec.encode(i);};
+        local notice=function(t,s,i,b){observed={Town=t,Stock=s,Object=i,Body=b};};
+        local gesture=[idx,"world-town-screen-shop-dialog-module.stash",null,"world-town-screen-shop-dialog-module.shop"];
+        if(this.m.StockShop)
+        {
+            local marker="BB-COOP-MARKET-NATIVE-SALE-QA-1";
+            if(!screen.armCoopMarketSale(marker,pin,fingerprint,notice))
+                throw "MARKET_VISIBILITY_QA_NATIVE_SHOP_NOT_ARMED";
+            result=screen.onSwapItem(gesture);
+            if(!screen.detachCoopMarketSale(marker)) throw "MARKET_VISIBILITY_QA_NATIVE_SHOP_NOT_DETACHED";
+            this.logInfo("COOP_MARKET_QA_NATIVE_SHOP role="+this.m.Seller);
+        }
+        else
+        {
+            local tap=this.new("scripts/coop_market_sale_observer");
+            if(!tap.attach(screen,pin,fingerprint,notice)) throw "MARKET_VISIBILITY_QA_SALE_ADAPTER";
+            result=tap.invoke(gesture,stash,function(){return this.World.Assets.getMoney();}.bindenv(this),
+                function(args){return screen.onSwapItem(args);});
+        }
         if (observed==null || observed.Town!=_market.Town.getID() || observed.Stock!=stock ||
             observed.Object!=sold || observed.Body!=body) throw "MARKET_VISIBILITY_QA_NATIVE_SALE_NOT_OBSERVED";
         screen.setShop(null);
@@ -75,7 +89,7 @@ this.coop_market_stock_probe <- {
             this.stockCount(stash,signature) != 0 || this.stockCount(stock,signature) != 1)
             throw "MARKET_VISIBILITY_QA_STOCK_SALE_FAILED";
         if (this.m.Share) this.m.Held={Market=_market,Item=sold,Signature=signature,Balance=before+paid};
-        this.logInfo("COOP_MARKET_VISIBILITY_QA_SOLD role=party_A nativeStock=1 wallet=1");
+        this.logInfo("COOP_MARKET_VISIBILITY_QA_SOLD role="+this.m.Seller+" nativeStock=1 wallet=1");
         return "NPSB1;rev=0;MARKET_QA1;seed="+_root.coopNativeSessionSeed()+";town="+
             _market.X+","+_market.Y+";item="+signature;
     },
@@ -134,7 +148,7 @@ this.coop_market_stock_probe <- {
             if (completed != this.claimVote(_root,true) ||
                 this.World.Assets.getMoney() != this.m.Held.Balance) throw "MARKET_VISIBILITY_QA_BAD_PURCHASE_ACK";
             this.m.Done=true;
-            this.logInfo("COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_A nativeStock=0 sellerPaidOnce=1");
+            this.logInfo("COOP_MARKET_QA_TRANSFER_CONFIRMED role="+this.m.Seller+" nativeStock=0 sellerPaidOnce=1");
             return;
         }
         local held=this.m.Held, stock=held.Market.Shop.getStash();
@@ -194,7 +208,7 @@ this.coop_market_stock_probe <- {
             this.stockCount(stash,held.Signature) != 1 || this.stockCount(stock,held.Signature) != 0)
             throw "MARKET_VISIBILITY_QA_GUEST_PURCHASE";
         this.m.Purchased=true;
-        this.logInfo("COOP_MARKET_QA_TRANSFER_CONFIRMED role=party_B sameTown=1 listingBefore=1 listingAfter=0 bought=1");
+        this.logInfo("COOP_MARKET_QA_TRANSFER_CONFIRMED role="+_root.coopNativeLocalPartyId()+" sameTown=1 listingBefore=1 listingAfter=0 bought=1");
     },
 
     function update(_root,_worldState)
@@ -213,7 +227,7 @@ this.coop_market_stock_probe <- {
         }
         if (this.m.At == null) this.m.At=now;
         if (now-this.m.At > 28.0) throw "MARKET_VISIBILITY_QA_TIMEOUT";
-        if (role == "party_A")
+        if (role == this.m.Seller)
         {
             if (this.m.Body == null)
             {
@@ -248,7 +262,7 @@ this.coop_market_stock_probe <- {
         local market=this.locate(this.World,p.X,p.Y);
         if (market == null || market.Shop.getStash() == null) throw "MARKET_VISIBILITY_QA_NO_PEER_SHOP";
         local found=this.stockCount(market.Shop.getStash(),f[5].slice(5));
-        this.logInfo("COOP_MARKET_VISIBILITY_QA_PEER role=party_B sameTown=1 listing="+found);
+        this.logInfo("COOP_MARKET_VISIBILITY_QA_PEER role="+role+" sameTown=1 listing="+found);
         if (this.m.Share)
         {
             if (found != 0 || !this.World.Assets.getStash().hasEmptySlot())

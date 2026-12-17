@@ -68,6 +68,11 @@ if($installName -ceq 'Battle Brothers Co-op v5' -and (Test-Path -LiteralPath $mi
         'Battle Brothers Co-op v7'
     }else{'Battle Brothers Co-op v6'}
 }
+$waitModule=Join-Path $PSScriptRoot 'src\scripts\coop_scoped_turn_handoff.nut'
+if($installName -ceq 'Battle Brothers Co-op v7' -and (Test-Path -LiteralPath $waitModule -PathType Leaf) -and
+    [IO.File]::ReadAllText($waitModule).Contains('"wait-turn"')){
+    $installName='Battle Brothers Co-op v8'
+}
 $defaultDestination=Join-Path $env:LOCALAPPDATA $installName
 if($SelfTestInstall){
     $before=Get-Item -LiteralPath $GameDirectory

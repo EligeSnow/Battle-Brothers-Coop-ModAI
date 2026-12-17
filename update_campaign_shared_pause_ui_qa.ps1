@@ -84,7 +84,8 @@ $fn=@'
 		if (!this.m.IsGameAutoPaused && this.m.AutoUnpauseFrame == 0 &&
 			!this.m.MenuStack.hasBacksteps()) this.coopReadSharedPause(_root);
 		local doc=_root.coopNativeWorldSnapshot();
-		if (doc != "UNAVAILABLE") this.m.CoopWorldSync.acceptSnapshotText(doc);
+		if (doc != "UNAVAILABLE") this.m.CoopWorldSync.acceptSnapshotText(doc,true);
+		this.m.CoopWorldSync.updateRemoteMotion();
 	}
 
 	function setPause( _f )
@@ -162,6 +163,52 @@ $new=@'
 		this.World.save(_campaignFileName, _campaignLabel);
 '@
 Replace-Unique $old $new
+$a=@'
+		if (_mouse.getID() == 7)
+		{
+			if (_mouse.getState() == 3)
+'@
+$b=@'
+		if (_mouse.getID() == 7 && this.coopUsesSharedClock(this.getroottable()) &&
+			(_mouse.getState() == 3 || _mouse.getState() == 4))
+		{
+			local camera=this.World.getCamera();
+			// WorldState can be locally auto-paused while a party is on the map.
+			// Set the camera scale directly instead of scheduling a virtual-time zoom.
+			camera.Zoom=this.Math.maxf(1.0,this.Math.minf(5.0,camera.Zoom+(_mouse.getState() == 3 ? -0.35 : 0.35)));
+			return true;
+		}
+		if (_mouse.getID() == 7)
+		{
+			if (_mouse.getState() == 3)
+'@
+Replace-Unique $a $b
+$a=@'
+		this.logDebug("Location entered: " + _location.getName());
+'@
+$b=@'
+		if (this.coopUsesSharedClock(this.getroottable()) &&
+			!_location.isEnterable() && _location.isAttackable() && !_location.isAlliedWithPlayer())
+		{
+			// A stock location battle would load an unrelated tactical scene
+			// without an encounter assignment on either co-op client.
+			this.m.Player.setDestination(null);
+			this.m.Player.setPath(null);
+			this.m.AutoEnterLocation = null;
+			this.m.AutoAttack = null;
+			this.logWarning("COOP_PREVIEW_LOCATION_BATTLE_BLOCKED " + _location.getName());
+			this.showDialogPopup("Co-op preview",
+				"Battles in hostile locations are not synchronized in this build. No battle was started.",
+				function(){}, null);
+			return false;
+		}
+		this.logDebug("Location entered: " + _location.getName());
+'@
+Replace-Unique $a $b
+$before='this.m.CoopWorldSync.acceptSnapshotText(snapshot) &&'
+if($t.Contains($before)){
+    Replace-Unique $before 'this.m.CoopWorldSync.acceptSnapshotText(snapshot,this.coopLivePreviewWorld(root)) &&'
+}
 # Modify only the generated role copy; original source is pinned by the
 # installation extraction recipe.
 $sync=Join-Path (Split-Path -Parent (Split-Path -Parent $World)) 'coop_world_sync.nut'
@@ -177,5 +224,79 @@ $after=@'
         if (order == 0 && this.m.RemoteEntity != null && this.m.RemoteEntity.isAlive()) return true;
 '@
 if([regex]::Matches($mirror,[regex]::Escape($before)).Count -ne 1){throw 'Map company mirror seam changed'}
-[IO.File]::WriteAllText($sync,$mirror.Replace($before,$after))
+$mirror=$mirror.Replace($before,$after)
+$before='    function acceptSnapshotText( _text )'
+$after=@'
+    function updateRemoteMotion()
+    {
+        local a=this.m.RemoteEntity;
+        if (a != null && a.isAlive()) a.advanceRemoteMotion();
+    }
+
+    function acceptSnapshotText( _text, _smooth=false )
+'@
+if([regex]::Matches($mirror,[regex]::Escape($before)).Count -ne 1){throw 'Map motion reader seam changed'}
+$mirror=$mirror.Replace($before,$after)
+$before='remote.applyRemotePosition(this.m.RemoteId, sequence, tile.Pos.X, tile.Pos.Y)'
+if([regex]::Matches($mirror,[regex]::Escape($before)).Count -ne 1){throw 'Map motion position seam changed'}
+$mirror=$mirror.Replace($before,'remote.applyRemotePosition(this.m.RemoteId, sequence, tile.Pos.X, tile.Pos.Y, _smooth && !spawned)')
+$remote=Join-Path (Split-Path -Parent $sync) 'coop_remote_party.nut'
+$party=[IO.File]::ReadAllText($remote).Replace([string][char]13,'')
+$before='        LastRemoteSequence = "0"'
+$after=@'
+        LastRemoteSequence = "0",
+        RemoteAnimation = null,
+        RemoteTile = null,
+        RemoteSeenAt = null
+'@
+if([regex]::Matches($party,[regex]::Escape($before)).Count -ne 1){throw 'Map motion data seam changed'}
+$party=$party.Replace($before,$after)
+$before='    function applyRemotePosition( _id, _sequence, _x, _y )'
+$after=@'
+    function advanceRemoteMotion()
+    {
+        local a=this.m.RemoteAnimation;
+        if (a == null) return;
+        local t=(this.Time.getRealTimeF()-a.At)/a.Duration;
+        if (t >= 1.0)
+        {
+            this.setPos(a.To);
+            this.m.RemoteAnimation=null;
+        }
+        else if (t > 0.0)
+            this.setPos(this.createVec(a.From.X+(a.To.X-a.From.X)*t,a.From.Y+(a.To.Y-a.From.Y)*t));
+    }
+
+    function applyRemotePosition( _id, _sequence, _x, _y, _smooth=false )
+'@
+if([regex]::Matches($party,[regex]::Escape($before)).Count -ne 1){throw 'Map motion function seam changed'}
+$party=$party.Replace($before,$after)
+$before='        this.setPos(position);'
+$after=@'
+        local now=this.Time.getRealTimeF(), last=this.m.RemoteTile;
+        // Nearby changes animate the display marker only. Ship journeys,
+        // restorations and large jumps go straight to the new position.
+        if (last == null || last.X != tile.X || last.Y != tile.Y || !_smooth)
+        {
+            if (_smooth && last != null && this.m.RemoteSeenAt != null &&
+                this.Math.abs(last.X-tile.X) <= 1 && this.Math.abs(last.Y-tile.Y) <= 1)
+            {
+                this.advanceRemoteMotion();
+                local from=this.getPos();
+                this.m.RemoteAnimation={From=this.createVec(from.X,from.Y),To=position,At=now,
+                    Duration=this.Math.minf(1.0,this.Math.maxf(0.18,now-this.m.RemoteSeenAt))};
+            }
+            else
+            {
+                this.m.RemoteAnimation=null;
+                this.setPos(position);
+            }
+            this.m.RemoteTile={X=tile.X,Y=tile.Y};
+            this.m.RemoteSeenAt=now;
+        }
+'@
+if([regex]::Matches($party,[regex]::Escape($before)).Count -ne 1){throw 'Map motion render seam changed'}
+$party=$party.Replace($before,$after)
+[IO.File]::WriteAllText($remote,$party)
+[IO.File]::WriteAllText($sync,$mirror)
 [IO.File]::WriteAllText($World,$t)

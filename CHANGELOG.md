@@ -1,5 +1,16 @@
 # Журнал изменений / Changelog
 
+## Ход и глобальная карта v8 / v8 turn and map
+
+- RU: Пробел и кнопка Wait Turn откладывают ход активного бойца, в том числе после движения. F завершает ход. Состояние после ожидания сверяется между клиентами.
+- EN: Space and the Wait Turn button postpone the active fighter, including after movement. F ends the turn. Both peers verify the resulting state.
+- RU: Колёсико меняет зум на глобальной карте и в бою, включая ход напарника. Отряд напарника отображается плавнее между соседними точками. Маршрут и скорость собственного отряда не меняются.
+- EN: Mouse-wheel zoom works on the world and tactical maps, including during your partner's turn in combat. Nearby remote-company updates are interpolated without changing the local company's route or speed.
+- RU: Вход во вражескую локацию временно блокируется вместо запуска отдельного боя. Совместное нападение на контрактные локации, подкрепления в таком бою и выход из зоны контроля с ответным ударом не входят в v8.
+- EN: Hostile location entry is temporarily blocked rather than launching a separate battle. Shared contract location battles, reinforcements in those encounters, and disengagement with opportunity strikes are out of scope for v8.
+- RU: Проверено на двух клиентах одного ПК; физические два ПК через Radmin не проверены.
+- EN: Verified with two clients on one PC; not verified across two physical PCs over Radmin.
+
 ## Боевой ввод v7 / v7 combat input
 
 - RU: Смена основного оружия между рукой и карманом передаётся обоим клиентам и сохраняется у владельца. Поддерживается вариант со свободной второй рукой; подбор с земли и остальные изменения боевого инвентаря отключены.

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if ((Split-Path -Leaf $root) -cne 'mod' -or
@@ -178,7 +178,7 @@ if($VerifyCombatInputs){
     $new=@'
 							if (!sent)
 							{
-								local key=state.Role == "party_A" ? 16 : 39;
+								local key=16;
 								local input={ getKey=function(){return key;}, getState=function(){return 0;}, getModifier=function(){return 0;} };
 								this.onKeyInput(input);
 								if (controls.pending() != null)
@@ -197,6 +197,68 @@ if($VerifyCombatInputs){
 					if (outcome != null)
 '@
     $t=Replace-One $t $start $new
+}
+if($VerifyWait){
+    $start=$t.IndexOf('					local mark=null, nearest=999;')
+    $end=if($start -ge 0){$t.IndexOf('					local outcome=',$start)}else{-1}
+    if($start -lt 0 -or $end -le $start){throw 'Wait regression input seam missing'}
+    $wait=@'
+					if (!("PreviewWheel" in state) && "PreviewProbeAwake" in state)
+					{
+						local cam=this.Tactical.getCamera();
+						state.PreviewWheel <- {At=this.Time.getRealTimeF(), Before=cam.Zoom};
+						local wheel={getID=function(){return 7;},getState=function(){return 4;}};
+						if (!this.onMouseInput(wheel)) throw "PREVIEW_WAIT_ZOOM_INPUT_NOT_HANDLED";
+					}
+					if ("PreviewWheel" in state && !("PreviewWheelDone" in state) &&
+						this.Time.getRealTimeF()-state.PreviewWheel.At >= 0.6)
+					{
+						if (this.Tactical.getCamera().Zoom <= state.PreviewWheel.Before) throw "PREVIEW_WAIT_ZOOM_UNCHANGED";
+						state.PreviewWheelDone <- true;
+						this.logInfo("COOP_PREVIEW_TACTICAL_ZOOM_PASS role="+state.Role);
+					}
+					if (state.Role == "party_A" && "PreviewProbeAwake" in state && state.Driver.localInput(this.Tactical))
+					{
+						local controls=state.Driver.m.Controls;
+						if (!("PreviewWaitWalk" in state))
+						{
+							local own=current.getTile();
+							for (local d=0;d<6;++d)
+							{
+								if (!own.hasNextTile(d)) continue;
+								local tile=own.getNextTile(d);
+								if (tile != null && this.coopConfirmMoveFromUI(current,tile))
+								{
+									state.PreviewWaitWalk <- true;
+									break;
+								}
+							}
+							if (!("PreviewWaitWalk" in state)) throw "PREVIEW_WAIT_NO_MOVEMENT";
+						}
+						else if (!("PreviewWaitSent" in state))
+						{
+							local input={ getKey=function(){return 39;}, getState=function(){return 0;}, getModifier=function(){return 0;} };
+							this.onKeyInput(input);
+							local choice=controls.pending();
+							if (choice == null || choice.Kind != "wait") throw "PREVIEW_WAIT_KEY_REFUSED";
+							state.PreviewWaitSent <- true;
+							state.PreviewWaitAP <- current.getActionPoints();
+							state.PreviewWaitFat <- current.getFatigue();
+						}
+					}
+'@
+    $t=$t.Substring(0,$start)+$wait+[Environment]::NewLine+$t.Substring($end)
+    $a='					if (outcome != null)'
+    $b=@'
+					if (outcome != null && outcome.Kind == "wait" && state.Role == "party_A")
+					{
+						local actor=outcome.Order.Query.Actor;
+						if (actor.getActionPoints() != state.PreviewWaitAP || actor.getFatigue() != state.PreviewWaitFat)
+							throw "PREVIEW_WAIT_ORDINARY_ACTIONS_NOT_PRESERVED";
+					}
+					if (outcome != null)
+'@
+    $t=Replace-One $t $a $b
 }
 if($VerifyAbort){
     $a='					local current=this.Tactical.TurnSequenceBar.getActiveEntity();'
@@ -648,6 +710,95 @@ if($VerifyReportedMap){
 						this.logInfo("COOP_PREVIEW_NATIVE_MOUSE_CLICK role="+qaRoot.CoopScopedNative.Role+" tile="+destTile.X+","+destTile.Y);
 					}
 				}
+'@
+        $world=Replace-One $world $a $b
+    }
+    if($VerifyLocationSafety){
+        $a=@'
+			local near=null, dist=999999999.0;
+'@
+        $b=@'
+			if (!("GuardTrial" in p))
+			{
+				local location=null;
+				foreach (e in this.World.EntityManager.getLocations())
+				{
+					if (e != null && !e.isEnterable() && e.isAttackable() && !e.isAlliedWithPlayer())
+					{
+						location=e;
+						break;
+					}
+				}
+				if (location == null || this.enterLocation(location) || this.m.CombatProperties != null)
+					throw "PREVIEW_REPORTED_MAP_QA_LOCATION_NOT_BLOCKED";
+				p.GuardTrial <- 1;
+				p.Stage=50;
+				return;
+			}
+			local near=null, dist=999999999.0;
+'@
+        $world=Replace-One $world $a $b
+        $a=@'
+		if (p.Stage == 2)
+'@
+        $b=@'
+		if (p.Stage == 50)
+		{
+			if (this.DialogScreen.isAnimating() || !this.DialogScreen.isVisible()) return;
+			this.DialogScreen.onOkPressed();
+			p.Stage=51;
+			return;
+		}
+		if (p.Stage == 51)
+		{
+			if (this.m.MenuStack.hasBacksteps() || this.isPaused() || this.isInLoadingScreen() ||
+				this.m.WorldScreen.isAnimating() || !this.m.WorldScreen.isVisible()) return;
+			local cam=this.World.getCamera();
+			p.ZoomStart <- cam.Zoom;
+			p.ZoomAt <- this.Time.getRealTimeF();
+			local direction=p.ZoomStart > 2.0 ? 3 : 4;
+			local wheel={getID=function(){return 7;},getState=function(){return direction;}};
+			if (!this.onMouseInput(wheel)) throw "PREVIEW_REPORTED_MAP_QA_ZOOM_INPUT_NOT_HANDLED";
+			p.ZoomImmediate <- cam.Zoom;
+			p.Stage=52;
+			return;
+		}
+		if (p.Stage == 52)
+		{
+			if (this.Time.getRealTimeF()-p.ZoomAt < 0.6) return;
+			local zoomNow=this.World.getCamera().Zoom;
+			if (this.Math.absf(zoomNow-p.ZoomStart) < 0.05)
+			{
+				p.Stage=5;
+				throw "PREVIEW_REPORTED_MAP_QA_ZOOM_UNCHANGED "+p.ZoomStart+" -> "+p.ZoomImmediate+" -> "+zoomNow;
+			}
+			this.logInfo("COOP_PREVIEW_LOCATION_AND_MAP_ZOOM_PASS role="+s.Role);
+			p.Stage=1;
+			return;
+		}
+		if (p.Stage == 2)
+'@
+        $world=Replace-One $world $a $b
+        $a=@'
+		if (p.Stage == 4 && localTile.ID == p.Goal.ID && localTile.ID != p.InitialTile)
+'@
+        $b=@'
+		if (p.Stage == 4)
+		{
+			local marker=this.m.CoopWorldSync.getRemoteEntity();
+			if (marker != null && marker.isAlive() && marker.m.RemoteAnimation != null)
+			{
+				local a=marker.m.RemoteAnimation, pos=marker.getPos();
+				if (!("MotionSeen" in p) && (pos.X != a.From.X || pos.Y != a.From.Y) &&
+					(pos.X != a.To.X || pos.Y != a.To.Y))
+				{
+					p.MotionSeen <- true;
+					this.logInfo("COOP_PREVIEW_REMOTE_SMOOTH_PASS role="+s.Role);
+				}
+			}
+			if (!("MotionSeen" in p)) return;
+		}
+		if (p.Stage == 4 && localTile.ID == p.Goal.ID && localTile.ID != p.InitialTile)
 '@
         $world=Replace-One $world $a $b
     }

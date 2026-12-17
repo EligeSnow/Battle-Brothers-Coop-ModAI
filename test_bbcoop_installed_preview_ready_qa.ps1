@@ -1,10 +1,10 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort)
+param([Parameter(Mandatory=$true)][string]$FixtureRoot,[switch]$RunGameActions,[switch]$RunCheckpoint,[switch]$RequireCasualty,[switch]$VerifyReportedMap,[switch]$VerifyFullRoute,[switch]$VerifyStockContract,[switch]$RequireMapClick,[switch]$VerifyTacticalClick,[switch]$VerifyCombatInputs,[switch]$VerifyKitActions,[switch]$VerifyAbort,[switch]$VerifyWait,[switch]$VerifyLocationSafety)
 $ErrorActionPreference='Stop'
 if($VerifyKitActions){$VerifyCombatInputs=$true}
-if($VerifyAbort){$RunGameActions=$true}
+if($VerifyAbort -or $VerifyWait){$RunGameActions=$true}
 if($RequireMapClick){$VerifyStockContract=$true}
-if($VerifyStockContract){$VerifyReportedMap=$true}
+if($VerifyStockContract -or $VerifyLocationSafety){$VerifyReportedMap=$true}
 if($RequireCasualty -or $VerifyReportedMap){$RunCheckpoint=$true}
 if($RunCheckpoint -or $VerifyFullRoute -or $VerifyTacticalClick -or $VerifyCombatInputs){$RunGameActions=$true}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
@@ -97,6 +97,8 @@ if($VerifyReportedMap){
     $marker='            $idle=[regex]::Matches'
     $proof=$proof.Replace($marker,@'
             if($h -match 'PREVIEW_REPORTED_MAP_QA_[A-Z_]+[^<]*'){throw $Matches[0]}
+            if($verifyLocationSafe -and ($h -notmatch "COOP_PREVIEW_LOCATION_AND_MAP_ZOOM_PASS role=party_$s(?=<)" -or
+                $h -notmatch "COOP_PREVIEW_REMOTE_SMOOTH_PASS role=party_$s(?=<)")){continue}
             if($h -notmatch "COOP_PREVIEW_REPORTED_MAP_PASS role=party_$s speed=1 movedAfterTown=1 remote=1(?=<)"){continue}
 '@+[Environment]::NewLine+$marker)
 }
@@ -159,6 +161,19 @@ if($VerifyAbort){
         if($witness.Count -eq 2){break}
 '@
 }
+if($VerifyWait){
+    $proof=@'
+            if($h -match 'COOP_PREVIEW_BATTLE_STOPPED[^<]*|PREVIEW_WAIT_[A-Z_]+'){throw $Matches[0]}
+            if($h -match "COOP_PREVIEW_QA_ACTION role=party_$s kind=move epoch=1(?=<)" -and
+               $h -match "COOP_PREVIEW_QA_ACTION role=party_$s kind=wait epoch=2(?=<)" -and
+               $h -match "COOP_PREVIEW_TACTICAL_ZOOM_PASS role=party_$s(?=<)"){
+                $witness+='WAIT_AFTER_MOVE'
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+}
+$proof=$proof.Replace('$verifyLocationSafe',$(if($VerifyLocationSafety){'$true'}else{'$false'}))
 $code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})
 if($RequireMapClick -or $VerifyTacticalClick){
     $before=' -JourneyAgreementDemo -SessionTag $room'
@@ -179,7 +194,7 @@ try{
         if([regex]::Matches($launch,[regex]::Escape($seam)).Count -ne 1){throw 'Could not place the isolated input probe.'}
         [IO.File]::Copy((Join-Path $source 'test_bbcoop_installed_preview_action_overlay_qa.ps1'),$actionProbe,$false)
         $launch=$launch.Replace($seam,$seam+[Environment]::NewLine+
-            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})+$(if($VerifyCombatInputs){' -VerifyCombatInputs'}else{''})+$(if($VerifyKitActions){' -VerifyKitActions'}else{''})+$(if($VerifyAbort){' -VerifyAbort'}else{''})))
+            ('    & (Join-Path $PSScriptRoot ''test_bbcoop_installed_preview_action_overlay_qa.ps1'') $mod'+$(if($RequireCasualty){' -RequireCasualty'}else{''})+$(if($VerifyReportedMap){' -VerifyReportedMap'}else{''})+$(if($VerifyFullRoute){' -VerifyFullRoute'}else{''})+$(if($VerifyStockContract){' -VerifyStockContract'}else{''})+$(if($RequireMapClick){' -RequireMapClick'}else{''})+$(if($VerifyTacticalClick){' -VerifyTacticalClick'}else{''})+$(if($VerifyCombatInputs){' -VerifyCombatInputs'}else{''})+$(if($VerifyKitActions){' -VerifyKitActions'}else{''})+$(if($VerifyAbort){' -VerifyAbort'}else{''})+$(if($VerifyWait){' -VerifyWait'}else{''})+$(if($VerifyLocationSafety){' -VerifyLocationSafety'}else{''})))
         if($RunCheckpoint -and !$nativeCheckpoint){
             [IO.File]::Copy((Join-Path $source 'update_campaign_scoped_resume_overlay_qa.ps1'),$checkpointProbe,$false)
             $checkpointProbeStaged=$true

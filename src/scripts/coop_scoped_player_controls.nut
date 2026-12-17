@@ -77,7 +77,7 @@ this.coop_scoped_player_controls <- {
             local p=this.m.Kit.plan(_kind,_q,_const);
             return p == null ? null : p.Wire;
         }
-        if (_kind == "turn") return this.m.Turn.prepare(_q);
+        if (_kind == "turn" || _kind == "wait") return this.m.Turn.prepare(_q,_tactical.TurnSequenceBar,_kind == "wait");
         if (_kind == "retreat" && this.m.Retreat != null)
         {
             local p=this.m.Retreat.plan(_q,_tactical,this.m.Ctx);
@@ -125,7 +125,12 @@ this.coop_scoped_player_controls <- {
                 skill=f[6].slice(4).tointeger();
             }
         }
-        else if (f.len() == 6 && f[0] == "ST1"){kind="turn"; nonceAt=4;}
+        else if (f.len() == 6 && f[0] == "ST1")
+        {
+            if (f[5] == "kind=end-turn") kind="turn";
+            else if (f[5] == "kind=wait-turn") kind="wait";
+            nonceAt=4;
+        }
         else if (f.len() == 7 && f[0] == "SR1"){kind="retreat"; nonceAt=4;}
         if (kind == null || f[nonceAt].find("nonce=") != 0 ||
             !codec.boundedDecimal(f[nonceAt].slice(6),"2147483647")) return null;
@@ -152,7 +157,11 @@ this.coop_scoped_player_controls <- {
         if (order == null) return false;
         local q=order.Query, ok=false;
         if (order.Kind == "move") ok=this.m.Step.begin(q,_wire,_tactical,_const,_time);
-        if (order.Kind == "turn") ok=this.m.Turn.commit(q,_wire,_tactical.TurnSequenceBar);
+        if (order.Kind == "turn" || order.Kind == "wait")
+        {
+            if (order.Kind == "wait" && _fixtureSeed != null) _fixtureSeed(_wire);
+            ok=this.m.Turn.commit(q,_wire,_tactical.TurnSequenceBar,order.Kind == "wait");
+        }
         if (order.Kind == "retreat") ok=this.m.Retreat.begin(q,_wire,_tactical,this.m.Ctx);
         if (order.Kind == "swap" || order.Kind == "reload")
         {
@@ -180,7 +189,7 @@ this.coop_scoped_player_controls <- {
         local order=busy.Order, after=null;
         if (order.Kind == "swap" || order.Kind == "reload") after=order.KitResult;
         if (order.Kind == "move") after=this.m.Step.tick(_tactical,_time);
-        if (order.Kind == "turn") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies);
+        if (order.Kind == "turn" || order.Kind == "wait") after=this.m.Turn.next(_tactical.TurnSequenceBar,this.m.Ctx.Enemies,_const);
         if (order.Kind == "retreat") after=this.m.Retreat.next(_tactical,this.m.Ctx);
         if (order.Kind == "melee")
         {

@@ -291,16 +291,16 @@ $b=@'
 				{
 					switch (_key.getKey())
 					{
-					case 16: // F
-					case 39: // Space
+					case 16: // F ends the current turn.
 						this.Tactical.TurnSequenceBar.onNextTurnButtonPressed();
 						return true;
 					case 28: // R
 						this.Tactical.TurnSequenceBar.onEndTurnAllButtonPressed();
 						return true;
+					case 39: // Space: postpone the current fighter.
 					case 44:
 					case 40:
-						// No locally executed wait in a replicated fight.
+						this.Tactical.TurnSequenceBar.onWaitTurnButtonPressed();
 						return true;
 					}
 				}
@@ -401,6 +401,51 @@ $b=@'
 		if ("CoopQACampaignEncounter" in scope) return;
 '@
 $ui=Replace-One $ui $a $b
+$a=@'
+	function onWaitTurnButtonPressed()
+	{
+'@
+$b=@'
+	function coopCanWaitTurn( _actor )
+	{
+		if (_actor == null || this.m.IsBattleEnded ||
+			this.m.CurrentEntities.len() < 2 || this.getActiveEntity() == null || this.getActiveEntity().getID() != _actor.getID() ||
+			_actor.isWaitActionSpent() ||
+			_actor.getID() == this.m.CurrentEntities[this.m.CurrentEntities.len()-1].getID())
+			return false;
+		return true;
+	}
+
+	function onWaitTurnButtonPressed()
+	{
+		local scope=this.getroottable();
+		if ("CoopScopedNative" in scope)
+		{
+			local state=scope.CoopScopedNative;
+			if ("Driver" in state)
+				state.Driver.submit("wait",this.getActiveEntity(),null,null,this.Tactical,this.Const);
+			return;
+		}
+'@
+$ui=Replace-One $ui $a $b
+$a=@'
+		this.updateCamera(_mouse);
+
+		if (this.isInputLocked())
+'@
+$b=@'
+		this.updateCamera(_mouse);
+
+		// Looking around never sends a combat order or needs turn ownership.
+		if ("CoopScopedNative" in this.getroottable() && _mouse.getID() == 7 &&
+			(_mouse.getState() == 3 || _mouse.getState() == 4))
+		{
+			this.Tactical.getCamera().zoomBy(_mouse.getState() == 3 ? -0.3 : 0.3);
+			return true;
+		}
+		if (this.isInputLocked())
+'@
+$t=Replace-One $t $a $b
 [IO.File]::WriteAllText($bar,$ui)
 [IO.File]::WriteAllText($wf,$w)
 [IO.File]::WriteAllText($tf,$t)

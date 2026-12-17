@@ -311,6 +311,11 @@ void checkGuestTacticalDelivery() {
     assert(guest.publishGuestTactical(reload, reason));
     assert(awaitAck(17, 120));
     assert(host.takeGuestTactical(received) && received == reload);
+    const auto waitTurn = head + "18;kind=wait-turn";
+    assert(!guest.publishGuestTactical(waitTurn + ";actor=7", reason));
+    assert(guest.publishGuestTactical(waitTurn, reason));
+    assert(awaitAck(18, 120));
+    assert(host.takeGuestTactical(received) && received == waitTurn);
     assert(!host.takeGuestTactical(received));
     const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
         constexpr std::uint64_t seed = 123456;

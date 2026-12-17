@@ -206,7 +206,7 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
                take(";nonce=", max, false, true);
     if (!take(battle, max) || !take(epoch, max) || !take(company, 64) || !take(nonce, max))
         return false;
-    if (text == ";kind=end-turn" || text == ";kind=reload-bolt") return true;
+    if (text == ";kind=end-turn" || text == ";kind=wait-turn" || text == ";kind=reload-bolt") return true;
     constexpr std::string_view swapMain = ";kind=swap-main";
     if (text.starts_with(swapMain)) {
         text.remove_prefix(swapMain.size());

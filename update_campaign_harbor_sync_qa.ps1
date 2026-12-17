@@ -56,7 +56,7 @@ $new=@'
 			this.m.CoopHarborPending = null;
 		}
 		local doc = _root.coopNativeWorldSnapshot();
-		if (doc != "UNAVAILABLE") this.m.CoopWorldSync.acceptSnapshotText(doc);
+		if (doc != "UNAVAILABLE") this.m.CoopWorldSync.acceptSnapshotText(doc,this.coopLivePreviewWorld(_root));
 	}
 
 	function town_screen_main_dialog_module_onLeaveButtonClicked()

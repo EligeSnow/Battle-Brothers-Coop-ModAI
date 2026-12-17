@@ -34,6 +34,7 @@ this.coop_scoped_action_channel <- {
         if (q.Owner != "party_B") return null;
         local msg=this.guestHeader(q);
         if (_order.Kind == "turn") return msg+";kind=end-turn";
+        if (_order.Kind == "wait") return msg+";kind=wait-turn";
         if (_order.Kind == "reload") return msg+";kind=reload-bolt";
         if (_order.Kind == "swap") return msg+";kind=swap-main;bag="+q.Skill;
         if (_order.Kind == "retreat")
@@ -72,6 +73,7 @@ this.coop_scoped_action_channel <- {
         local actor=_tactical.TurnSequenceBar.getActiveEntity();
         local kind=null, skill=null, xy=null, tile=null;
         if (f[7] == "kind=end-turn" && f.len() == 8) kind="turn";
+        if (f[7] == "kind=wait-turn" && f.len() == 8) kind="wait";
         if (f[7] == "kind=reload-bolt" && f.len() == 8) kind="reload";
         if (f[7] == "kind=swap-main" && f.len() == 9 && f[8].find("bag=") == 0 &&
             codec.boundedDecimal(f[8].slice(4),"15"))
@@ -120,6 +122,7 @@ this.coop_scoped_action_channel <- {
             return p.AP+","+p.Fat+","+p.HP+","+p.Head.tointeger()+","+p.Body.tointeger()+
                 ("Ammo" in p ? ","+p.Ammo+","+(p.Loaded ? 1 : 0) : "");
         if (kind == "turn") return p.Owner+":"+p.Slot+","+p.Epoch;
+        if (kind == "wait") return p.Owner+":"+p.Slot+","+p.Epoch+","+p.WaitState;
         if (kind == "retreat") return p.Out+","+p.X+","+p.Y+","+p.Edge+","+p.Next+","+p.Epoch;
         return null;
     },

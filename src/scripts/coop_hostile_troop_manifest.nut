@@ -58,7 +58,12 @@ this.coop_hostile_troop_manifest <- {
     {
         if (_entity == null || !_entity.isAlive() || !_entity.isParty() || _entity.isAlliedWithPlayer())
             return null;
-        local troops=_entity.getTroops(), keys=[];
+        return this.captureRows(_entity.getID().tostring(),_entity.getTroops(),_catalog);
+    },
+
+    function captureRows( _opponent, troops, _catalog )
+    {
+        local keys=[];
         if (troops == null || troops.len() < 1 || troops.len() > 24) return null;
         foreach (t in troops)
         {
@@ -68,7 +73,7 @@ this.coop_hostile_troop_manifest <- {
             if (!(identity in _catalog.ByNative)) return null;
             keys.push(_catalog.ByNative[identity]);
         }
-        return this.encode(_entity.getID().tostring(), keys);
+        return this.encode(_opponent, keys);
     },
 
     function decode( _wire, _expectedOpponent, _catalog )

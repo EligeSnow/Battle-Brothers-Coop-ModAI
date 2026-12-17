@@ -37,3 +37,15 @@ campaign entry or contract settlement verification.
 
 - RU: Это не релиз v9. Отдельно проверяются устойчивость ИИ, варианты боёв и игра на двух физических ПК; полный перенос одиночной кампании не завершён.
 - EN: This is not a v9 release. AI stability, additional battle variants, and two physical PCs are separate checks; full single-player campaign parity is unfinished.
+
+## Общие задания, добыча и рынок / Shared contracts, loot, and market
+
+| Проверка | Acceptance check |
+| --- | --- |
+| Личные задания прогрессируют независимо. Если оба явно приняли один и тот же заказ, каждое подтверждённое завершение платит обоим по их условиям ровно один раз. Помощь в бою сама по себе не даёт контрактной выплаты. | Personal contracts advance independently. When both explicitly accept the exact same offer, the confirmed completion pays each owner once under their own terms. Helping in battle does not enroll a player. |
+| Оба видят один список предметов. Два запроса на один предмет дают одну выдачу, а полный инвентарь не убирает предмет из доступных. Проверить переподключение при незавершённой выдаче. | Both players see one item list. Simultaneous claims yield one item; a full inventory leaves it available. Check reconnect during an unfinished claim. |
+| Второй игрок видит и покупает именно предмет, проданный первым, на рынке того же города. После продажи и покупки проверить оба кошелька и отсутствие копии, включая обратные роли и переподключение. | The second player sees and buys the exact item sold by the first at the same town's market. Verify both wallets and no item duplication, including reversed roles and reconnect. |
+
+RU: Правила общих заданий и выбора трофеев пока прошли только отдельные тесты без игрового интерфейса. [Рыночный QA-прототип](V9_MARKET_PROBE.md) прошёл один сценарий с копьём на двух локальных клиентах, но не включён в установщик.
+
+EN: Shared-contract and loot-claim rules have passed standalone tests, without a game UI. The [market QA prototype](V9_MARKET_PROBE.md) passed one spear handoff on two local clients; it is not included in the installer.

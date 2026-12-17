@@ -3,9 +3,10 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout
 )
 $ErrorActionPreference='Stop'
+if($VerifyRaidPayout){$VerifyLatestRaid=$true}
 if($VerifyLatestRaid -and $VerifyMapMotion){throw 'Use separate checks for raid retirement and movement.'}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
@@ -53,6 +54,9 @@ $resume=Join-Path $source 'start_bbcoop_resume_role_qa.ps1'
 $marker=Join-Path $source 'scoped-preview-resume.marker'
 $patch=Join-Path $source 'update_campaign_scoped_resume_cold_qa.ps1'
 $motion=Join-Path $source 'test_bbcoop_preview_resume_motion_overlay_qa.ps1'
+$payoutProbe=Join-Path $source 'test_bbcoop_raid_payout_resume_overlay_qa.ps1'
+$payoutStaged=$false
+if($VerifyRaidPayout -and (Test-Path -LiteralPath $payoutProbe)){throw ' Refusing to overwrite an existing payout probe.'}
 $packagedResume=(Test-Path -LiteralPath $marker -PathType Leaf) -and (Test-Path -LiteralPath $patch -PathType Leaf)
 if((Test-Path -LiteralPath $motion) -or (($packagedResume) -and
     [IO.File]::ReadAllText($marker).Trim() -cne 'BB-COOP-SCOPED-RESUME-1') -or
@@ -114,6 +118,16 @@ try{
     if([regex]::Matches(`$sourceWorld,[regex]::Escape(`$sentinel)).Count -ne 1){throw 'Invalid generated raid resume witness.'}
     [IO.File]::WriteAllText(`$coldWorld,`$sourceWorld.Replace(`$sentinel,`$witness))
 "@
+        if($VerifyRaidPayout){
+            $contractProbe=Join-Path $source 'src\scripts\coop_stock_location_contract_qa.nut'
+            if(!(Test-Path -LiteralPath $contractProbe -PathType Leaf)){
+                throw 'Install the isolated stock contract witness in this QA fixture only.'
+            }
+            [IO.File]::Copy((Join-Path $PSScriptRoot 'test_bbcoop_raid_payout_resume_overlay_qa.ps1'),$payoutProbe,$false)
+            $payoutStaged=$true
+            $after=$after+[Environment]::NewLine+
+                '    & (Join-Path $PSScriptRoot ''test_bbcoop_raid_payout_resume_overlay_qa.ps1'') -Mod $mod'
+        }
         $resumeScript=$resumeScript.Replace($needle,$needle+[Environment]::NewLine+$after.Replace('__RAID_TILE__',$a.LocalTile))
     }
     if($VerifyMapMotion){
@@ -157,6 +171,15 @@ try{
                 if($role -ceq 'B' -and $text -notmatch 'COOP_PREVIEW_RESUME_GUEST_PAUSE_BLOCKED(?=<)'){continue}
             }
             if($VerifyLatestRaid -and $text -notmatch "COOP_RAID_RESUME_SITE_STILL_GONE role=party_$role(?=<)"){continue}
+            if($VerifyRaidPayout){
+                if($text -match 'STOCK_BANDIT_QA_(?:RESUMED_(?:CONTRACT_NOT_READY|TURN_IN_TIMEOUT)|WRONG|PREMATURE|DUPLICATE|STALE|CONTRACT_LOST|GUEST_CONTRACT_OR_ADVANCE_CHANGED|NOT_AT)[^<]*'){
+                    throw $Matches[0]
+                }
+                $witness=if($role -ceq 'A'){'COOP_STOCK_BANDIT_QA_PAID_ONCE contract=\d+ crowns=\d+(?=<)'}else{
+                    'COOP_STOCK_BANDIT_QA_GUEST_UNCHANGED contract=\d+ destination=\d+ sharedLootOnly=1(?=<)'
+                }
+                if([regex]::Matches($text,$witness).Count -ne 1){continue}
+            }
             $w="COOP_PREVIEW_RESUME_VERIFIED role=party_$role "+$records[$role].Victory+" healthAndGear=match"
             if([regex]::Matches([string]$text,[regex]::Escape($w)+'(?=<)').Count -eq 1 -and
                 $text -match "COOP_QA_WORLD_READY_BOTH role=party_$role "){++$ok}
@@ -167,7 +190,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}
@@ -181,6 +204,6 @@ try{
     if($null -eq $oldSecret){Remove-Item Env:\BBCOOP_SESSION_KEY -ErrorAction SilentlyContinue}else{$env:BBCOOP_SESSION_KEY=$oldSecret}
     if($form){$form.Close();$form.Dispose()}
     [IO.File]::WriteAllBytes($resume,$backup)
-    $cleanup=@($motion);if(!$packagedResume){$cleanup+=@($marker,$patch)}
+    $cleanup=@($motion);if($payoutStaged){$cleanup+=@($payoutProbe)};if(!$packagedResume){$cleanup+=@($marker,$patch)}
     foreach($f in $cleanup){if(Test-Path -LiteralPath $f -PathType Leaf){Remove-Item -LiteralPath $f}}
 }

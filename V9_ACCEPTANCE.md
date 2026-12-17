@@ -32,5 +32,8 @@ campaign entry or contract settlement verification.
 - RU: Для одного проверенного бандита обычный клик вызвал штатную реакцию: попадание остановило отход, блок щитом позволил перейти на соседнюю клетку. Проверены два локальных клиента; остальные противники и сочетания не заявлены.
 - EN: Normal tile clicks triggered stock reactions from one reviewed brigand: a hit stopped disengagement and a shield block allowed the adjacent move. This was verified on two local clients, not across all enemies and combinations.
 
-- RU: Это не релиз v9. Отдельно проверяются выплата, варианты боёв и игра на двух физических ПК; полный перенос одиночной кампании не завершён.
-- EN: This is not a v9 release. Contract payout, additional battle variants, and two physical PCs are separate checks; full single-player campaign parity is unfinished.
+- RU: После загрузки проверена штатная выплата хосту ровно один раз; задание и деньги гостя не изменились после выплаты. Без перезапуска выплата ещё не подтверждена.
+- EN: After cold resume, the stock employer paid the host exactly once, with the guest's contract and balance unchanged by that payment. Turn-in without a restart has not been verified.
+
+- RU: Это не релиз v9. Отдельно проверяются устойчивость ИИ, варианты боёв и игра на двух физических ПК; полный перенос одиночной кампании не завершён.
+- EN: This is not a v9 release. AI stability, additional battle variants, and two physical PCs are separate checks; full single-player campaign parity is unfinished.

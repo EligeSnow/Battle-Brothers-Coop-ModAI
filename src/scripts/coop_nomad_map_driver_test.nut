@@ -15,7 +15,17 @@ function worldMap(which)
     m.Const <- {Tactical={CombatInfo={function getClone(){return {Tile=null,IsAttackingLocation=false,
         LocationTemplate=null,TerrainTemplate=null};}},Settings={CampRadius=4},TerrainType={Impassable=99}}};
     m.Math <- {function seedRandomString(s){calls.push(s);}};
+    function spawn(path,x,y) {
+        must(path==coop_hostile_troop_manifest.NomadPaths.NomadOutlaw,"local stock enemy class");
+        local ground={ID=x*32+y+x/2}, s={Count=0,function add(_){++this.Count;},function update(){}};
+        local a={Faction=0,Armed=false,Night=s, function isAlive(){return true;},function isPlacedOnMap(){return true;},
+            function getTile(){return ground;},function setFaction(k){this.Faction=k;},
+            function makeMiniboss(){throw "outlaw became a miniboss";},function assignRandomEquipment(){this.Armed=true;},
+            function getBaseProperties(){return {IsAffectedByNight=true};},function getSkills(){return this.Night;}};
+        return a;
+    }
     m.Tactical <- {
+        function spawnEntity(path,x,y){return spawn(path,x,y);},
         function resizeScene(w,h){wh.W=w;wh.H=h;calls.push("resize");},
         function getTileSquare(x,y){return {X=x,Y=y,ID=32*x+y,Type=7,Level=0,IsEmpty=x!=21,
             function getDistanceTo(o){return abs(this.X-o.X)+abs(this.Y-o.Y);}};}
@@ -49,4 +59,11 @@ foreach(i,c in am.C) must(c==bm.C[i],"same seed and generator call order");
 foreach(i,spot in left.Places)
     must(spot.Tile==right.Places[i].Tile && spot.X!=21,"same unblocked defender tiles");
 must(left.Places.len()==2 && left.Places[0].Tile!=left.Places[1].Tile,"no duplicate placements");
+must(bm.M.spawnNomadDefenders(b.M,cat,"party_B",wire,right)==null,"wrong sender cannot spawn defenders");
+local la=am.M.spawnNomadDefenders(a.M,cat,"party_A",wire,left), rb=bm.M.spawnNomadDefenders(b.M,cat,"party_A",wire,right);
+must(la!=null && rb!=null && la.len()==2 && rb.len()==2,"defender placement at both role scenes");
+foreach(i,d in la)
+    must(d.Actor.Faction==975 && rb[i].Actor.Faction==476 && d.Actor.Armed && rb[i].Actor.Armed &&
+        d.Actor.getTile().ID==rb[i].Actor.getTile().ID,"equipment, faction, tiles for both roles");
+foreach(i,c in am.C) must(c==bm.C[i],"deterministic defender seeds");
 print("BB_COOP_NOMAD_MAP_DRIVER=PASS\n");

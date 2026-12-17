@@ -45,7 +45,9 @@ this.coop_location_tactical_map <- {
         props.IsAttackingLocation=true;
         props.LocationTemplate=plan.Locale;
         props.TerrainTemplate=plan.TerrainTemplate;
-        return this.paint(plan,plan.Seed,props);
+        local data=this.paint(plan,plan.Seed,props);
+        if (data!=null) data.NomadScene <- {Plan=plan,Match=_match,SlotPacket=_wire};
+        return data;
     },
 
     function paint(_plan,_seed,props)
@@ -92,7 +94,24 @@ this.coop_location_tactical_map <- {
         return { Width=w, Height=h, TerrainDigest=digest, CampObstacles=blocked, Places=places };
     },
 
+    function spawnNomadDefenders(_match,_catalog,_sender,_wire,_generated)
+    {
+        if (_generated==null || !("NomadScene" in _generated) ||
+            _generated.NomadScene.Match!=_match || _generated.NomadScene.SlotPacket!=_wire)
+            return null;
+        local plan=this.new("scripts/coop_nomad_tactical_parameters").prepare(_match,_catalog,_sender,_wire);
+        local painted=_generated.NomadScene.Plan;
+        if (plan==null || plan.Tile!=painted.Tile || plan.Locale.OwnedByFaction!=painted.Locale.OwnedByFaction)
+            return null;
+        return this.placeDefenders(plan,_generated,plan.Seed,plan.Locale.OwnedByFaction);
+    },
+
     function spawnDefenders(_plan,_generated,_seed)
+    {
+        return this.placeDefenders(_plan,_generated,_seed,this.Const.Faction.Bandits);
+    },
+
+    function placeDefenders(_plan,_generated,_seed,_faction)
     {
         if (_generated == null || _plan == null ||
             _generated.Places.len() != _plan.Troops.len()) return null;
@@ -108,7 +127,7 @@ this.coop_location_tactical_map <- {
             local actor=this.Tactical.spawnEntity(declared.Script,where.X,where.Y-where.X/2);
             if (actor == null || !actor.isAlive() || !actor.isPlacedOnMap() ||
                 actor.getTile().ID != where.Tile) return null;
-            actor.setFaction(this.Const.Faction.Bandits);
+            actor.setFaction(_faction);
             // Stock setupEntity ordering, without a mutable local WorldTroop
             // association or callbacks. Night is part of the authority plan.
             if (declared.Variant != 0) actor.makeMiniboss();

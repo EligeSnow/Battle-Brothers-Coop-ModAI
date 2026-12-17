@@ -3,9 +3,10 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid
 )
 $ErrorActionPreference='Stop'
+if($VerifyLatestRaid -and $VerifyMapMotion){throw 'Use separate checks for raid retirement and movement.'}
 $root=(Resolve-Path -LiteralPath $FixtureRoot).ProviderPath
 if((Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$' -or
     ((Get-Item -LiteralPath $root).Attributes -band [IO.FileAttributes]::ReparsePoint)){
@@ -31,10 +32,17 @@ foreach($role in 'A','B'){
     }
     $observed=Get-Content -LiteralPath (Join-Path $path 'profile\Documents\Battle Brothers\log.html') -Raw
     $proof=[regex]::Matches($observed,"COOP_PREVIEW_CHECKPOINT_VICTORY role=party_$role (WV1;[^<]+)(?=<)")
-    if($proof.Count -ne 1){throw 'No unique preview victory checkpoint.'}
+    if($VerifyLatestRaid){
+        if($proof.Count -lt 2){throw 'No second paired victory checkpoint.'}
+        $wv=$proof[-1].Groups[1].Value
+        if($wv -cnotmatch ';id=[1-9][0-9]*;opponent=([1-9][0-9]*);' -or
+           $observed -notmatch ("COOP_LOCATION_PILOT_VICTORY_COMMITTED role=party_"+$role+" opponent="+$Matches[1]+"(?=<)")){
+            throw 'The latest checkpoint is not a verified location battle.'
+        }
+    }elseif($proof.Count -ne 1){throw 'No unique preview victory checkpoint.'}
     $read=Join-Path $source 'get_bbcoop_role_checkpoint_qa.ps1'
     $save=& $read -Role $role -SessionTag $m.sessionTag -SessionBuild $m.sessionBuild -AllowLoopbackFixture
-    $records[$role]=@{Save=$save;Victory=$proof[0].Groups[1].Value}
+    $records[$role]=@{Save=$save;Victory=$proof[-1].Groups[1].Value}
 }
 $a=$records.A.Save;$b=$records.B.Save
 if($a.SessionTag -cne $b.SessionTag -or $a.SessionBuild -cne $b.SessionBuild -or
@@ -73,6 +81,40 @@ try{
         [IO.File]::Copy((Join-Path $PSScriptRoot 'update_campaign_scoped_resume_cold_qa.ps1'),$patch,$false)
         [IO.File]::WriteAllText($marker,'BB-COOP-SCOPED-RESUME-1',[Text.Encoding]::ASCII)
         $resumeScript=[IO.File]::ReadAllText((Join-Path $PSScriptRoot 'start_bbcoop_resume_role_qa.ps1')).Replace([string][char]13,'')
+    }
+
+    if($VerifyLatestRaid){
+        if($a.LocalTile -cne $b.LocalTile -or $a.LocalTile -cnotmatch '^-?\d{1,6},-?\d{1,6}$'){
+            throw 'The stock siege fixture must have saved both roles on the cleared world tile.'
+        }
+        $needle='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_cold_qa.ps1'') $coldWorld $ExpectedSnapshot $save.LocalTile'
+        if([regex]::Matches($resumeScript,[regex]::Escape($needle)).Count -ne 1){throw 'Missing raid resume stage point.'}
+        $after=@"
+    `$sourceWorld=[IO.File]::ReadAllText(`$coldWorld)
+    `$sentinel='		root.CoopPreviewResumed <- true;'
+    `$witness=@'
+		local here=this.getPlayer().getTile();
+		if (here == null || ""+here.Coords.X+","+here.Coords.Y != "__RAID_TILE__")
+			throw "LOCATION_RAID_RESUME_WRONG_TILE";
+		foreach(site in this.World.EntityManager.getLocations())
+		{
+			if (site == null || !site.isAlive() || site.getTile() == null) continue;
+			local coord=site.getTile().Coords, kind=site.getTypeID();
+			if (coord.X == here.Coords.X && coord.Y == here.Coords.Y &&
+				["location.bandit_ruins","location.bandit_camp","location.bandit_hideout"].find(kind) != null)
+				throw "LOCATION_RAID_RESUME_SITE_RESURRECTED";
+		}
+		local c=this.World.Contracts.getActiveContract();
+		local expected=role == "party_A" ? "contract.drive_away_bandits" : "contract.deliver_item";
+		if (c == null || c.getType() != expected)
+			throw "LOCATION_RAID_RESUME_CONTRACT_CHANGED";
+		this.logInfo("COOP_RAID_RESUME_SITE_STILL_GONE role="+role);
+		root.CoopPreviewResumed <- true;
+'@
+    if([regex]::Matches(`$sourceWorld,[regex]::Escape(`$sentinel)).Count -ne 1){throw 'Invalid generated raid resume witness.'}
+    [IO.File]::WriteAllText(`$coldWorld,`$sourceWorld.Replace(`$sentinel,`$witness))
+"@
+        $resumeScript=$resumeScript.Replace($needle,$needle+[Environment]::NewLine+$after.Replace('__RAID_TILE__',$a.LocalTile))
     }
     if($VerifyMapMotion){
         if($b.LocalTile -cnotmatch '^-?\d{1,6},-?\d{1,6}$'){throw 'Invalid agreed guest coordinate.'}
@@ -114,6 +156,7 @@ try{
                 if([regex]::Matches([string]$text,"COOP_PREVIEW_RESUME_MOVED role=party_$role guest=$end(?=<)").Count -ne 1){continue}
                 if($role -ceq 'B' -and $text -notmatch 'COOP_PREVIEW_RESUME_GUEST_PAUSE_BLOCKED(?=<)'){continue}
             }
+            if($VerifyLatestRaid -and $text -notmatch "COOP_RAID_RESUME_SITE_STILL_GONE role=party_$role(?=<)"){continue}
             $w="COOP_PREVIEW_RESUME_VERIFIED role=party_$role "+$records[$role].Victory+" healthAndGear=match"
             if([regex]::Matches([string]$text,[regex]::Escape($w)+'(?=<)').Count -eq 1 -and
                 $text -match "COOP_QA_WORLD_READY_BOTH role=party_$role "){++$ok}
@@ -124,7 +167,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

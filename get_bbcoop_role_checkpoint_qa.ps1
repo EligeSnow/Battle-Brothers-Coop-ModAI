@@ -40,14 +40,30 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
     $frontier=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_FRONTIER role=party_$Role (F1;seed=\d+;seq=([1-9]\d*);tick=\d+;roster=[1-9]\d*;command=\d+;host=\d+(?:,\d+){3})(?=<)")
     $agree=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_AGREEMENT_PASS role=party_$Role seq=([1-9]\d*)(?=<)")
     $write=[regex]::Matches($text,"COOP_QA_CAMPAIGN_JOURNEY_SAVED role=party_$Role stem=bbcoop_qa_campaign_journey_$Role local=(-?\d+,-?\d+)(?=<)")
-    if($frontier.Count -ne 1 -or $agree.Count -ne 1 -or $write.Count -ne 1 -or
-       $frontier[0].Index -ge $agree[0].Index -or $agree[0].Index -ge $write[0].Index -or
-       $frontier[0].Groups[2].Value -cne $agree[0].Groups[1].Value -or
-       $text -match 'COOP_QA_CAMPAIGN_JOURNEY_AGREEMENT_REJECT|COOP_QA_BOOTSTRAP_FAILED|Script Error'){continue}
+    # The same verified role may finish more than one battle and replace its
+    # paired campaign save in order. Never use an older receipt for that file.
+    if($frontier.Count -lt 1 -or $agree.Count -ne $frontier.Count -or
+       $write.Count -ne $frontier.Count -or $frontier.Count -gt 1024){continue}
+    $complete=$true
+    [uint64]$last=0
+    for($i=0;$i -lt $frontier.Count;$i++){
+        [uint64]$number=0
+        if(![uint64]::TryParse($frontier[$i].Groups[2].Value,[ref]$number) -or $number -le $last -or
+           $frontier[$i].Groups[2].Value -cne $agree[$i].Groups[1].Value -or
+           $frontier[$i].Index -ge $agree[$i].Index -or $agree[$i].Index -ge $write[$i].Index -or
+           ($i+1 -lt $frontier.Count -and $write[$i].Index -ge $frontier[$i+1].Index)){
+            $complete=$false
+            break
+        }
+        $last=$number
+    }
+    if(!$complete){continue}
+    $prefix=$text.Substring(0,$write[-1].Index+$write[-1].Length)
+    if($prefix -match 'COOP_QA_CAMPAIGN_JOURNEY_AGREEMENT_REJECT|COOP_QA_BOOTSTRAP_FAILED|Script Error'){continue}
     $found+=[pscustomobject]@{
         Role=$Role;SessionTag=$SessionTag;SessionBuild=$SessionBuild;WorldHash=$m.worldHash
         Run=$dir.FullName;Save=$save;Sha256=(Get-FileHash -LiteralPath $save).Hash
-        Snapshot=$frontier[0].Groups[1].Value;LocalTile=$write[0].Groups[1].Value;Generation=2
+        Snapshot=$frontier[-1].Groups[1].Value;LocalTile=$write[-1].Groups[1].Value;Generation=2
     }
 }
 if($found.Count -ne 1){throw 'There is no unique finished checkpoint for this role, session and build.'}

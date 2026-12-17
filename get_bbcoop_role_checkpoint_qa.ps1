@@ -4,13 +4,13 @@ param(
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{32}$')][string]$SessionTag,
     [Parameter(Mandatory=$true)][ValidatePattern('^[0-9A-F]{64}$')][string]$SessionBuild,
     [switch]$AllowLoopbackFixture,
-    [switch]$AllowTrophyShadowFixture
+    [switch]$AllowTrophyShadowFixture,[switch]$AllowMarketShadowFixture
 )
 $ErrorActionPreference='Stop'
 $root=(& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')).Root
-if($AllowTrophyShadowFixture -and (!$AllowLoopbackFixture -or
+if(($AllowTrophyShadowFixture -or $AllowMarketShadowFixture) -and (!$AllowLoopbackFixture -or
     (Split-Path -Leaf $root) -cnotmatch '^Battle Brothers Co-op GUI regression [a-f0-9]{32}$')){
-    throw 'Trophy shadow checkpoints are isolated loopback QA only.'
+    throw 'Shadow checkpoints are isolated loopback QA only.'
 }
 $roles=Join-Path $root 'local\coop-campaign-1.5.0.15-build\role-qa'
 $exe=Join-Path $root 'win32\BattleBrothers.exe'
@@ -36,6 +36,7 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
     $profile=Join-Path $dir.FullName 'profile\Documents\Battle Brothers'
     $log=Join-Path $profile 'log.html'
     $path=if($AllowTrophyShadowFixture){"savegames\bbcoop_qa_campaign_journey_${Role}_trophy_qa.sav"}
+          elseif($AllowMarketShadowFixture){"savegames\bbcoop_qa_campaign_journey_"+$Role+"_market_qa.sav"}
           else{"savegames\bbcoop_qa_campaign_journey_$Role.sav"}
     $save=Join-Path $profile $path
     if(!(Test-Path -LiteralPath $log -PathType Leaf) -or !(Test-Path -LiteralPath $save -PathType Leaf)){continue}
@@ -54,6 +55,11 @@ foreach($dir in Get-ChildItem -LiteralPath $roles -Directory){
         if($shadow.Count -ne 1 -or $frontier.Count -lt 2 -or
            $shadow[0].Groups[1].Value -cne $frontier[-1].Groups[2].Value -or
            $shadow[0].Index -ge $write[-1].Index){continue}
+    }
+    if($AllowMarketShadowFixture){
+        if($m.private -or $AllowTrophyShadowFixture -or $write.Count -ne 1){continue}
+        $shadow=[regex]::Matches($text,"COOP_MARKET_QA_SHADOW_WRITTEN role=party_$Role (MCS1;[^<]+)(?=<)")
+        if($shadow.Count -ne 1 -or $shadow[0].Index -le $write[-1].Index -or $text -match 'Script Error'){continue}
     }
     # The same verified role may finish more than one battle and replace its
     # paired campaign save in order. Never use an older receipt for that file.

@@ -3,9 +3,12 @@ param(
     [Parameter(Mandatory=$true)][string]$FixtureRoot,
     [Parameter(Mandatory=$true)][string]$PreviousA,
     [Parameter(Mandatory=$true)][string]$PreviousB,
-    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow
+    [switch]$VerifyMapMotion,[switch]$VerifyLatestRaid,[switch]$VerifyRaidPayout,[switch]$VerifyTrophyShadow,[switch]$VerifyMarketShadow
 )
 $ErrorActionPreference='Stop'
+if($VerifyMarketShadow -and ($VerifyRaidPayout -or $VerifyTrophyShadow -or $VerifyLatestRaid -or $VerifyMapMotion)){
+    throw 'Verify market shadow independently.'
+}
 if($VerifyRaidPayout -or $VerifyTrophyShadow){$VerifyLatestRaid=$true}
 if($VerifyTrophyShadow -and $VerifyRaidPayout){throw 'Verify shadow trophies independently from contract payout.'}
 if($VerifyLatestRaid -and $VerifyMapMotion){throw 'Use separate checks for raid retirement and movement.'}
@@ -43,13 +46,23 @@ foreach($role in 'A','B'){
         }
     }elseif($proof.Count -ne 1){throw 'No unique preview victory checkpoint.'}
     $read=Join-Path $source 'get_bbcoop_role_checkpoint_qa.ps1'
-    $save=& $read -Role $role -SessionTag $m.sessionTag -SessionBuild $m.sessionBuild -AllowLoopbackFixture -AllowTrophyShadowFixture:$VerifyTrophyShadow
+    $save=& $read -Role $role -SessionTag $m.sessionTag -SessionBuild $m.sessionBuild -AllowLoopbackFixture -AllowTrophyShadowFixture:$VerifyTrophyShadow -AllowMarketShadowFixture:$VerifyMarketShadow
     $records[$role]=@{Save=$save;Victory=$proof[-1].Groups[1].Value}
+    if($VerifyMarketShadow){
+        $mproof=[regex]::Matches($observed,"COOP_MARKET_QA_SHADOW_WRITTEN role=party_$role (MCS1;seed=\d+;trade=982;town=-?\d+,-?\d+;role=party_$role;buyer=party_[AB];item=MR1,[0-9,-]+;gold=\d+)(?=<)")
+        if($mproof.Count -ne 1){throw 'Missing unique market save proof.'}
+        $records[$role].Market=$mproof[0].Groups[1].Value
+    }
 }
 $a=$records.A.Save;$b=$records.B.Save
 if($a.SessionTag -cne $b.SessionTag -or $a.SessionBuild -cne $b.SessionBuild -or
     $a.Snapshot -cne $b.Snapshot -or $a.Sha256 -ceq $b.Sha256 -or $records.A.Victory -cne $records.B.Victory){
     throw 'Both private files must describe the same approved preview session.'
+}
+if($VerifyMarketShadow){
+    $ac=$records.A.Market -replace ';role=party_[AB];',';' -replace ';gold=\d+$',''
+    $bc=$records.B.Market -replace ';role=party_[AB];',';' -replace ';gold=\d+$',''
+    if($ac -cne $bc){throw 'Market files do not describe the same transaction.'}
 }
 $resume=Join-Path $source 'start_bbcoop_resume_role_qa.ps1'
 $marker=Join-Path $source 'scoped-preview-resume.marker'
@@ -157,6 +170,23 @@ try{
         $resumeScript=$resumeScript.Replace($seam,$seam+[Environment]::NewLine+
             '    & (Join-Path $PSScriptRoot ''test_bbcoop_preview_resume_motion_overlay_qa.ps1'') $coldWorld '''+$b.LocalTile+'''')
     }
+    if($VerifyMarketShadow){
+        foreach($name in @('test_bbcoop_market_shadow_resume_overlay_qa.ps1',
+            'src\scripts\coop_market_checkpoint_receipt.nut','src\scripts\coop_market_item_codec.nut')){
+            $from=Join-Path $PSScriptRoot $name
+            $to=Join-Path $source $name
+            if(!(Test-Path -LiteralPath $to)){
+                [IO.File]::Copy($from,$to,$false)
+                $trophyFiles+= $to
+            }elseif((Get-FileHash -LiteralPath $from).Hash -cne (Get-FileHash -LiteralPath $to).Hash){
+                throw 'Current fixture market resume source differs.'
+            }
+        }
+        $seam='    & (Join-Path $PSScriptRoot ''update_campaign_scoped_resume_cold_qa.ps1'') $coldWorld $ExpectedSnapshot $save.LocalTile'
+        if([regex]::Matches($resumeScript,[regex]::Escape($seam)).Count -ne 1){throw 'Missing market resume stage point.'}
+        $resumeScript=$resumeScript.Replace($seam,$seam+[Environment]::NewLine+
+            '    & (Join-Path $PSScriptRoot ''test_bbcoop_market_shadow_resume_overlay_qa.ps1'') -Mod $mod')
+    }
     [IO.File]::WriteAllText($resume,$resumeScript)
     Add-Type -AssemblyName System.Windows.Forms
     $form=[Windows.Forms.Form]::new()
@@ -173,6 +203,7 @@ try{
     $udp.Dispose()
     $common=@{SessionTag=$a.SessionTag;SessionBuild=$a.SessionBuild;ExpectedSnapshot=$a.Snapshot;Port=$port;AnchorHwnd=$hwnd}
     if($VerifyTrophyShadow){$common.TrophyShadowQA=$true}
+    if($VerifyMarketShadow){$common.MarketShadowQA=$true}
     $env:BBCOOP_SESSION_KEY=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
     $active.A=Get-VerifiedResumeRun @(& $resume -Role A -LocalIPv4 '127.0.0.2' -PeerIPv4 '127.0.0.1' @common) A
     $active.B=Get-VerifiedResumeRun @(& $resume -Role B -LocalIPv4 '127.0.0.1' -PeerIPv4 '127.0.0.2' -LocalPartnerRun $active.A.Path @common) B
@@ -206,6 +237,11 @@ try{
                 if($text -notmatch "COOP_TROPHY_COLD_CONFIRMED role=party_$role board=(\d+:\d+:\d+) serial=([12])(?=<)"){continue}
                 $seenTrophy[$role]=@{Board=$Matches[1];Serial=$Matches[2]}
             }
+            if($VerifyMarketShadow){
+                if($text -match 'COOP_MARKET_COLD_QA_[A-Z_]+'){throw $Matches[0]}
+                $same="COOP_MARKET_COLD_CONFIRMED role=party_$role "+$records[$role].Market
+                if([regex]::Matches([string]$text,[regex]::Escape($same)+'(?=<)').Count -ne 1){continue}
+            }
             $w="COOP_PREVIEW_RESUME_VERIFIED role=party_$role "+$records[$role].Victory+" healthAndGear=match"
             if([regex]::Matches([string]$text,[regex]::Escape($w)+'(?=<)').Count -eq 1 -and
                 $text -match "COOP_QA_WORLD_READY_BOTH role=party_$role "){++$ok}
@@ -222,7 +258,7 @@ try{
     if($ok -ne 2){throw 'Both resume processes did not verify the same saved battle.'}
     "BB_PREVIEW_RESUME_ROLE_A=$($active.A.Path)"
     "BB_PREVIEW_RESUME_ROLE_B=$($active.B.Path)"
-    if($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
+    if($VerifyMarketShadow){'BB_PREVIEW_PAIRED_MARKET_COLD=PASS'}elseif($VerifyTrophyShadow){'BB_PREVIEW_PAIRED_TROPHY_COLD=PASS'}elseif($VerifyRaidPayout){'BB_PREVIEW_PAIRED_RAID_RESUME_PAYOUT=PASS'}elseif($VerifyLatestRaid){'BB_PREVIEW_PAIRED_RAID_RESUME=PASS'}elseif($VerifyMapMotion){'BB_PREVIEW_PAIRED_RESUME_MOTION=PASS'}else{'BB_PREVIEW_PAIRED_RESUME=PASS'}
 }finally{
     foreach($role in 'B','A'){
         if(!$active.ContainsKey($role)){continue}

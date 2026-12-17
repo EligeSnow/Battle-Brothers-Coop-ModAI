@@ -866,6 +866,95 @@ int __cdecl coopNativeRemoteGuestRosterManifest(void* vm)
     return 1;
 }
 
+#ifdef BBCOOP_APPLICATION_LANE_QA
+std::optional<bbcoop::session::ApplicationChannel> readApplicationChannel(std::string_view code)
+{
+    using bbcoop::session::ApplicationChannel;
+    if (code == "t") return ApplicationChannel::Trophies;
+    if (code == "m") return ApplicationChannel::Market;
+    if (code == "c") return ApplicationChannel::Contracts;
+    return std::nullopt;
+}
+
+int __cdecl coopNativeArmApplicationLaneQA(void* vm)
+{
+    std::string argument;
+    const char* reply = "REJECT";
+    if (readNativeStringArgument(vm, argument, 40) && argument == "BB-COOP-APPLICATION-LANE-QA-1") {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && !gNetworkGuest && gNetworkHost->clientJoined()) {
+            gNetworkHost->enableApplicationLane();
+            reply = "READY";
+        } else if (gNetworkGuest && !gNetworkHost && gNetworkGuest->joined()) {
+            gNetworkGuest->enableApplicationLane();
+            reply = "READY";
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativePublishApplicationQA(void* vm)
+{
+    std::string argument;
+    std::string reply = "REJECT";
+    if (readNativeStringArgument(vm, argument, 902) && argument.size() >= 3 && argument[1] == '|') {
+        const auto channel = readApplicationChannel(std::string_view(argument).substr(0, 1));
+        if (channel) {
+            const auto body = std::string_view(argument).substr(2);
+            std::optional<std::uint64_t> revision;
+            std::lock_guard lock(gHostMutex);
+            if (gNetworkHost && !gNetworkGuest)
+                revision = gNetworkHost->publishApplication(*channel, body);
+            else if (gNetworkGuest && !gNetworkHost)
+                revision = gNetworkGuest->publishApplication(*channel, body);
+            if (revision) reply = "QUEUED:" + std::to_string(*revision);
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeTakeApplicationQA(void* vm)
+{
+    std::string argument;
+    std::string reply = "UNAVAILABLE";
+    if (readNativeStringArgument(vm, argument, 1)) {
+        const auto channel = readApplicationChannel(argument);
+        if (channel) {
+            std::optional<std::string> content;
+            std::lock_guard lock(gHostMutex);
+            if (gNetworkHost && !gNetworkGuest)
+                content = gNetworkHost->takeApplication(*channel);
+            else if (gNetworkGuest && !gNetworkHost)
+                content = gNetworkGuest->takeApplication(*channel);
+            if (content) reply = std::move(*content);
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+int __cdecl coopNativeApplicationAckedQA(void* vm)
+{
+    std::string argument;
+    std::uint64_t revision = 0;
+    if (readNativeStringArgument(vm, argument, 1)) {
+        const auto channel = readApplicationChannel(argument);
+        if (channel) {
+            std::lock_guard lock(gHostMutex);
+            if (gNetworkHost && !gNetworkGuest)
+                revision = gNetworkHost->applicationAcked(*channel);
+            else if (gNetworkGuest && !gNetworkHost)
+                revision = gNetworkGuest->applicationAcked(*channel);
+        }
+    }
+    const auto reply = std::to_string(revision);
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+#endif
+
 int __cdecl coopNativePublishGuestTactical(void* vm)
 {
     std::string text;
@@ -1603,6 +1692,15 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeNextNpcEntityStream", &coopNativeNextNpcEntityStream);
     const bool checkpointStampReady = npcEntityStreamNextReady && registerCoopNative(
         vm, "coopNativeCheckpointTransportStamp", &coopNativeCheckpointTransportStamp);
+#ifdef BBCOOP_APPLICATION_LANE_QA
+    const bool applicationLaneReady = checkpointStampReady &&
+        registerCoopNative(vm, "coopNativeArmApplicationLaneQA", &coopNativeArmApplicationLaneQA) &&
+        registerCoopNative(vm, "coopNativePublishApplicationQA", &coopNativePublishApplicationQA) &&
+        registerCoopNative(vm, "coopNativeTakeApplicationQA", &coopNativeTakeApplicationQA) &&
+        registerCoopNative(vm, "coopNativeApplicationAckedQA", &coopNativeApplicationAckedQA);
+    bridgeLog(applicationLaneReady ? "Application lane QA bridge registered"
+                                   : "Application lane QA bridge registration failed");
+#endif
     bridgeLog(checkpointStampReady && pingReady && argumentReady && echoReady && roleReady && seedReady && positionReady && snapshotReady && worldSnapshotReady && stateReady && assetsReady && remoteAssetsReady && setReadyReady && worldReadyReady && worldControllerReady && worldPhaseReady && peerWatchReady && npcPublishReady && npcRemoteReady && contractPublishReady && contractRemoteReady && rosterPublishReady && rosterRemoteReady && guestRosterPublishReady && guestRosterRemoteReady && npcPayloadSetPublishReady && npcPayloadSetRemoteReady && npcEntityStreamPublishReady && npcEntityStreamAckReady && npcEntityStreamNextReady && guestTacticalPublishReady && guestTacticalTakeReady
                   ? "Squirrel native bridge functions registered"
                   : "Squirrel native bridge registration failed");

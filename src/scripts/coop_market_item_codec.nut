@@ -8,23 +8,30 @@ this.coop_market_item_codec <- {
     function identify(_item)
     {
         if(_item==null) {this.m.Refusal="null"; return null;}
-        // Stock tables delegate methods to their inherited item class.
-        if(!("Condition" in _item.m) || !("ConditionMax" in _item.m)) {this.m.Refusal="condition-slot"; return null;}
-        local h=_item.m.Condition, cap=_item.m.ConditionMax;
+        // The game resolves inherited member storage on access, but its
+        // membership test can omit inherited slots.
+        local h=null, cap=null, value=null, mult=null, upgrade=null;
+        try { h=_item.m.Condition; cap=_item.m.ConditionMax; }
+        catch(e) {this.m.Refusal="condition-slot"; return null;}
+        try { value=_item.m.Value; }
+        catch(e) {this.m.Refusal="base-value-slot"; return null;}
+        try { mult=_item.getPriceMult(); }
+        catch(e) {this.m.Refusal="price-multiplier"; return null;}
+        try { upgrade=_item.m.Upgrade; } catch(e) {}
         if((typeof h!="integer" && typeof h!="float") || (typeof cap!="integer" && typeof cap!="float") ||
             !(h>=0 && cap>=h && cap<=300)) {this.m.Refusal="condition-range"; return null;}
         local hp=(h*1000.0+0.5).tointeger(), capInt=(cap*1000.0+0.5).tointeger();
         if(hp/1000.0!=h || capInt/1000.0!=cap) {this.m.Refusal="condition-precision"; return null;}
-        local ammo="getAmmo" in _item ? _item.getAmmo() : -1;
-        local ammoCap="getAmmoMax" in _item ? _item.getAmmoMax() : -1;
+        local ammo=-1, ammoCap=-1;
+        try { ammo=_item.getAmmo(); ammoCap=_item.getAmmoMax(); } catch(e) {}
         // Vanilla melee weapons expose both methods, but report a zero-capacity magazine.
         if(ammo==0 && ammoCap==0) {ammo=-1; ammoCap=-1;}
         if(typeof ammo!="integer" || typeof ammoCap!="integer" ||
             !((ammo==-1 && ammoCap==-1) || (ammo>=0 && ammo<=ammoCap && ammoCap<=100)) ||
-            ("Upgrade" in _item.m && _item.m.Upgrade!=null) || !("Value" in _item.m)) {this.m.Refusal="ammo-or-value"; return null;}
+            upgrade!=null || value==null) {this.m.Refusal="ammo-or-value"; return null;}
         // getValue() includes current durability; compare the base value instead.
         return {ID=_item.getID(),HP=hp,Cap=capInt,Ammo=ammo,AmmoCap=ammoCap,Variant=_item.getVariant(),
-                Value=_item.m.Value,Mult=("PriceMult" in _item.m ? _item.m.PriceMult : 1.0),Name=_item.getName()};
+                Value=value,Mult=mult,Name=_item.getName()};
     },
     function configure(_factory)
     {

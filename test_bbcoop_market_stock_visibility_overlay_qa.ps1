@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$ShareSale,[switch]$ApplicationLane)
 $ErrorActionPreference='Stop'
 $r=Get-Item -LiteralPath (Resolve-Path -LiteralPath $Mod).ProviderPath
 if($r.Name -cne 'mod' -or $r.Parent.Parent.Name -cne 'role-qa' -or
@@ -22,12 +22,19 @@ $b=@'
 		if (!("CoopMarketStockProbe" in rootCold))
 		{
 			rootCold.CoopMarketStockProbe <- this.new("scripts/coop_market_stock_probe");
-			if (!rootCold.CoopMarketStockProbe.configure(__SHARE_TEST__))
+			if (!rootCold.CoopMarketStockProbe.configure(__SHARE_TEST__,__APP_TEST__))
 				throw "MARKET_VISIBILITY_QA_CONFIGURATION";
 		}
 		rootCold.CoopMarketStockProbe.update(rootCold,this);
 '@
 if([regex]::Matches($s,[regex]::Escape($a)).Count -ne 1){throw 'Missing isolated stock market seam.'}
 [IO.File]::Copy($src,$dst,$false)
+foreach($name in @('coop_market_item_codec.nut','coop_market_sale_observer.nut')){
+    $from=Join-Path $PSScriptRoot "src\scripts\$name"
+    $to=Join-Path $r.FullName "scripts\$name"
+    if((Get-Item -LiteralPath $from).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected market adapter.'}
+    [IO.File]::Copy($from,$to,$false)
+}
 $flag=if($ShareSale){'true'}else{'false'}
-[IO.File]::WriteAllText($f,$s.Replace($a,$b.Replace([string][char]13,'').Replace('__SHARE_TEST__',$flag)))
+$app=if($ApplicationLane){'true'}else{'false'}
+[IO.File]::WriteAllText($f,$s.Replace($a,$b.Replace([string][char]13,'').Replace('__SHARE_TEST__',$flag).Replace('__APP_TEST__',$app)))

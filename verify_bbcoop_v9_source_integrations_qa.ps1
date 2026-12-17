@@ -15,6 +15,7 @@ $matrix=@(
     @{Base='.'; Case='src/scripts/coop_item_claim_screen_test.nut'; Proof='BB_LOOT_NATIVE_SCREEN_ADAPTER_QA=PASS'},
     @{Base='.'; Case='src/scripts/coop_item_claim_phase_test.nut'; Proof='BB_LOOT_CLAIM_PHASE_QA=PASS'},
     @{Base='.'; Case='src/scripts/coop_item_claim_world_deposit_test.nut'; Proof='BB_COOP_ITEM_CLAIM_WORLD_DEPOSIT=PASS'},
+    @{Base='.'; Case='src/scripts/coop_item_claim_projection_wire_test.nut'; Proof='BB_COOP_ITEM_CLAIM_PROJECTION_WIRE=PASS'},
     @{Base='.'; Case='src/scripts/coop_shared_bandit_event_overlay_test.nut'; Proof='BB_COOP_SHARED_BANDIT_EVENT_OVERLAY_DRY_PASS'}
 )
 foreach($entry in $matrix){

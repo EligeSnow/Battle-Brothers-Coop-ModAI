@@ -26,6 +26,8 @@ enum class PacketType : std::uint8_t {
     GuestTacticalCommand = 10,
     GuestTacticalAck = 11,
     PeerHeartbeat = 12,
+    ApplicationData = 13,
+    ApplicationAck = 14,
 };
 
 enum class WorldDataKind : std::uint8_t {

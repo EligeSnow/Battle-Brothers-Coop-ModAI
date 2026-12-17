@@ -1,12 +1,15 @@
 // Isolated stock shop cross-client probe. Does not replicate items or change the real game.
 this.coop_market_stock_probe <- {
     m={At=null, Body=null, Rev=null, Done=false, Share=false, Held=null, Seen=false,
-       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false},
+       Requested=false, Removed=false, GrantRev=null, Purchased=false, Acknowledged=false, Codec=null, AppQA=false, Armed=false},
 
-    function configure(_share)
+    function configure(_share,_appQA=false)
     {
         if (typeof _share != "bool" || this.m.At != null) return false;
         this.m.Share=_share;
+        this.m.AppQA=_appQA;
+        this.m.Codec=this.new("scripts/coop_market_item_codec");
+        if (!this.m.Codec.configure(function(path){ return this.new(path); }.bindenv(this))) throw "MARKET_VISIBILITY_QA_CODEC "+this.m.Codec.m.Refusal;
         return true;
     },
 
@@ -43,6 +46,8 @@ this.coop_market_stock_probe <- {
         // physical sale without relying on process-local instance IDs.
         sold.m.Condition=7.375;
         local signature=this.conditionKey(sold), before=this.World.Assets.getMoney();
+        local body=this.m.Codec.encode(sold);
+        if (body != "MR1,1,7375,-1") throw "MARKET_VISIBILITY_QA_NATIVE_CODEC";
         if (stock == null || stash == null || !stash.hasEmptySlot() || this.stockCount(stock,signature) != 0)
             throw "MARKET_VISIBILITY_QA_STAGING";
         local idx=stash.add(sold);
@@ -52,8 +57,18 @@ this.coop_market_stock_probe <- {
         screen.setShop(_market.Shop);
         local paid=sold.getSellPrice();
         if (paid < 1) throw "MARKET_VISIBILITY_QA_SELL_TERMS";
-        local result=screen.onSwapItem([idx,"world-town-screen-shop-dialog-module.stash",null,
-            "world-town-screen-shop-dialog-module.shop"]);
+        local observed=null, tap=this.new("scripts/coop_market_sale_observer"), codec=this.m.Codec;
+        if (!tap.attach(screen,
+            function(s){return s==screen && s.getShop()==_market.Shop ? {Town=_market.Town.getID(),Stock=stock} : null;},
+            function(i){return codec.encode(i);},
+            function(t,s,i,b){observed={Town=t,Stock=s,Object=i,Body=b};}))
+            throw "MARKET_VISIBILITY_QA_SALE_ADAPTER";
+        local result=tap.invoke([idx,"world-town-screen-shop-dialog-module.stash",null,
+            "world-town-screen-shop-dialog-module.shop"],stash,
+            function(){return this.World.Assets.getMoney();}.bindenv(this),
+            function(args){return screen.onSwapItem(args);});
+        if (observed==null || observed.Town!=_market.Town.getID() || observed.Stock!=stock ||
+            observed.Object!=sold || observed.Body!=body) throw "MARKET_VISIBILITY_QA_NATIVE_SALE_NOT_OBSERVED";
         screen.setShop(null);
         _worldState.m.LastEnteredTown=null;
         if (result == null || result.Result != 0 || this.World.Assets.getMoney() != before+paid ||
@@ -79,12 +94,42 @@ this.coop_market_stock_probe <- {
             _market.X+","+_market.Y+";item="+_signature;
     },
 
+    function publishDown(_root,_doc)
+    {
+        return this.m.AppQA ? _root.coopNativePublishApplicationQA("m|"+_doc) :
+            _root.coopNativePublishNpcEntityStream(_doc);
+    },
+
+    function ackDown(_root)
+    {
+        return this.m.AppQA ? _root.coopNativeApplicationAckedQA("m") :
+            _root.coopNativeNpcEntityStreamAckedRevision();
+    },
+
+    function readDown(_root)
+    {
+        return this.m.AppQA ? _root.coopNativeTakeApplicationQA("m") :
+            _root.coopNativeNextNpcEntityStream();
+    },
+
+    function publishUp(_root,_doc)
+    {
+        if (!this.m.AppQA) return _root.coopNativePublishGuestTactical(_doc) == "QUEUED";
+        return _root.coopNativePublishApplicationQA("m|"+_doc).find("QUEUED:") == 0;
+    },
+
+    function readUp(_root)
+    {
+        return this.m.AppQA ? _root.coopNativeTakeApplicationQA("m") : _root.coopNativeTakeGuestTactical();
+    }
+
+
     function hostGrant(_root)
     {
         if (this.m.GrantRev != null)
         {
-            if (_root.coopNativeNpcEntityStreamAckedRevision() != this.m.GrantRev) return;
-            local completed=_root.coopNativeTakeGuestTactical();
+            if (this.ackDown(_root) != this.m.GrantRev) return;
+            local completed=this.readUp(_root);
             if (completed == "UNAVAILABLE") return;
             if (completed != this.claimVote(_root,true) ||
                 this.World.Assets.getMoney() != this.m.Held.Balance) throw "MARKET_VISIBILITY_QA_BAD_PURCHASE_ACK";
@@ -95,7 +140,7 @@ this.coop_market_stock_probe <- {
         local held=this.m.Held, stock=held.Market.Shop.getStash();
         if (!this.m.Removed)
         {
-            local ask=_root.coopNativeTakeGuestTactical();
+            local ask=this.readUp(_root);
             if (ask == "UNAVAILABLE") return;
             if (ask != this.claimVote(_root,false) || this.stockCount(stock,held.Signature) != 1)
                 throw "MARKET_VISIBILITY_QA_BAD_CLAIM";
@@ -105,7 +150,7 @@ this.coop_market_stock_probe <- {
                 throw "MARKET_VISIBILITY_QA_HOST_REMOVAL";
             this.m.Removed=true;
         }
-        local q=_root.coopNativePublishNpcEntityStream(this.grant(_root,held.Market,held.Signature));
+        local q=this.publishDown(_root,this.grant(_root,held.Market,held.Signature));
         if (q.find("QUEUED:") == 0) this.m.GrantRev=q.slice(7);
     },
 
@@ -113,16 +158,16 @@ this.coop_market_stock_probe <- {
     {
         if (this.m.Purchased)
         {
-            if (_root.coopNativePublishGuestTactical(this.claimVote(_root,true)) == "QUEUED")
+            if (this.publishUp(_root,this.claimVote(_root,true)))
                 this.m.Done=true;
             return;
         }
         if (!this.m.Requested)
         {
-            if (_root.coopNativePublishGuestTactical(this.claimVote(_root,false)) == "QUEUED") this.m.Requested=true;
+            if (this.publishUp(_root,this.claimVote(_root,false))) this.m.Requested=true;
             return;
         }
-        local doc=_root.coopNativeNextNpcEntityStream();
+        local doc=this.readDown(_root);
         if (doc == "UNAVAILABLE") return;
         local held=this.m.Held, market=held.Market, stock=market.Shop.getStash(), stash=this.World.Assets.getStash();
         if (doc != this.grant(_root,market,held.Signature) || stash == null || !stash.hasEmptySlot() ||
@@ -130,9 +175,9 @@ this.coop_market_stock_probe <- {
             throw "MARKET_VISIBILITY_QA_GUEST_PRECONDITION";
         // Exact fixture item; production uses a bounded local catalogue and
         // proceeds from a durable transaction, never a peer-provided path.
-        local sold=this.new("scripts/items/weapons/militia_spear");
-        sold.m.Condition=7.375;
-        sold.setSold(true);
+        local sold=this.m.Codec.build("MR1,1,7375,-1");
+        if (sold==null || this.conditionKey(sold)!=held.Signature)
+            throw "MARKET_VISIBILITY_QA_NATIVE_ITEM_BUILD";
         local idx=stock.add(sold);
         if (idx == null || this.stockCount(stock,held.Signature) != 1)
             throw "MARKET_VISIBILITY_QA_GUEST_STOCK_INSERT";
@@ -158,6 +203,14 @@ this.coop_market_stock_probe <- {
             _root.coopNativePeerLink() != "LIVE" || !_worldState.isVisible() ||
             _worldState.isInLoadingScreen() || _worldState.getMenuStack().hasBacksteps()) return;
         local role=_root.coopNativeLocalPartyId(), now=this.Time.getRealTimeF();
+        if (this.m.AppQA && !this.m.Armed)
+        {
+            if (!("coopNativeArmApplicationLaneQA" in _root) ||
+                _root.coopNativeArmApplicationLaneQA("BB-COOP-APPLICATION-LANE-QA-1") != "READY")
+                throw "MARKET_VISIBILITY_QA_APPLICATION_NOT_ARMED";
+            this.m.Armed=true;
+            this.logInfo("COOP_MARKET_QA_APPLICATION_ARMED role="+role);
+        }
         if (this.m.At == null) this.m.At=now;
         if (now-this.m.At > 28.0) throw "MARKET_VISIBILITY_QA_TIMEOUT";
         if (role == "party_A")
@@ -170,11 +223,11 @@ this.coop_market_stock_probe <- {
             }
             if (this.m.Rev == null)
             {
-                local q=_root.coopNativePublishNpcEntityStream(this.m.Body);
+                local q=this.publishDown(_root,this.m.Body);
                 if (q.find("QUEUED:") == 0) this.m.Rev=q.slice(7);
                 return;
             }
-            if (_root.coopNativeNpcEntityStreamAckedRevision() != this.m.Rev && this.m.GrantRev == null) return;
+            if (this.ackDown(_root) != this.m.Rev && this.m.GrantRev == null) return;
             if (this.m.Share) this.hostGrant(_root);
             else this.m.Done=true;
             return;
@@ -184,7 +237,7 @@ this.coop_market_stock_probe <- {
             this.guestPurchase(_root,_worldState);
             return;
         }
-        local data=_root.coopNativeNextNpcEntityStream();
+        local data=this.readDown(_root);
         if (data == "UNAVAILABLE") return;
         local f=this.new("scripts/coop_encounter_snapshot").pieces(data,59);
         if (f.len() != 6 || f[0] != "NPSB1" || f[1] != "rev=0" || f[2] != "MARKET_QA1" ||

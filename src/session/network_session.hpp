@@ -3,6 +3,7 @@
 #include "coop_host.hpp"
 #include "world_encounter_request.hpp"
 #include "scoped_victory.hpp"
+#include "application_lane.hpp"
 
 #include <array>
 #include <chrono>
@@ -110,6 +111,17 @@ public:
     // Caller has verified that its local native tactical outcome has the
     // same scope, opponent, final epoch and roster digest.
     bool settleVerifiedGuestVictory(const ScopedVictory& victory);
+    void enableApplicationLane() noexcept { applicationEnabled_ = true; }
+    std::optional<std::uint64_t> publishApplication(ApplicationChannel channel, std::string_view text) {
+        return applicationEnabled_ && clientJoined_ && peerLink() != PeerLink::Lost
+            ? application_.publish(channel, text) : std::nullopt;
+    }
+    std::optional<std::string> takeApplication(ApplicationChannel channel) {
+        return applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+    }
+    std::uint64_t applicationAcked(ApplicationChannel channel) const noexcept {
+        return application_.acked(channel);
+    }
     bool clientJoined() const noexcept { return clientJoined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
     transport::WorldMapSnapshot snapshot() const;
@@ -162,6 +174,8 @@ private:
     std::optional<WorldEncounterRequest> pendingWorldEncounter_;
     std::chrono::steady_clock::time_point worldEncounterReceivedAt_{};
     std::uint8_t nextWorldDataKind_{0};
+    ApplicationLane application_{ApplicationSide::Host};
+    bool applicationEnabled_{false};
     bool clientJoined_{false};
 };
 
@@ -191,6 +205,17 @@ public:
     bool publishGuestScopedVictory(const ScopedVictory& victory, std::string& reason);
     std::uint64_t guestTacticalAckedRevision() const noexcept {
         return guestTacticalAckedRevision_;
+    }
+    void enableApplicationLane() noexcept { applicationEnabled_ = true; }
+    std::optional<std::uint64_t> publishApplication(ApplicationChannel channel, std::string_view text) {
+        return applicationEnabled_ && joined_ && peerLink() != PeerLink::Lost
+            ? application_.publish(channel, text) : std::nullopt;
+    }
+    std::optional<std::string> takeApplication(ApplicationChannel channel) {
+        return applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+    }
+    std::uint64_t applicationAcked(ApplicationChannel channel) const noexcept {
+        return application_.acked(channel);
     }
     bool joined() const noexcept { return joined_; }
     std::uint16_t port() const noexcept { return socket_.port(); }
@@ -236,6 +261,8 @@ private:
     transport::WorldDataDocument guestTacticalOutgoing_;
     std::uint64_t guestTacticalAckedRevision_{0};
     std::chrono::steady_clock::time_point lastGuestTacticalSent_{};
+    ApplicationLane application_{ApplicationSide::Guest};
+    bool applicationEnabled_{false};
     bool joined_{false};
 };
 

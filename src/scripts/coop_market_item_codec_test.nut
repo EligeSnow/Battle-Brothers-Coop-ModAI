@@ -5,7 +5,7 @@ function newItem(path) {
     local ac=path.find("/ammo/")!=null ? 10 : path.find("/weapons/")!=null ? 0 : -1;
     local row={m={Condition=48.0,ConditionMax=48.0,Ammo=ac,Sold=false,Variant=0,Value=120},
         ID=path,getID=function(){return this.ID;},getName=function(){return this.ID;},
-        getVariant=function(){return this.m.Variant;},getValue=function(){return this.m.Value*this.m.Condition/48.0;},
+        getVariant=function(){return this.m.Variant;},getPriceMult=@()1.0,getValue=function(){return this.m.Value*this.m.Condition/48.0;},
         setCondition=function(n){this.m.Condition=n;},setSold=function(v){this.m.Sold=v;}};
     if(ac>=0) {
         row.getAmmo <- function(){return this.m.Ammo;};
@@ -16,6 +16,7 @@ function newItem(path) {
 }
 check(c.configure(newItem),"catalogue");
 local spear=newItem("scripts/items/weapons/militia_spear"); spear.m.Condition=7.375;
+local inherited=spear.m; spear.m={Condition=7.375}; spear.m.setdelegate(inherited);
 local row=c.encode(spear);
 check(row=="MR1,1,7375,-1","exact worn spear");
 local received=c.build(row);

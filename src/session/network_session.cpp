@@ -296,6 +296,39 @@ bool validGuestRosterText(std::string_view text, std::uint64_t seed) {
            countResult.ptr == countText.data() + countText.size();
 }
 
+constexpr std::array<ApplicationChannel, 3> applicationChannels{
+    ApplicationChannel::Trophies, ApplicationChannel::Market, ApplicationChannel::Contracts
+};
+
+bool flushApplicationLane(ApplicationLane& lane, transport::UdpPeer& socket,
+                          const transport::Endpoint& peer, const Mac& key, std::string& reason) {
+    const auto now = ApplicationLane::Clock::now();
+    for (const auto channel : applicationChannels) {
+        auto frame = lane.due(channel, now);
+        if (!frame) continue;
+        if (!seal(*frame, key, reason) || !socket.sendTo(peer, *frame, reason)) return false;
+        lane.markSent(channel, now);
+    }
+    return true;
+}
+
+bool isApplicationFrame(transport::PacketType type) {
+    return type == transport::PacketType::ApplicationData || type == transport::PacketType::ApplicationAck;
+}
+
+PollResult handleApplicationFrame(bool enabled, ApplicationLane& lane, const transport::Frame& frame,
+                                  transport::UdpPeer& socket, const transport::Endpoint& peer,
+                                  const Mac& key, std::string& reason) {
+    reason.clear();
+    if (!enabled) return PollResult::NoPacket;
+    if (frame.type == transport::PacketType::ApplicationAck)
+        return lane.acknowledge(frame) ? PollResult::Handled : PollResult::NoPacket;
+    auto ack = lane.receive(frame);
+    if (!ack) return PollResult::NoPacket;
+    return seal(*ack, key, reason) && socket.sendTo(peer, *ack, reason)
+        ? PollResult::Handled : PollResult::Error;
+}
+
 } // namespace
 
 bool HostSession::open(std::uint16_t port, std::uint64_t seed, std::string secret,
@@ -330,6 +363,8 @@ bool HostSession::open(std::uint16_t port, std::uint64_t seed,
     if (!socket_.open(port, reason, allowLan, bindIPv4)) return false;
     secret_ = std::move(secret);
     host_ = std::make_unique<HostAuthority>(seed);
+    application_ = ApplicationLane(ApplicationSide::Host);
+    applicationEnabled_ = false;
     return true;
 }
 
@@ -374,7 +409,7 @@ void HostSession::markScopedSnapshotChanged() noexcept {
 
 std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() const {
     if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
-        guestTacticalPending_ ||
+        guestTacticalPending_ || !application_.quiet() ||
         (pendingWorldEncounter_ && std::chrono::steady_clock::now() - worldEncounterReceivedAt_ <=
             std::chrono::seconds(15)) ||
         guestRosterDocument_.revision == 0) return std::nullopt;
@@ -392,7 +427,7 @@ std::optional<CheckpointTransportStamp> HostSession::checkpointTransportStamp() 
 
 std::optional<CheckpointTransportStamp> GuestSession::checkpointTransportStamp() const {
     if (!joined_ || peerLink() == PeerLink::Lost || snapshotSequence_ == 0 ||
-        snapshot_.battleActive || snapshot_.hasScopedEncounter() || !npcEntityStreamQueue_.empty() ||
+        snapshot_.battleActive || snapshot_.hasScopedEncounter() || !npcEntityStreamQueue_.empty() || !application_.quiet() ||
         guestRosterOutgoing_.document.revision == 0 ||
         guestRosterOutgoing_.document.revision != guestRosterOutgoing_.ackedRevision ||
         guestTacticalOutgoing_.revision != guestTacticalAckedRevision_) return std::nullopt;
@@ -555,6 +590,9 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
                              std::chrono::seconds(1) && !sendSnapshot(reason))
         return PollResult::Error;
     if (pulse_.state() != PeerLink::Lost && !sendNextWorldDataChunk(reason)) return PollResult::Error;
+    if (clientJoined_ && applicationEnabled_ && pulse_.state() != PeerLink::Lost &&
+        !flushApplicationLane(application_, socket_, clientEndpoint_, sessionKey_, reason))
+        return PollResult::Error;
     transport::Frame frame;
     transport::Endpoint source;
     const auto allowed = clientJoined_ ? clientEndpoint_ : transport::Endpoint{permittedPeerIPv4_,0};
@@ -572,7 +610,7 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
          frame.type != transport::PacketType::WorldDataAck &&
          frame.type != transport::PacketType::GuestRosterData &&
          frame.type != transport::PacketType::GuestTacticalCommand &&
-         frame.type != transport::PacketType::PeerHeartbeat)) {
+         frame.type != transport::PacketType::PeerHeartbeat && !isApplicationFrame(frame.type))) {
         reason = "packet from unbound endpoint or wrong packet type";
         return PollResult::Error;
     }
@@ -586,6 +624,8 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
         return PollResult::Handled;
     }
     if (pulse_.state() == PeerLink::Lost) return PollResult::NoPacket;
+    if (isApplicationFrame(frame.type))
+        return handleApplicationFrame(applicationEnabled_, application_, frame, socket_, clientEndpoint_, sessionKey_, reason);
     if (frame.type == transport::PacketType::GuestTacticalCommand) {
         if (frame.payload.empty() || frame.payload.size() > 200 || frame.sequence == 0) {
             reason = "invalid guest tactical command size or sequence";
@@ -767,6 +807,8 @@ bool GuestSession::open(std::uint16_t localPort, std::string_view hostIPv4,
     if (!socket_.open(localPort, reason, remoteHost, bindIPv4)) return false;
     secret_ = std::move(secret);
     seed_ = seed;
+    application_ = ApplicationLane(ApplicationSide::Guest);
+    applicationEnabled_ = false;
     npcEntityStreamQueue_.clear();
     npcEntityStreamQueueBytes_ = 0;
     npcEntityStreamLastQueuedRevision_ = 0;
@@ -799,6 +841,9 @@ PollResult GuestSession::poll(int timeoutMilliseconds, std::string& reason) {
         return PollResult::Error;
     if (joined_ && pulse_.state() != PeerLink::Lost &&
         (!sendNextGuestRosterChunk(reason) || !sendGuestTactical(reason)))
+        return PollResult::Error;
+    if (joined_ && applicationEnabled_ && pulse_.state() != PeerLink::Lost &&
+        !flushApplicationLane(application_, socket_, hostEndpoint_, sessionKey_, reason))
         return PollResult::Error;
     transport::Frame frame;
     transport::Endpoint source;
@@ -859,6 +904,8 @@ PollResult GuestSession::poll(int timeoutMilliseconds, std::string& reason) {
         return PollResult::Handled;
     }
     if (pulse_.state() == PeerLink::Lost) return PollResult::NoPacket;
+    if (isApplicationFrame(frame.type))
+        return handleApplicationFrame(applicationEnabled_, application_, frame, socket_, hostEndpoint_, sessionKey_, reason);
     if (frame.type == transport::PacketType::GuestTacticalAck) {
         if (frame.payload.size() != 8 || frame.sequence == 0 ||
             readU64(frame.payload) != frame.sequence) {

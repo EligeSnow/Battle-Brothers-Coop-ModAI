@@ -1099,7 +1099,76 @@ void checkGuestRetreatDelivery() {
     std::cout << "BB_GUEST_RETREAT_DELIVERY=PASS\n";
 }
 
+void checkApplicationLane() {
+    const auto now = ApplicationLane::Clock::now();
+    ApplicationLane hostLane(ApplicationSide::Host), guestLane(ApplicationSide::Guest);
+    const auto market = ApplicationChannel::Market;
+    const auto trophies = ApplicationChannel::Trophies;
+    const auto contracts = ApplicationChannel::Contracts;
+    assert(hostLane.quiet() && guestLane.quiet());
+    assert(hostLane.publish(market, "market-1") == 1);
+    assert(!hostLane.publish(market, "market-extra"));
+    assert(hostLane.publish(trophies, "trophy-1") == 1);
+    assert(!hostLane.publish(contracts, std::string(901, 'C')));
+    assert(!hostLane.publish(contracts, "newline\nnot a document"));
+    auto data = hostLane.due(market, now);
+    assert(data && !hostLane.receive(*data)); // role pin
+    hostLane.markSent(market, now);
+    assert(!hostLane.due(market, now + std::chrono::milliseconds(139)));
+    assert(hostLane.due(market, now + std::chrono::milliseconds(140)));
+    const auto ack = guestLane.receive(*data);
+    assert(ack && !guestLane.acknowledge(*ack));
+    assert(hostLane.acknowledge(*ack) && hostLane.acknowledge(*ack));
+    assert(hostLane.publish(market, "market-2") == 2);
+    const auto second = hostLane.due(market, now);
+    assert(second && !guestLane.receive(*second)); // first unread; no delivery ACK yet
+    assert(!guestLane.take(contracts));
+    assert(guestLane.take(market) == "market-1");
+    assert(guestLane.receive(*data)); // retry of most recent delivery, no duplicate
+    assert(!guestLane.take(market));
+    const auto secondAck = guestLane.receive(*second);
+    assert(secondAck && hostLane.acknowledge(*secondAck));
+    assert(guestLane.take(market) == "market-2");
+
+    std::string reason;
+    HostSession host;
+    GuestSession guest;
+    const std::string fixtureCredential = "loopback-fixture-application-channel";
+    assert(host.open(0, 40, fixtureCredential, false, reason));
+    assert(guest.open(0, "127.0.0.1", host.port(), 40, fixtureCredential, reason));
+    assert(host.poll(1000, reason) == PollResult::Handled);
+    assert(guest.poll(1000, reason) == PollResult::Handled && guest.joined());
+    assert(!host.publishApplication(market, "no implicit enable"));
+    host.enableApplicationLane();
+    guest.enableApplicationLane();
+    assert(host.publishApplication(trophies, "board-v1") == 1);
+    assert(host.publishApplication(market, "town-listing") == 1);
+    assert(guest.publishApplication(trophies, "request-item") == 1);
+    assert(guest.publishApplication(contracts, "accept-shared-contract") == 1);
+    for (int i = 0; i < 80; ++i) {
+        assert(host.poll(2, reason) != PollResult::Error);
+        assert(guest.poll(2, reason) != PollResult::Error);
+        if (host.applicationAcked(trophies) == 1 && host.applicationAcked(market) == 1 &&
+            guest.applicationAcked(trophies) == 1 && guest.applicationAcked(contracts) == 1) break;
+    }
+    assert(host.applicationAcked(trophies) == 1 && host.applicationAcked(market) == 1);
+    assert(guest.applicationAcked(trophies) == 1 && guest.applicationAcked(contracts) == 1);
+    assert(host.takeApplication(trophies) == "request-item");
+    assert(!host.takeApplication(market)); // no routing across channels
+    assert(host.takeApplication(contracts) == "accept-shared-contract");
+    assert(guest.takeApplication(market) == "town-listing");
+    assert(guest.takeApplication(trophies) == "board-v1");
+    assert(!guest.takeApplication(trophies));
+    std::cout << "BB_COOP_AUTHENTICATED_APPLICATION_LANE=PASS\n";
+}
+
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--application-only") {
+        checkApplicationLane();
+        return 0;
+    }
+    checkApplicationLane();
     checkGuestRetreatDelivery();
     if (argc == 2 && std::string_view(argv[1]) == "--retreat-only") return 0;
     checkWorldPauseNetwork();

@@ -1,5 +1,6 @@
 function must(v,why) { if(!v) throw why; }
 dofile("src/scripts/coop_item_claim_wire.nut");
+dofile("src/scripts/coop_item_claim_projection_wire.nut");
 dofile("src/scripts/coop_item_claim_ledger.nut");
 dofile("src/scripts/coop_item_claim_phase.nut");
 dofile("src/scripts/coop_item_claim_screen.nut");
@@ -11,6 +12,8 @@ function fresh(_p)
     _p.m.Stage={}; _p.m.Pending={}; _p.m.Left={party_A=false,party_B=false};
 }
 fresh(a);fresh(b);
+local projection=coop_item_claim_projection_wire;
+must(projection.configure(w),"host publication wire");
 local ua=coop_item_claim_screen, ub=clone ua;
 ua.m=clone ua.m; ub.m=clone ub.m;
 local template=[{getInstanceID=function(){return 1;}},{getInstanceID=function(){return 2;}}];
@@ -26,7 +29,10 @@ local function bind(p,ui,role,i)
     local cfg={Role=role,Seed="5",Battle="6",Site="7",Wire=w,Ui=ui,Ledger=i==0?ledger:null,
         Capacity=function(_role,_serial){return true;}, Stage=function(grant){
             ++stage[i]; return {Code="COMMITTED",Plan={Won=grant.Serial}};},
-        Emit=function(txt){bq.push(txt);return true;}, Publish=function(packet){aq.push(packet);return true;},
+        Emit=function(txt){bq.push(txt);return true;}, Publish=function(packet){
+            local text=projection.encode("5","6","7",packet);
+            if(text==null) return false;
+            aq.push(text);return true;},
         Refresh=function(snapshot,final){ui.showSnapshot(snapshot);if(final!=null)ui.hostFinal(final);}};
     must(p.arm("BB-COOP-ITEM-CLAIM-PHASE-QA-1",{m={Closed=true,Result="WV1",
         Ctx={Role=role,Encounter="6",Opponent="7"}}},cfg),"phase "+role);
@@ -38,7 +44,11 @@ local function drain()
     while(aq.len()>0 || bq.len()>0)
     {
         if(++n>20) throw "phase storm";
-        if(aq.len()>0) must(b.guestUpdate("party_A",aq.remove(0)),"guest update");
+                if(aq.len()>0)
+        {
+            local decoded=projection.decode(aq.remove(0),"5","6","7","party_A");
+            must(decoded!=null && b.guestUpdate("party_A",decoded),"guest publication wire");
+        }
         if(bq.len()>0) must(a.hostCommand("party_B",bq.remove(0)),"host command");
     }
 }

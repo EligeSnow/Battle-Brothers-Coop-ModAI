@@ -73,7 +73,7 @@ bool readU64(std::span<const std::uint8_t> bytes, std::size_t& offset, std::uint
 
 bool validPacketType(std::uint8_t value) {
     return value >= static_cast<std::uint8_t>(PacketType::Hello) &&
-           value <= static_cast<std::uint8_t>(PacketType::PeerHeartbeat);
+           value <= static_cast<std::uint8_t>(PacketType::ApplicationAck);
 }
 
 std::string socketError(const char* operation) {

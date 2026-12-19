@@ -72,7 +72,7 @@ $b=@'
 				local codec=this.new("scripts/coop_encounter_snapshot"), seal=_state.Source.OpeningSeal;
 				local parts=codec.pieces(seal,124);
 				local fields=parts.len() == 3 && parts[0] == prefix ? codec.pieces(parts[1],59) : [];
-				local to=fields.len() == 9 && fields[6].find("to=") == 0
+				local to=fields.len() == 10 && fields[0] == "SM1" && fields[6].find("to=") == 0 && fields[9].find("path=") == 0
 					? this.new("scripts/coop_world_sync").parsePair(fields[6].slice(3)) : null;
 				local size=tactical.getMapSize();
 				if (to == null || to.X < 0 || to.Y < 0 || to.X >= size.X || to.Y >= size.Y)

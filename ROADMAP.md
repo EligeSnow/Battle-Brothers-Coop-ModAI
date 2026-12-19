@@ -17,10 +17,12 @@
 
 ### Локальная разработка после v9 Preview
 
+Последний прогон: [боевые кнопки, отход и рассинхрон вражеского ИИ](docs/COOP_COMBAT_VALIDATION_2026-12-19.md).
+
 Проверено на двух клиентах одного ПК. Эти изменения ещё не опубликованы в установщике.
 
 - **Ctrl-атака на нейтралов.** Отказ не запускает бой; после согласия обеих сторон клиенты входят в один бой и подтверждают штатные ходы ИИ. Проверены возврат после бегства нейтралов и повторная атака на тот же выживший отряд. В отдельном тесте обработки победы хост удалил только побеждённый отряд, один раз. Исходы в этих проверках вызывались средствами теста: они не подтверждают естественное бегство от морали или расчёт трофеев в таком бою.
-- **Отход гостя.** Трое бойцов гостя вышли через край поля и вернулись живыми на карту, без выплаты. Хост остался в том же бою и штатной командой передал ход следующему бойцу. Общий отход обеих компаний и окончание боя хостом после ухода гостя ещё не проверены.
+- **Отход гостя.** Трое бойцов гостя вышли через край поля и вернулись живыми на карту, без выплаты. Хост остался в том же бою и штатной командой передал ход следующему бойцу. Отдельный прогон подтвердил общий отход обеих компаний; окончание боя хостом после ухода гостя этим не проверялось.
 - **PvP.** Ctrl-атака на второго игрока ещё не поддерживается.
 
 ### Что уже есть в коде, но ещё не готово для игры
@@ -54,10 +56,12 @@ The goal is two players in one Battle Brothers campaign, each with a separate co
 
 ### Local development after v9 Preview
 
+Latest run: [combat buttons, withdrawal, and the enemy AI desync](docs/COOP_COMBAT_VALIDATION_2026-12-19.md#english).
+
 Verified with two clients on one PC. These changes are not in the published installer yet.
 
 - **Ctrl-click attacks on neutrals.** Declining did not start a fight. After both players consented, they entered the same battle and confirmed stock AI turns. Returning after the neutrals fled and attacking the same surviving party again were tested. In a separate victory-settlement test, the host removed only the defeated party, once. The test harness triggered the outcomes; natural morale-driven flight and battle loot were not verified in these cases.
-- **Guest withdrawal.** Three guest fighters left through the map edge and returned alive without a payout. The host stayed in the same battle and used the stock command to advance to the next fighter. A joint withdrawal and the host finishing the battle after the guest leaves are still unverified.
+- **Guest withdrawal.** Three guest fighters left through the map edge and returned alive without a payout. The host stayed in the same battle and used the stock command to advance to the next fighter. A separate run confirmed joint withdrawal; it did not confirm the host finishing the fight after the guest leaves.
 - **PvP.** Ctrl-click attacks on the other player are not supported yet.
 
 ### In source, not ready for players

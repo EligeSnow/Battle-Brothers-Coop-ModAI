@@ -25,7 +25,9 @@
 | Подкрепление и отдельные бои | 🟡 Частично | Есть локальные прогоны входа с края и двух боёв одновременно. Вход в любой момент не подтверждён. |
 | Отступление и зона контроля | 🟡 Частично | Проверены ограниченные сценарии выхода с края и ответного удара при отходе. Нужны остальные варианты. |
 | Ctrl-атака гостя на нейтральный отряд | 🧪 В разработке | После согласия обоих открывается один бой. Проверены штатные ходы ИИ, возврат на карту и повторная атака на тот же выживший отряд. Отказ не запускает бой. |
-| Отход гостевого отряда | 🧪 В разработке | Трое бойцов гостя вышли через край поля и вернулись на карту без выплаты. У хоста остался тот же бой, и он передал ход следующему бойцу. Общий отход обеих компаний ещё не проверен. |
+| Боевые кнопки хоста и гостя | 🧪 В разработке | В одном бою с пассивными целями совпали 24 из 166 проверок кнопок и две смены оружия. [Подробности](docs/COOP_COMBAT_VALIDATION_2026-12-19.md). |
+| Синхронизация вражеского ИИ | 🧪 В разработке | В большом бою обнаружен рассинхрон. Перенос расчёта на хост ещё не проверен в игре. |
+| Отход гостевого отряда | 🧪 В разработке | Трое бойцов гостя вышли через край поля и вернулись на карту без выплаты. У хоста остался тот же бой, и он передал ход следующему бойцу. Отдельным локальным прогоном подтверждён отход обеих компаний. |
 | Ctrl-атака против второго игрока (PvP) | ⬜ Впереди | Не работает в текущей сборке; это отдельный сценарий, не то же самое, что атака на нейтралов. |
 | Сохранение и продолжение | ✅ Локально | После общего боя оба загрузили свои сохранения. Позиции, здоровье и экипировка восстановились в проверенных сценариях. |
 | Личные контракты | 🟡 Частично | В v9 разные задания не мешали друг другу. За один контракт владелец получил 330 крон один раз без перезапуска. |
@@ -62,7 +64,9 @@
 | Reinforcements and separate battles | 🟡 Partial | Local trials covered edge deployment and two simultaneous battles. Joining at any point is unverified. |
 | Retreat and zone of control | 🟡 Partial | Limited scenarios covered withdrawal at the edge and opportunity strikes. More cases remain. |
 | Guest Ctrl-click attack on a neutral party | 🧪 In development | Both players consented and entered one battle. Stock AI turns, return to the map, and a second attack on the same surviving party were tested. Declining did not start a fight. |
-| Guest company withdrawal | 🧪 In development | Three guest fighters exited at the map edge and returned to the world map without a payout. The host stayed in the same battle and advanced to the next fighter. A joint withdrawal is not yet verified. |
+| Host and guest combat buttons | 🧪 In development | One fight with passive targets confirmed 24 of 166 button cases and two weapon swaps. [Details](docs/COOP_COMBAT_VALIDATION_2026-12-19.md#english). |
+| Enemy AI synchronization | 🧪 In development | A larger fight exposed a desync. Host-authoritative AI has not been tested in gameplay. |
+| Guest company withdrawal | 🧪 In development | Three guest fighters exited at the map edge and returned to the world map without a payout. The host stayed in the same battle and advanced to the next fighter. A separate local run confirmed joint withdrawal. |
 | Ctrl-click attack on the other player (PvP) | ⬜ Planned | Not supported in the current build. This is separate from attacks on neutral parties. |
 | Save and resume | ✅ Local test | Both players reloaded their own saves after a joint battle. Positions, health, and equipment were restored in tested scenarios. |
 | Personal contracts | 🟡 Partial | Different quests stayed independent in v9. One contract paid its owner 330 crowns once without restarting. |

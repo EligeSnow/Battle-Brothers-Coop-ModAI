@@ -32,7 +32,10 @@ param([Parameter(Mandatory=$true)][string]$FixtureRoot,
       [switch]$IndependentAfterWithdraw,
       [switch]$ConsecutiveAI,
       [switch]$LiveWorldReinforcement,
-      [switch]$LiveWorldReinforceAfterMove)
+      [switch]$LiveWorldReinforceAfterMove,
+      [switch]$LiveWorldReinforceGuestAction,
+      [switch]$QuietReinforcement,
+      [ValidatePattern('^[0-9A-F]{64}$')][string]$ApprovedFixtureBridgeSha256)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if($Tournament){$Arena=$true}
@@ -65,10 +68,16 @@ if($ScopedWin){$Dynamic=$true}
 if($MovingPursuit){$Pursuit=$true}
 if($Pursuit){$HostileMarkers=$true}
 if($HostileMarkers){$MapClick=$true}
+if($LiveWorldReinforceGuestAction){$LiveWorldReinforceAfterMove=$true}
 if($LiveWorldReinforceAfterMove){$LiveWorldReinforcement=$true}
 if($LiveWorldReinforcement){
     if($MapClick -or $ScopedWin -or $Step -or $MixedEnemies){throw 'Select the native reinforcement fixture independently.'}
     $Dynamic=$true
+}
+if($QuietReinforcement){
+    if(!$LiveWorldReinforcement -or !$ApprovedFixtureBridgeSha256 -or
+       (Get-FileHash -LiteralPath $FixtureBridge).Hash -cne $ApprovedFixtureBridgeSha256 -or
+       (Get-PSDrive C).Free -lt 36GB){throw 'Quiet reinforcement requires the pinned test bridge and disk reserve.'}
 }
 if($MapClick){$Dynamic=$true}
 if($Dynamic){$Intent=$true}
@@ -112,6 +121,10 @@ function StageText([string]$File,[string]$Text) {
 }
 $form=$null
 try {
+    if($QuietReinforcement){
+        StageCopy 'start_bootstrap_transfer_qa.ps1'
+        StageCopy 'stage_bbcoop_world_role_hud.ps1'
+    }
     $bridge=Join-Path $build 'bb-coop-bridge.dll'
     Stage $bridge ([IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $FixtureBridge).ProviderPath))
     if((Get-FileHash -LiteralPath $bridge).Hash -cne (Get-FileHash -LiteralPath $FixtureBridge).Hash){
@@ -144,6 +157,13 @@ try {
                 StageCopy 'test_bbcoop_live_reinforcement_opening_overlay_qa.ps1'
                 $replayModule='coop_scoped_native_step.nut'
                 Stage (Join-Path $source $replayModule) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$replayModule")))
+            }
+            if($LiveWorldReinforceGuestAction){
+                StageCopy 'test_bbcoop_live_reinforcement_guest_action_overlay_qa.ps1'
+                foreach($actual in @('coop_scoped_turn_handoff.nut','coop_scoped_melee_order.nut','coop_scoped_player_controls.nut',
+                    'coop_scoped_action_channel.nut','coop_scoped_battle_driver.nut','coop_scoped_ai_turn.nut','coop_campaign_enemy_turn_qa.nut')){
+                    Stage (Join-Path $source $actual) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$actual")))
+                }
             }
             foreach($leaf in 'coop_reinforcement_deployment.nut','coop_guest_world_attack.nut'){
                 Stage (Join-Path $source $leaf) ([IO.File]::ReadAllBytes((Join-Path $PSScriptRoot "src\scripts\$leaf")))
@@ -253,8 +273,13 @@ try {
         }
         if($LiveWorldReinforcement){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_live_world_reinforcement_overlay_qa.ps1'') $mod'
+            if($QuietReinforcement){$extra+=' -VisibleNotice'}
             if($LiveWorldReinforceAfterMove){
                 $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_live_reinforcement_opening_overlay_qa.ps1'') $mod'
+            }
+            if($LiveWorldReinforceGuestAction){
+                $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_live_reinforcement_guest_action_overlay_qa.ps1'') $mod'
+                if($QuietReinforcement){$extra+=' -AllGuestSteps'}
             }
         }
         if($MapClick){
@@ -325,6 +350,33 @@ try {
         if($Payout){
             $extra+=[Environment]::NewLine+'    & (Join-Path $PSScriptRoot ''test_bbcoop_scoped_payout_overlay_qa.ps1'') $mod'
         }
+    }
+    if($QuietReinforcement){
+        if($content -notmatch '--minimized'){throw 'Quiet role launcher seam missing'}
+        # The regression image also carries the general preview overlay. Its
+        # installer would stage the same encounter twice; route only the quiet
+        # disposable journey pair to the separate reinforcement overlay.
+        $scope='if ($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){'
+        $net='if(Test-Path -LiteralPath (Join-Path $PSScriptRoot ''scoped-v9-net-ai-preview.marker'') -PathType Leaf){'
+        foreach($seam in @($scope,$net)){
+            if([regex]::Matches($content,[regex]::Escape($seam)).Count -ne 1){throw 'Isolated scenario selection seam missing'}
+        }
+        $testOnly='!($JourneyAgreementDemo -and !$Private -and !$ManualDemo -and !$Visible)'
+        $content=$content.Replace($scope,'if ('+$testOnly+' -and $ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf)){')
+        $content=$content.Replace($net,'if('+$testOnly+' -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot ''scoped-v9-net-ai-preview.marker'') -PathType Leaf)){')
+        $extra+=[Environment]::NewLine+@'
+    $audio=Join-Path $mod 'scripts\config\coop_qa_autostart.nut'
+    $silent=@"
+foreach(qaChannel in [-1,0,1,2])
+{
+    this.Settings.setSoundVolume(qaChannel,0.0);
+    if(this.Settings.getSoundVolume(qaChannel)!=0.0) throw "BB_COOP_QA_SOUND_NOT_MUTED";
+}
+this.logInfo("BB_COOP_QA_SOUND_MUTED isolated profile");
+"@
+    [IO.File]::WriteAllText($audio,$silent+[char]10+[IO.File]::ReadAllText($audio),[Text.UTF8Encoding]::new($false))
+    & (Join-Path $PSScriptRoot 'stage_bbcoop_world_role_hud.ps1') -Mod $mod -Witness -TacticalNotice
+'@
     }
     StageText (Join-Path $source 'start_bbcoop_role_qa.ps1') ($content.Replace($anchor,$anchor+[Environment]::NewLine+$extra))
 
@@ -627,6 +679,13 @@ try {
             $phase=if($s -ceq "A"){'HOST_ACTIVE'}else{'FROM_MAP'}
             $ready=[regex]::Matches($h,"COOP_LIVE_REINFORCE_QA_$phase opponent=(\d+)(?=<)")
             $arrival=[regex]::Matches($h,"COOP_LIVE_REINFORCE_QA_DEPLOYED role=party_$s opponent=(\d+) (RF1;[^<]+)(?=<)")
+            $notice=[regex]::Matches($h,'COOP_LIVE_REINFORCE_QA_NOTICE role=party_A encounter=(\d+)(?=<)')
+            if($s -ceq "A" -and ($notice.Count -ne 1 -or $arrival.Count -ne 1)){continue}
+            if($s -ceq "B" -and $notice.Count -ne 0){throw 'Reinforcement notice appeared on the joining client'}
+            if($s -ceq "A" -and ($notice[0].Index -ge $arrival[0].Index -or
+                $arrival[0].Groups[2].Value -notmatch ('^RF1;battle='+$notice[0].Groups[1].Value+';'))){
+                throw 'Reinforcement notice was not bound to the verified deployment'
+            }
             if($ready.Count -eq 1 -and $arrival.Count -eq 1 -and $ready[0].Groups[1].Value -ceq $arrival[0].Groups[1].Value){
                 $witness+=$arrival[0].Groups[1].Value+'|'+$arrival[0].Groups[2].Value
             }
@@ -643,6 +702,29 @@ try {
 '@
         $replacement=$replacement.Replace($probe,$opening+[Environment]::NewLine+$probe)
         $replacement=$replacement.Replace("$"+'arrival[0].Groups[2].Value',"$"+'arrival[0].Groups[2].Value+'+"'|'+$"+'open[0].Groups[1].Value')
+    }
+    if($LiveWorldReinforceGuestAction){
+        $probe='            $phase=if($s -ceq "A")'
+        $arrived=@'
+            if($h -match '\bLIVE_RF_GUEST_ACTION_QA_[A-Z_]+|\bscoped-[a-z-]+timeout'){throw $Matches[0]}
+            $stepProof=[regex]::Matches($h,"COOP_LIVE_RF_GUEST_ACTION_QA role=party_$s (B\d+;epoch=\d+;end=\d+,\d+;ap=\d+;fat=\d+)(?=<)")
+            if($stepProof.Count -ne 1){continue}
+'@
+        $replacement=$replacement.Replace($probe,$arrived+[Environment]::NewLine+$probe)
+        if($QuietReinforcement){
+            $oldStep='            if($stepProof.Count -ne 1){continue}'
+            $allStep=@"
+            `$passProof=[regex]::Matches(`$h,"COOP_LIVE_RF_GUEST_PASS_QA role=party_`$s B(\d+);epoch=(\d+)(?=<)")
+            if(`$stepProof.Count -ne 4 -or `$passProof.Count -ne 4){continue}
+            `$stepIds=@(`$stepProof | % {`$_.Groups[1].Value.Split(';')[0]} | Sort-Object -Unique)
+            `$passIds=@(`$passProof | % {'B'+`$_.Groups[1].Value} | Sort-Object -Unique)
+            if((`$stepIds -join ',') -cne 'B1,B2,B3,B4' -or (`$passIds -join ',') -cne 'B1,B2,B3,B4'){throw 'Not four distinct guest turns'}
+"@
+            $replacement=$replacement.Replace($oldStep,$allStep)
+            $replacement=$replacement.Replace("$"+'open[0].Groups[1].Value',"$"+'open[0].Groups[1].Value+'+"'|'+(("+ '$stepProof | % {$_.Groups[1].Value}) -join '+"',')+'|'+(("+ '$passProof | % {$_.Groups[1].Value+":"+$_.Groups[2].Value}) -join '+[char]39+','+[char]39+')')
+        }else{
+            $replacement=$replacement.Replace("$"+'open[0].Groups[1].Value',"$"+'open[0].Groups[1].Value+'+"'|'+$"+'stepProof[0].Groups[1].Value')
+        }
     }
     if($WorldGate -and !$Dynamic){
         $probe='            $return=[regex]::Matches($h,"COOP_QA_CAMPAIGN_RETURN role=party_$s ")'
@@ -673,10 +755,32 @@ try {
         }
     }
     if($WorldGate){
-        $marker=if($LiveWorldReinforceAfterMove){'BB_LIVE_WORLD_REINFORCEMENT_AFTER_MOVE=PASS'}elseif($LiveWorldReinforcement){'BB_LIVE_WORLD_REINFORCEMENT=PASS'}elseif($IndependentAfterWithdraw){'BB_SCOPED_INDEPENDENT_AFTER_WITHDRAWAL=PASS'}elseif($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ConsecutiveAI){'BB_SCOPED_CONSECUTIVE_NATIVE_AI=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
+        $marker=if($LiveWorldReinforceGuestAction){'BB_LIVE_WORLD_REINFORCEMENT_GUEST_ACTION=PASS'}elseif($LiveWorldReinforceAfterMove){'BB_LIVE_WORLD_REINFORCEMENT_AFTER_MOVE=PASS'}elseif($LiveWorldReinforcement){'BB_LIVE_WORLD_REINFORCEMENT=PASS'}elseif($IndependentAfterWithdraw){'BB_SCOPED_INDEPENDENT_AFTER_WITHDRAWAL=PASS'}elseif($CompanyWithdraw){'BB_SCOPED_COMPANY_WITHDRAWAL=PASS'}elseif($RetreatOutcome){'BB_SCOPED_RETREAT_AND_PAYOUT=PASS'}elseif($RuntimeRetreat){'BB_SCOPED_RETREAT_BUTTON=PASS'}elseif($FlowPayout){'BB_SCOPED_FLOW_PAYOUT=PASS'}elseif($DriverPayout){'BB_SCOPED_DRIVER_PAYOUT=PASS'}elseif($RuntimeRanged){'BB_SCOPED_NATIVE_CROSSBOW=PASS'}elseif($RuntimeDriver){'BB_SCOPED_RUNTIME_DRIVER=PASS'}elseif($ActionGuestMove){'BB_SCOPED_ACTION_GUEST_MOVE=PASS'}elseif($ConsecutiveAI){'BB_SCOPED_CONSECUTIVE_NATIVE_AI=PASS'}elseif($ScopedAI){'BB_SCOPED_NATIVE_AI_TURN=PASS'}elseif($ActionChannel){'BB_SCOPED_ACTION_CHANNEL=PASS'}elseif($UnifiedControls){'BB_SCOPED_UNIFIED_CONTROLS=PASS'}elseif($GuestMelee){'BB_SCOPED_GUEST_MELEE=PASS'}elseif($MovingPursuit){'BB_MOVING_HOSTILE_PURSUIT=PASS'}elseif($Pursuit -and $Payout){'BB_SCOPED_PURSUIT_AND_PAYOUT=PASS'}elseif($Pursuit){'BB_GUEST_NATIVE_WORLD_PURSUIT=PASS'}elseif($HostileMarkers){'BB_NATIVE_HOSTILE_MARKERS=PASS'}elseif($MapClick){'BB_DYNAMIC_WORLD_MAP_SELECTION=PASS'}elseif($Handoff){'BB_SCOPED_GUEST_TURN_AND_MOVE=PASS'}elseif($Step){'BB_DYNAMIC_OWNED_TACTICAL_STEP=PASS'}elseif($MixedEnemies){'BB_MIXED_NATIVE_ENEMIES=PASS'}elseif($Payout){'BB_SCOPED_PAYOUT_AND_SAVES=PASS'}elseif($ScopedWin){'BB_DYNAMIC_SCOPED_VICTORY=PASS'}elseif($Dynamic){'BB_DYNAMIC_NATIVE_CAMPAIGN_ENTRY=PASS'}elseif($Intent){'BB_NATIVE_WORLD_INTENT=PASS full shared battle preserved'}else{'BB_NATIVE_WORLD_ADMISSION=PASS full shared battle preserved'}
         $code=$code.Replace('BB_SCOPED_NATIVE_BATTLES=PASS',$marker)
     }
+    if($QuietReinforcement){
+        if($code -match '(?m)^\s*\$[ab]=ReadRoleRun .* -Visible\b'){throw 'Visible role arguments forbidden'}
+        $verifyAnchor='            $phase=if($s -ceq "A")'
+        $guard=@'
+            if($h -notmatch "BB_COOP_QA_SOUND_MUTED isolated profile"){continue}
+            $badge=if($s -ceq "A"){"Host"}else{"Guest"}
+            $other=if($s -ceq "A"){"Guest"}else{"Host"}
+            if($h -match ("COOP_WORLD_ROLE_HUD_DRAWN "+$other+"(?=<)")){throw 'Wrong co-op map badge on this role'}
+            if($h -notmatch ("COOP_WORLD_ROLE_HUD_DRAWN "+$badge+"(?=<)")){continue}
+            if($s -ceq "A" -and $h -notmatch 'COOP_BATTLE_NOTICE_DRAWN reinforce(?=<)'){continue}
+            if($s -ceq "B" -and $h -match 'COOP_BATTLE_NOTICE_DRAWN reinforce(?=<)'){throw 'Notice was sent to guest'}
+'@
+        if([regex]::Matches($code,[regex]::Escape($verifyAnchor)).Count -ne 1){throw 'Quiet witness seam missing'}
+        $code=$code.Replace($verifyAnchor,$guard+[char]10+$verifyAnchor)
+        $after='"BB_SIMPLE_LAN_ROLE_B=$b"'
+        if([regex]::Matches($code,[regex]::Escape($after)).Count -ne 1){throw 'Showcase hold seam missing'}
+        $code=$code.Replace($after,$after+[char]10+'    Start-Sleep -Seconds 15')
+    }
     StageText (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') $code
+    if($QuietReinforcement){
+        & (Join-Path $source 'verify_bbcoop_lan_full_cycle_qa.ps1') -SourceRun $sourceRunPath
+        return
+    }
     Add-Type -AssemblyName System.Windows.Forms
     $form=[Windows.Forms.Form]::new()
     $form.Text='Battle Brothers isolated test'

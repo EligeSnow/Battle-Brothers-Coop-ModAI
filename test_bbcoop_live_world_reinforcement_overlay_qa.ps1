@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$Mod)
+param([Parameter(Mandatory=$true)][string]$Mod,[switch]$VisibleNotice)
 $ErrorActionPreference='Stop'
 $r=(Resolve-Path -LiteralPath $Mod).ProviderPath
 if((Split-Path -Leaf $r) -cne 'mod' -or (Split-Path -Leaf (Split-Path -Parent (Split-Path -Parent $r))) -cne 'role-qa'){
@@ -31,6 +31,7 @@ $n=@'
 			local codec=this.new("scripts/coop_encounter_snapshot");
 			local view=codec.decode(_root.coopNativeEncounterSnapshot());
 			if (view == null) return false;
+			__MAP_HOLD__
 			if (_s.Role == "party_A")
 			{
 				if (source.Revision == null)
@@ -72,7 +73,13 @@ $n=@'
 			return true;
 		}
 '@
-$w=Replace-Block $w $a $b $n
+$hold=if($VisibleNotice){
+@"
+if (!("CoopMapShowAt" in source)) source.CoopMapShowAt <- this.Time.getRealTimeF();
+			if (this.Time.getRealTimeF()-source.CoopMapShowAt < 8.0) return false;
+"@
+}else{''}
+$w=Replace-Block $w $a $b ($n.Replace('__MAP_HOLD__',$hold))
 $a=@'
 		if (view == null || view.B.Id == "0") return; // wait for signed assignment
 		if (view.A.Id != view.B.Id || view.A.Entry != 1 || view.B.Entry != 0 ||
@@ -170,6 +177,12 @@ $n=@'
 				local after=""+actor.getTile().ID+","+actor.getHitpoints()+","+foe.getHitpoints()+","+actor.getActionPoints();
 				if (before != after || actor != turns.getActiveEntity() || rows.len() != 7)
 					throw "LIVE_REINFORCE_QA_EXISTING_STATE";
+				if(state.Role=="party_A")
+				{
+					this.Tactical.EventLog.log("Союзный отряд вступил в бой.");
+					__VISIBLE_NOTICE__
+					this.logInfo("COOP_LIVE_REINFORCE_QA_NOTICE role="+state.Role+" encounter="+state.Encounter);
+				}
 				state.Noted=true;
 				this.logInfo("COOP_LIVE_REINFORCE_QA_DEPLOYED role="+state.Role+" opponent="+state.Opponent+" "+layout.Receipt);
 			}
@@ -181,7 +194,8 @@ $n=@'
 			return;
 		}
 '@
-$t=Replace-Block $t $a $b $n
+$banner=if($VisibleNotice){'this.m.TacticalScreen.m.JSHandle.asyncCall("coopFlashNotice","reinforce");'}else{''}
+$t=Replace-Block $t $a $b ($n.Replace('__VISIBLE_NOTICE__',$banner))
 [IO.File]::WriteAllText($wf,$w)
 [IO.File]::WriteAllText($tf,$t)
 [IO.File]::WriteAllText($cf,$c)

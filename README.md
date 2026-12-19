@@ -6,7 +6,7 @@
 
 ## Русский
 
-**[Скачать Setup v9 Preview](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** «Локально» означает, что сценарий прошли два клиента **на одном ПК**. Это не подтверждение игры через Radmin на двух компьютерах.
+**[Скачать Setup v9 Preview](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** «Локально» означает, что сценарий прошли два клиента **на одном ПК**. Это не подтверждение игры через Radmin на двух компьютерах. Строки со статусом «В разработке» ниже описывают локальную тестовую сборку; в опубликованный Setup v9 Preview эти изменения не вошли.
 
 | Функция | Статус | Что сделано / чего не хватает |
 | --- | --- | --- |
@@ -24,6 +24,9 @@
 | Бой во вражеской локации | 🟡 Частично | На ветке v9 подтверждены общий бой в руинах, победа и удаление зачищенной цели. Не все локации. |
 | Подкрепление и отдельные бои | 🟡 Частично | Есть локальные прогоны входа с края и двух боёв одновременно. Вход в любой момент не подтверждён. |
 | Отступление и зона контроля | 🟡 Частично | Проверены ограниченные сценарии выхода с края и ответного удара при отходе. Нужны остальные варианты. |
+| Ctrl-атака гостя на нейтральный отряд | 🧪 В разработке | После согласия обоих открывается один бой. Проверены штатные ходы ИИ, возврат на карту и повторная атака на тот же выживший отряд. Отказ не запускает бой. |
+| Отход гостевого отряда | 🧪 В разработке | Трое бойцов гостя вышли через край поля и вернулись на карту без выплаты. У хоста остался тот же бой, и он передал ход следующему бойцу. Общий отход обеих компаний ещё не проверен. |
+| Ctrl-атака против второго игрока (PvP) | ⬜ Впереди | Не работает в текущей сборке; это отдельный сценарий, не то же самое, что атака на нейтралов. |
 | Сохранение и продолжение | ✅ Локально | После общего боя оба загрузили свои сохранения. Позиции, здоровье и экипировка восстановились в проверенных сценариях. |
 | Личные контракты | 🟡 Частично | В v9 разные задания не мешали друг другу. За один контракт владелец получил 330 крон один раз без перезапуска. |
 | Общие контракты | 🟡 Частично | Два локальных клиента приняли один штатный контракт из обычного окна, прошли общий штурм и получили по одной выплате. Другие типы контрактов и тест на двух ПК остаются. |
@@ -40,7 +43,7 @@
 
 ## English
 
-**[Download the v9 Preview Setup](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** “Local test” means the scenario passed with two clients **on one PC**, not two physical computers over Radmin.
+**[Download the v9 Preview Setup](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/tag/v9-preview).** “Local test” means the scenario passed with two clients **on one PC**, not two physical computers over Radmin. Rows marked “In development” describe a local test build; these changes are not in the published v9 Preview Setup.
 
 | Feature | Status | What works / what remains |
 | --- | --- | --- |
@@ -58,6 +61,9 @@
 | Hostile location battles | 🟡 Partial | v9 verified a joint ruins battle, victory, and the cleared location staying retired. Other locations are still open. |
 | Reinforcements and separate battles | 🟡 Partial | Local trials covered edge deployment and two simultaneous battles. Joining at any point is unverified. |
 | Retreat and zone of control | 🟡 Partial | Limited scenarios covered withdrawal at the edge and opportunity strikes. More cases remain. |
+| Guest Ctrl-click attack on a neutral party | 🧪 In development | Both players consented and entered one battle. Stock AI turns, return to the map, and a second attack on the same surviving party were tested. Declining did not start a fight. |
+| Guest company withdrawal | 🧪 In development | Three guest fighters exited at the map edge and returned to the world map without a payout. The host stayed in the same battle and advanced to the next fighter. A joint withdrawal is not yet verified. |
+| Ctrl-click attack on the other player (PvP) | ⬜ Planned | Not supported in the current build. This is separate from attacks on neutral parties. |
 | Save and resume | ✅ Local test | Both players reloaded their own saves after a joint battle. Positions, health, and equipment were restored in tested scenarios. |
 | Personal contracts | 🟡 Partial | Different quests stayed independent in v9. One contract paid its owner 330 crowns once without restarting. |
 | Joint contracts | 🟡 Partial | Two local clients accepted one stock contract from the ordinary screen, completed one shared siege and each received one payout. Other contract types and two-PC testing remain open. |

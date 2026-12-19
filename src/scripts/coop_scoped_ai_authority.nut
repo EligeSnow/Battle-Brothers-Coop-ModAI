@@ -1,0 +1,86 @@
+// Ordered scoped AI journal. Host records stock outcomes; the guest only projects them.
+// The transport and native projection adapters must validate their own event payloads.
+this.coop_scoped_ai_authority <- {
+    m={Role=null, Key=null, Next=1, Pending=null, Last=null, Failed=false, End=false},
+
+    function token(v,limit)
+    {
+        if(typeof v!="string" || v.len()<1 || v.len()>limit) return false;
+        foreach(c in v)
+            if(!((c>=48 && c<=57)||(c>=65 && c<=90)||(c>=97 && c<=122)||c==45||c==95)) return false;
+        return true;
+    },
+
+    function setup(role,session,battle,epoch,enemy)
+    {
+        if(this.m.Role!=null || (role!="party_A" && role!="party_B") ||
+            !this.token(session,48) || !this.token(battle,48) || !this.token(epoch,6) ||
+            typeof enemy!="integer" || enemy<1 || enemy>64) return false;
+        foreach(c in epoch)if(c<48||c>57)return false;
+        local n=epoch.tointeger();
+        if(n<1 || n.tostring()!=epoch) return false;
+        this.m.Role=role;
+        this.m.Key="AIA1;"+session+";"+battle+";"+epoch+";"+enemy+";";
+        return true;
+    },
+
+    function payload(p)
+    {
+        if(typeof p!="string" || p.len()<1 || p.len()>1024) return false;
+        // An event is one bounded ASCII record, not another transport message.
+        foreach(c in p)
+            if(c<32 || c>126 || c==59) return false;
+        return true;
+    },
+
+    function kind(k){ return k=="move" || k=="skill" || k=="finish"; },
+
+    function hostRecord(kind,payload)
+    {
+        local m=this.m;
+        if(m.Role!="party_A" || m.Failed || m.End || m.Pending!=null ||
+           m.Next>256 || !this.kind(kind) || !this.payload(payload)) return null;
+        local wire=m.Key+m.Next+";"+kind+";"+payload;
+        m.Pending={Ordinal=m.Next,Kind=kind,Wire=wire};
+        return wire;
+    },
+
+    function hostAck(wire)
+    {
+        local m=this.m;
+        if(m.Role!="party_A" || m.Failed || m.Pending==null || wire!=m.Pending.Wire) return false;
+        m.End=m.Pending.Kind=="finish";
+        ++m.Next;
+        m.Pending=null;
+        return true;
+    },
+
+    function guestApply(wire,apply)
+    {
+        local m=this.m;
+        if(m.Role!="party_B" || m.Failed || typeof apply!="function" ||
+            typeof wire!="string" || wire.len()>1170 || wire.find(m.Key)!=0) return "REJECT";
+        if(m.Last==wire) return "DUPLICATE";
+        if(m.End || m.Next>256) return "REJECT";
+        local expected=m.Key+m.Next+";";
+        if(wire.find(expected)!=0) return "REJECT";
+        local rest=wire.slice(expected.len());
+        local i=rest.find(";");
+        if(i==null) return "REJECT";
+        local kind=rest.slice(0,i), payload=rest.slice(i+1);
+        if(!this.kind(kind) || !this.payload(payload)) return "REJECT";
+        // Never allow retries after a projection could have partially mutated stock state.
+        m.Failed=true;
+        if(apply(kind,payload)!=true) return "PROJECTION_FAILED";
+        m.Last=wire;
+        ++m.Next;
+        m.End=kind=="finish";
+        m.Failed=false;
+        return "APPLIED";
+    },
+
+    function canRelease()
+    {
+        return this.m.End && !this.m.Failed && this.m.Pending==null;
+    }
+};

@@ -9,17 +9,83 @@ param(
     [switch]$ScopedMixedPreview,
     [switch]$ScopedV9WanderersPilot,
     [switch]$ScopedV9DeparturePilot,
+    [switch]$ScopedV9BagPreview,
+    [switch]$ScopedV9StockAbilityPreview,
+    [switch]$ScopedV9CalendarPreview,
+    [switch]$ScopedV9SharedSpeedPreview,
+    [switch]$ScopedV9DirectGearPreview,
+    [string]$ReviewedBattleBaselineDirectory,
+    [switch]$ScopedV9NetAiPreview,
+    [switch]$ScopedV9DirectAiPreview,
     [switch]$ScopedV9LiveCandidate,
     [switch]$ScopedV9PlayerPreview
 )
 $ErrorActionPreference='Stop'
 if($ScopedV9PlayerPreview){$ScopedV9LiveCandidate=$true}
 if($ScopedV9LiveCandidate){$ScopedV9WanderersPilot=$true}
+if($ScopedV9CalendarPreview -and (!$ScopedV9LiveCandidate -or $ScopedV9PlayerPreview)){
+    throw 'Calendar preview is an isolated QA Setup only.'
+}
+if($ScopedV9DirectGearPreview -and (!$ScopedV9SharedSpeedPreview -or !$ScopedV9StockAbilityPreview -or !$ScopedV9DirectAiPreview -or $ScopedV9PlayerPreview)){
+    throw 'Dagger and warhammer preview requires an isolated shared-speed stock-ability QA package.'
+}
+if($ScopedV9SharedSpeedPreview -and (!$ScopedV9CalendarPreview -or $ScopedV9PlayerPreview)){
+    throw 'Shared speed pilot is an opt-in isolated calendar QA package only.'
+}
+if($ScopedV9StockAbilityPreview -and (!$ScopedV9BagPreview -or !$ScopedV9LiveCandidate -or $ScopedV9PlayerPreview)){
+    throw 'Stock ability preview is an isolated QA Setup only and requires the bag candidate.'
+}
+if($ScopedV9DirectAiPreview -and (!$ScopedV9NetAiPreview -or $ScopedV9PlayerPreview)){
+    throw 'Stock direct AI skill timing is an opt-in isolated QA feature'
+}
+if($ScopedV9NetAiPreview -and (!$ScopedV9StockAbilityPreview -or $ScopedV9PlayerPreview)){
+    throw 'Net AI preview is an isolated QA Setup only and requires the opt-in stock ability preview.'
+}
+if($ScopedV9BagPreview -and (!$ScopedV9LiveCandidate -or $ScopedV9PlayerPreview)){
+    throw 'Bag preview is a disposable installed QA build only.'
+}
 if($ScopedV9WanderersPilot -or $ScopedV9DeparturePilot){$ScopedMixedPreview=$true}
 if($ScopedMixedPreview){$ScopedResumePreview=$true}
 if($ScopedResumePreview){$ScopedPreview=$true}
 $layout=& (Join-Path $PSScriptRoot 'get_bbcoop_layout_qa.ps1')
 $root=$layout.Build
+$battleOverrides=@{}
+if($ScopedV9SharedSpeedPreview){
+    if(!$ReviewedBattleBaselineDirectory){throw 'Use the byte-pinned prior tactical modules for a speed-only candidate.'}
+    $base=Get-Item -LiteralPath (Resolve-Path -LiteralPath $ReviewedBattleBaselineDirectory).ProviderPath
+    $relRoot=Join-Path $root 'setup-verify'
+    if(!$base.PSIsContainer -or $base.Name -cne 'scripts' -or $base.Parent.Name -cne 'src' -or
+        $base.Parent.Parent.Name -cne 'coop-campaign-1.5.0.15' -or $base.Parent.Parent.Parent.Name -cne 'local' -or
+        $base.Parent.Parent.Parent.Parent.Name -cnotmatch '^pkg-[a-f0-9]{15}$' -or
+        $base.Parent.Parent.Parent.Parent.Parent.FullName -cne $relRoot){throw 'Unexpected scoped baseline extraction'}
+    $pinned=@{
+       'coop_scoped_action_channel.nut'='2754786C4F16A53E5C50F42651AE2EDC073BB8C2874EDA00A0544B341747480F'
+       'coop_scoped_melee_order.nut'='1892F928B3B324B597A4CD346B99C2803A5D419D3000545246DA6BA1973A6F0A'
+       'coop_scoped_player_controls.nut'='AC1BACF6E57F20A67C6AF3DDEE9C69BB762A4AD7ED3DD9BCBC882C5609868AD7'
+    }
+    foreach($name in $pinned.Keys){
+        $pin=Get-Item -LiteralPath (Join-Path $base.FullName $name)
+        for($n=$pin;$n;$n=if($n -is [IO.FileInfo]){$n.Directory}else{$n.Parent}){
+            if($n.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected pinned battle script'}
+        }
+        if($pin.PSIsContainer -or (Get-FileHash -LiteralPath $pin.FullName).Hash -cne $pinned[$name]){
+            throw 'Pinned reviewed tactical source changed'
+        }
+        if(!$ScopedV9DirectGearPreview){$battleOverrides[('src\scripts\'+$name)]=$pin.FullName}
+    }
+    if($ScopedV9DirectGearPreview){
+        $gearPins=@{
+            'coop_scoped_action_channel.nut'='7A16DD109CD9BB719E4628A5F06D159A0237DE6E77C7D06BBE1DFD8F68124B2D'
+            'coop_scoped_melee_order.nut'='C524F981407153B438A19C2E604A6C885A5B3A407F939C980972E1859892EF4A'
+            'coop_scoped_player_controls.nut'='A500BAD1C9FE1571654CB083F79A5C4418EAA5C41FAB1B10278AC86E88D98399'
+            'coop_scoped_direct_weapon_proof.nut'='EB8F5E6F69CD3AC6F82EC1C7AD70AAC5E5B7B484F9361908519A5BB598A376DA'
+        }
+        foreach($name in $gearPins.Keys){
+            $file=Join-Path $PSScriptRoot ('src\scripts\'+$name)
+            if((Get-FileHash -LiteralPath $file).Hash -cne $gearPins[$name]){throw 'Reviewed direct gear source changed.'}
+        }
+    }
+}elseif($ReviewedBattleBaselineDirectory){throw 'Do not use the speed-only override in another package.'}
 $rn=Get-Item -LiteralPath $Recipe
 $nd=Get-Item -LiteralPath $NativeDirectory
 if($rn.DirectoryName -cne $root -or $rn.Name -cnotmatch '^overlay-recipe-[a-f0-9]{32}\.json$' -or
@@ -58,6 +124,16 @@ function Add-PayloadFile([string]$AbsolutePath,[string]$Inside) {
     if($relative -cnotmatch '^(?:[A-Za-z0-9_][A-Za-z0-9_. -]*/)*[A-Za-z0-9_][A-Za-z0-9_. -]*$' -or
        $file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
        !$seen.Add($relative)){throw 'Unexpected file in package inventory.'}
+    if ($relative -match '(?i)(?:^|/)(?:test_bbcoop_(?:weapon_bench_overlay|world_resource_(?:observation_overlay|runtime_pair)|candidate_pair|secondary_native_role_overlay|live_wanderers_observation_overlay|host_defense_actual_contact_overlay|host_defense_hook_overlay|host_solo_defense_overlay|crossbow_first_role|crossbow_hotbar_role_overlay)_qa[.]ps1|coop_(?:weapon_bench|world_resource_observation)_qa[.]nut)$') {
+        throw 'Disposable battle and resource tests cannot ship in Setup.'
+    }
+    if($relative -match '(?i)(?:^|/)(?:test_bbcoop_(?:footwork_role|camera_wheel_role|world_click_role|shared_speed_role|neutral_solo_field|direct_weapon_role)_overlay_qa[.]ps1|coop_scoped_footwork_order(?:_test)?[.]nut)$'){
+        throw 'Optional gameplay probes and incomplete Footwork are excluded from Setup.'
+    }
+    if ($relative -match '(?i)[.]nut$' -and
+        [IO.File]::ReadAllText($file.FullName) -match 'BB_COOP_WEAPON_BENCH_SETUP|BB_COOP_QA_SOUND_MUTED|COOP_RESOURCE_QA_STOCK_DIALOG|BB_COOP_SECONDARY_NATIVE_PASS') {
+        throw 'The normal campaign overlay cannot contain a disposable test hook.'
+    }
     if($relative -like 'runtime/*'){
         $verified=$published.GetEntry($relative.Substring('runtime/'.Length))
         if(!$verified -or $verified.Length -ne $file.Length){throw 'PowerShell file absent from the pinned release.'}
@@ -115,6 +191,29 @@ try{
                 'apply_bbcoop_overlay_recipe_qa.ps1','get_bbcoop_setup_tools_qa.ps1',
                 'assemble_bbcoop_owned_install_qa.ps1','prepare_bbcoop_install_qa.ps1','SETUP.md')
     $recipePlan=Get-Content -Raw -LiteralPath $rn.FullName|ConvertFrom-Json -AsHashtable
+    $netSources=@{
+        'scripts/ai/tactical/agent.nut'='47944039ad3b2b756fa1435c30b0d1fdd67510b1d8755988153a48ba3fd0aa0d';
+        'scripts/skills/actives/break_free_skill.nut'='3a2c3f6218772b641a093e6afcfdca4b29daff31ea2345442f0113b768efe6dc'
+    }
+    foreach($layer in $recipePlan.overlays.Keys){
+        $direct='scripts/skills/skill.nut'
+        $directRef=$recipePlan.overlays[$layer][$direct]
+        $allowDirect=$ScopedV9DirectAiPreview -and $layer -cin @('campaign-variable-roster-mod','campaign-result-rejoin-mod')
+        if($allowDirect){
+            if($null -eq $directRef -or $directRef.from[0] -cne 'game' -or $directRef.from[1] -cne $direct -or
+               $directRef.sha256 -cne 'b77157e8104724a17390062c9363990d5393fae601023e608c2fa0f1c9c73914'){
+                throw 'Wrong exact direct AI recipe for the tested layer'
+            }
+        }elseif($null -ne $directRef){throw 'Unrequested direct AI stock script in the package recipe'}
+        foreach($stockScript in $netSources.Keys){
+            $ref=$recipePlan.overlays[$layer][$stockScript]
+            $allowed=$ScopedV9NetAiPreview -and $layer -cin @('campaign-variable-roster-mod','campaign-result-rejoin-mod')
+            if($allowed){
+                if($null -eq $ref -or $ref.from[0] -cne 'game' -or $ref.from[1] -cne $stockScript -or
+                   $ref.sha256 -cne $netSources[$stockScript]){throw 'Wrong exact Net AI recipe for the opted-in layer'}
+            } elseif($null -ne $ref){throw 'A Net AI stock edit appeared outside the opted-in recipe'}
+        }
+    }
     foreach($overlay in $recipePlan.overlays.Values){
         foreach($row in $overlay.Values){
             if($row.from[0] -cne 'project'){continue}
@@ -148,6 +247,51 @@ try{
         [IO.File]::WriteAllText($depart,'BB-COOP-SCOPED-V9-DEPARTURE-1',[Text.Encoding]::ASCII)
         Add-PayloadFile $depart ($project+'scoped-v9-departure.marker')
     }
+    if($ScopedV9BagPreview){
+        $bag=Join-Path $stage 'scoped-v9-bag-preview.marker'
+        [IO.File]::WriteAllText($bag,'BB-COOP-SCOPED-V9-BAG-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $bag ($project+'scoped-v9-bag-preview.marker')
+        $scripts+=@('stage_bbcoop_scoped_bag_preview.ps1','src\scripts\coop_inventory_bag_address.nut',
+            'src\scripts\coop_tactical_stock_perks.nut','src\scripts\coop_scoped_bandage_order.nut',
+            'src\scripts\coop_bandage_evidence.nut')
+    }
+    if($ScopedV9StockAbilityPreview){
+        $mark=Join-Path $stage 'scoped-v9-stock-ability-preview.marker'
+        [IO.File]::WriteAllText($mark,'BB-COOP-STOCK-ABILITY-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $mark ($project+'scoped-v9-stock-ability-preview.marker')
+        $scripts+=@('stage_bbcoop_stock_ability_preview.ps1','src\scripts\coop_scoped_throw_net_order.nut')
+    }
+    if($ScopedV9DirectGearPreview){
+        $gearMarker=Join-Path $stage 'scoped-v9-direct-gear-preview.marker'
+        [IO.File]::WriteAllText($gearMarker,'BB-COOP-DIRECT-GEAR-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $gearMarker ($project+'scoped-v9-direct-gear-preview.marker')
+        $scripts+='src\scripts\coop_scoped_direct_weapon_proof.nut'
+    }
+    if($ScopedV9NetAiPreview){
+        $netMarker=Join-Path $stage 'scoped-v9-net-ai-preview.marker'
+        [IO.File]::WriteAllText($netMarker,'BB-COOP-SCOPED-V9-NET-AI-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $netMarker ($project+'scoped-v9-net-ai-preview.marker')
+        $scripts+='stage_bbcoop_stock_net_rng_preview.ps1'
+    }
+    if($ScopedV9DirectAiPreview){
+        $directMarker=Join-Path $stage 'scoped-v9-direct-ai-preview.marker'
+        [IO.File]::WriteAllText($directMarker,'BB-COOP-SCOPED-V9-DIRECT-AI-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $directMarker ($project+'scoped-v9-direct-ai-preview.marker')
+        $scripts+='src\scripts\coop_scoped_ai_rhythm.nut'
+    }
+    if($ScopedV9SharedSpeedPreview){
+        $speedMarker=Join-Path $stage 'scoped-v9-shared-speed.marker'
+        [IO.File]::WriteAllText($speedMarker,'BB-COOP-SHARED-SPEED-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $speedMarker ($project+'scoped-v9-shared-speed.marker')
+        $scripts+=@('stage_bbcoop_shared_speed_role_qa.ps1')
+    }
+    if($ScopedV9CalendarPreview){
+        $mark=Join-Path $stage 'scoped-v9-calendar-preview.marker'
+        [IO.File]::WriteAllText($mark,'BB-COOP-CALENDAR-QA-1',[Text.Encoding]::ASCII)
+        Add-PayloadFile $mark ($project+'scoped-v9-calendar-preview.marker')
+        $scripts+=@('stage_bbcoop_calendar_preview.ps1','src\scripts\coop_world_calendar_channel.nut',
+            'src\scripts\coop_world_calendar_sample.nut','src\scripts\coop_world_calendar_reconciler.nut')
+    }
     if($ScopedV9WanderersPilot){
         $wanderers=Join-Path $stage 'scoped-v9-wanderers.marker'
         [IO.File]::WriteAllText($wanderers,'BB-COOP-SCOPED-V9-WANDERERS-1',[Text.Encoding]::ASCII)
@@ -164,7 +308,7 @@ try{
             Add-PayloadFile $playerMarker ($project+'scoped-v9-player-preview.marker')
         }
         $v9=@(& (Join-Path $PSScriptRoot 'get_bbcoop_v9_live_files.ps1') -ForSetup)
-        if($v9.Count -ne 57 -or @($v9 | Sort-Object -Unique).Count -ne 57){throw 'Unexpected authored layer inventory.'}
+        if($v9.Count -ne 58 -or @($v9 | Sort-Object -Unique).Count -ne 58 -or 'stage_bbcoop_world_role_hud.ps1' -cnotin $v9){throw 'Unexpected authored layer inventory.'}
         $scripts+=$v9
     }
     $scripts=@($scripts | Sort-Object -Unique)
@@ -173,7 +317,8 @@ try{
            (!$ScopedV9LiveCandidate -or $rel -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut')){
             throw 'Unexpected setup source path.'
         }
-        Add-PayloadFile (Join-Path $PSScriptRoot $rel) ($project+$rel)
+        $selected=if($battleOverrides.ContainsKey($rel)){$battleOverrides[$rel]}else{Join-Path $PSScriptRoot $rel}
+        Add-PayloadFile $selected ($project+$rel)
     }
     $plan=Get-Content -Raw -LiteralPath (Join-Path $nd.FullName 'manifest.json')|ConvertFrom-Json
     $natives=@('bb-coop-bridge.dll','bb-coop-launcher.exe','bb-coop-desktop-check.exe','bb-coop-bootstrap-wire-qa.exe',

@@ -108,7 +108,7 @@ if($liveStage){
     if(!(Test-Path -LiteralPath $mixedMarker -PathType Leaf)){throw 'Live v9 requires the scoped baseline.'}
     $list=Join-Path $PSScriptRoot 'get_bbcoop_v9_live_files.ps1'
     $inventory=@(& $list)
-    if($inventory.Count -ne 57 -or @($inventory | Sort-Object -Unique).Count -ne 57){
+    if($inventory.Count -ne 58 -or @($inventory | Sort-Object -Unique).Count -ne 58 -or 'stage_bbcoop_world_role_hud.ps1' -cnotin $inventory){
         throw 'Unexpected v9 authored payload inventory.'
     }
     foreach($rel in $inventory){

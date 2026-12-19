@@ -39,7 +39,7 @@ $entries=@(foreach($row in @($p.files)){
     @{File=$f.FullName;Path=('native/'+$row.file);Hash=$row.sha256.ToLowerInvariant()}
 })
 $files=@(& (Join-Path $project.FullName 'get_bbcoop_v9_live_files.ps1') -ForSetup)
-if($files.Count -ne 57){throw 'Unexpected authored layer file count.'}
+if($files.Count -ne 58 -or @($files | Sort-Object -Unique).Count -ne 58 -or 'stage_bbcoop_world_role_hud.ps1' -cnotin $files){throw 'Unexpected authored layer file count.'}
 $entries+=@(foreach($rel in $files){
     if(($rel -cnotmatch '^(?:src\\scripts\\)?[A-Za-z0-9_-]+[.](?:nut|ps1)$' -and
         $rel -cne 'src\scripts\scenarios\tactical\coop_location_siege_scene.nut') -or

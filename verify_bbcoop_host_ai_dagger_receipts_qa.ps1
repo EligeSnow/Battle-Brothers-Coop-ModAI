@@ -8,9 +8,9 @@ function ReadPilot($path,$role){
     $file=Join-Path $d.FullName 'profile\Documents\Battle Brothers\log.html'
     $f=[IO.File]::Open($file,'Open','Read','ReadWrite')
     try{$sr=[IO.StreamReader]::new($f);$h=$sr.ReadToEnd()}finally{$f.Dispose()}
-    $turns=@([regex]::Matches($h,"BB_COOP_HOST_AI_DAGGER_TURN_CONFIRMED role=party_$role epoch=([0-9]+) steps=([1-8])(?=<)") | Select-Object -First $Turns)
-    if($turns.Count -ne $Turns){throw "Expected $Turns confirmed dagger turns on $role; recorded $($turns.Count)"}
-    foreach($turn in $turns){
+    $foundTurns=@([regex]::Matches($h,"BB_COOP_HOST_AI_DAGGER_TURN_CONFIRMED role=party_$role epoch=([0-9]+) steps=([1-8])(?=<)") | Select-Object -First $Turns)
+    if($foundTurns.Count -ne $Turns){throw "Expected $Turns confirmed dagger turns on $role; recorded $($foundTurns.Count)"}
+    foreach($turn in $foundTurns){
     $epoch=$turn.Groups[1].Value
     $steps=[int]$turn.Groups[2].Value
     $kind=if($role -ceq 'A'){'CAPTURE'}else{'REPLAY'}

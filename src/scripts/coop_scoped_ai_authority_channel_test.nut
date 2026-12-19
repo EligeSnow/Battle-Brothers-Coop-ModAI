@@ -34,4 +34,16 @@ must(badHost.hostQueue("skill","actives.stab,miss",4,12,218) && badHost.hostPoll
 local caught=false;
 try{badGuest.guestPoll(s,project);}catch(e){caught=e=="scoped-ai-projection-PROJECTION_FAILED";}
 must(caught && s.reply=="UNAVAILABLE" && !badGuest.canRelease() && !badHost.canRelease(),"mismatch cannot be acknowledged");
+local mover=port("party_A"), replica=port("party_B"), begins=0, ticks=0;
+local beginMove=function(k,p)
+{
+    if(k!="move"||p!="4,5>4,6")throw "wrong native command";
+    ++begins;
+    return {Poll=function(){++ticks;return ticks<2?null:{AP=2,Fat=14,Stamp=562};}};
+};
+must(mover.hostQueue("move","4,5>4,6",2,14,562)&&mover.hostPoll(s)=="WAIT_DELIVERY","queue native move");
+must(replica.guestPoll(s,beginMove)=="WAIT_NATIVE"&&mover.hostPoll(s)=="WAIT_PROJECTION","no move ack on start");
+must(replica.guestPoll(s,beginMove)=="WAIT_NATIVE"&&mover.hostPoll(s)=="WAIT_PROJECTION","no move ack during animation");
+must(replica.guestPoll(s,beginMove)=="APPLIED"&&mover.hostPoll(s)=="CONFIRMED"&&begins==1&&ticks==2,
+    "native move acknowledged exactly once after arrival");
 print("BB_COOP_HOST_AI_NATIVE_CHANNEL_MODEL=PASS\n");

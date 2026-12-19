@@ -1,6 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Mod,[switch]$WeaponButtons,[switch]$KitButtons,[switch]$LargeTeam)
+param([Parameter(Mandatory)][string]$Mod,[switch]$WeaponButtons,[switch]$KitButtons,[switch]$LargeTeam,[switch]$HostDaggerAuthority)
 $ErrorActionPreference='Stop'
+if($HostDaggerAuthority -and !$LargeTeam){throw 'Use the isolated large battle.'}
 if($LargeTeam){$KitButtons=$true}
 if($KitButtons){$WeaponButtons=$true}
 & (Join-Path $PSScriptRoot 'test_bbcoop_extended_stances_role_overlay_qa.ps1') -Mod $Mod -GuestAuthor -FromPacked -BothRoleTransport
@@ -253,7 +254,7 @@ $move=@"
 								local distance=own.getDistanceTo(tile), candidate=null;
 "@
 $t=Exact $t $move $move.Replace('if (!sent)','if (!sent && (allStances || weaponApproach))')
-if($LargeTeam){
+if($LargeTeam -and !$HostDaggerAuthority){
     $native='local outcome=routed ? null : state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),'
     $benchAI=@"
                     // Player-button verification in this disposable arena:
@@ -271,8 +272,82 @@ if($LargeTeam){
     $w="this.logInfo(""BB_COOP_BATCH_SPAWN_READY role=""+state.Role+"" friendly=16 enemy=16"");"
     $t=Exact $t $w ($w+[char]10+'                this.logInfo("BB_COOP_ROLE_BUTTONS_TARGETS_PASSIVE role="+state.Role);')
 }
+if($HostDaggerAuthority){
+    $flags=Get-Item -LiteralPath (Join-Path $r.FullName 'scripts\config\coop_qa_autostart.nut')
+    if(([IO.File]::ReadAllText($flags.FullName)).Contains('CoopHostDaggerAuthorityPilot')){throw 'Dagger pilot is already staged'}
+    foreach($n in 'coop_scoped_ai_authority.nut','coop_scoped_ai_authority_channel.nut','coop_scoped_ai_dagger_replay.nut','coop_scoped_ai_dagger_pilot.nut','coop_scoped_ai_turn.nut'){
+        $srcModule=Get-Item -LiteralPath (Join-Path $PSScriptRoot ('src\scripts\'+$n))
+        $dst=Join-Path $r.FullName ('scripts\'+$n)
+        foreach($z in @($srcModule,(Get-Item -LiteralPath $dst -ErrorAction SilentlyContinue),$flags)){
+            for($v=$z;$v;$v=if($v -is [IO.FileInfo]){$v.Directory}else{$v.Parent}){
+                if($v.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected dagger pilot module'}
+            }
+        }
+        [IO.File]::Copy($srcModule.FullName,$dst,($n -ceq 'coop_scoped_ai_turn.nut'))
+    }
+    [IO.File]::AppendAllText($flags.FullName,[Environment]::NewLine+'this.getroottable().CoopHostDaggerAuthorityPilot <- true;'+[Environment]::NewLine)
+}
 $live='if (state.Noted && "Driver" in state && !("PreviewError" in state))'
 $t=Exact $t $live ('if ("RoleButtonsComplete" in state) return;' + [char]10 + $live)
+if($HostDaggerAuthority){
+    $actorLine='local actor=this.Tactical.TurnSequenceBar.getActiveEntity();'
+    $notedLine='if (!state.Noted && actor != null)'
+    $firstSlot=$actorLine+[char]10+"`t`t`t"+$notedLine
+    $recoverSlot=@'
+            // Test-only recovery of the stock first-slot UI callback.
+            // Never fabricate a turn or acknowledge an actor not in the native queue.
+            if (actor==null && !state.Noted && !this.isInLoadingScreen() && !this.World.State.isVisible())
+            {
+                local bar=this.Tactical.TurnSequenceBar, queue=bar.getCurrentEntities();
+                if (bar.m.IsLocked && queue.len()>0 && this.Time.getRound()==1)
+                {
+                    if (!("DaggerFirstSlotAt" in state)) state.DaggerFirstSlotAt <- this.Time.getRealTimeF();
+                    if (this.Time.getRealTimeF()-state.DaggerFirstSlotAt>=5.0 && !("DaggerFirstSlotRecovered" in state))
+                    {
+                        local first=queue[0], matches=0;
+                        if(first==null || !first.isAlive() || !first.isPlacedOnMap() || !first.isPlayerControlled())
+                            throw "BB_COOP_DAGGER_FIRST_SLOT_INVALID";
+                        foreach(row in this.m.Scenario.getQARows())
+                            if(row.Company=="party_A" && row.Actor.getID()==first.getID())++matches;
+                        if(matches!=1)throw "BB_COOP_DAGGER_FIRST_SLOT_ROLE_INVALID";
+                        bar.onEntityEnteredFirstSlotFully(first.getID());
+                        actor=bar.getActiveEntity();
+                        if(actor==null || actor.getID()!=first.getID())throw "BB_COOP_DAGGER_FIRST_SLOT_LOCKED";
+                        state.DaggerFirstSlotRecovered <- true;
+                        this.logInfo("BB_COOP_HOST_AI_DAGGER_FIRST_SLOT_RECOVERED role="+state.Role);
+                    }
+                }
+            }
+'@
+    $t=Exact $t $firstSlot ($actorLine+[char]10+$recoverSlot+[char]10+"`t`t`t"+$notedLine)
+    $readyLine=$live+[char]10+"`t`t`t{"
+    $gate=@'
+                if (!("DaggerRoleReady" in state))
+                {
+                    if (!("DaggerReadyAt" in state)) state.DaggerReadyAt <- this.Time.getRealTimeF();
+                    local ready="TA1;seed="+root.coopNativeSessionSeed()+";battle="+state.Encounter+
+                        ";epoch=1;company=party_B;slot=1;nonce=16382;kind=ai-receipt;ap=0;fat=0;stamp=63051";
+                    if(state.Role=="party_B")
+                    {
+                        if(root.coopNativePublishGuestTactical(ready)!="QUEUED")return;
+                    }
+                    else
+                    {
+                        local msg=root.coopNativeTakeGuestTactical();
+                        if(msg=="UNAVAILABLE")
+                        {
+                            if(this.Time.getRealTimeF()-state.DaggerReadyAt>60.0)
+                                throw "BB_COOP_DAGGER_GUEST_TACTICAL_READY_TIMEOUT";
+                            return;
+                        }
+                        if(msg!=ready)throw "BB_COOP_DAGGER_GUEST_READY_BAD_MESSAGE";
+                    }
+                    state.DaggerRoleReady <- true;
+                    this.logInfo("BB_COOP_HOST_AI_DAGGER_PAIR_READY role="+state.Role);
+                }
+'@
+    $t=Exact $t $readyLine ($readyLine+[char]10+$gate)
+}
 [IO.File]::Copy($src.FullName,(Join-Path $r.FullName 'scripts\coop_weapon_bench_qa.nut'),$false)
 [IO.File]::WriteAllText($f.FullName,$t)
 if($LargeTeam){

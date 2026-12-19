@@ -1,7 +1,7 @@
 // Ordered scoped AI journal. Host records stock outcomes; the guest only projects them.
 // The transport and native projection adapters must validate their own event payloads.
 this.coop_scoped_ai_authority <- {
-    m={Role=null, Key=null, Next=1, Pending=null, Last=null, Failed=false, End=false},
+    m={Role=null, Key=null, Next=1, Pending=null, Last=null, Applying=null, Failed=false, End=false},
 
     function token(v,limit)
     {
@@ -26,14 +26,14 @@ this.coop_scoped_ai_authority <- {
 
     function payload(p)
     {
-        if(typeof p!="string" || p.len()<1 || p.len()>1024) return false;
+        if(typeof p!="string" || p.len()<1 || p.len()>8192) return false;
         // An event is one bounded ASCII record, not another transport message.
         foreach(c in p)
             if(c<32 || c>126 || c==59) return false;
         return true;
     },
 
-    function kind(k){ return k=="move" || k=="skill" || k=="finish"; },
+    function kind(k){ return k=="move" || k=="skill" || k=="riposte" || k=="finish"; },
 
     function hostRecord(kind,payload)
     {
@@ -55,11 +55,11 @@ this.coop_scoped_ai_authority <- {
         return true;
     },
 
-    function guestApply(wire,apply)
+    function guestBegin(wire)
     {
         local m=this.m;
-        if(m.Role!="party_B" || m.Failed || typeof apply!="function" ||
-            typeof wire!="string" || wire.len()>1170 || wire.find(m.Key)!=0) return "REJECT";
+        if(m.Role!="party_B" || m.Failed || m.Applying!=null ||
+            typeof wire!="string" || wire.len()>8400 || wire.find(m.Key)!=0) return "REJECT";
         if(m.Last==wire) return "DUPLICATE";
         if(m.End || m.Next>256) return "REJECT";
         local expected=m.Key+m.Next+";";
@@ -69,14 +69,31 @@ this.coop_scoped_ai_authority <- {
         if(i==null) return "REJECT";
         local kind=rest.slice(0,i), payload=rest.slice(i+1);
         if(!this.kind(kind) || !this.payload(payload)) return "REJECT";
-        // Never allow retries after a projection could have partially mutated stock state.
+        // A running native operation cannot be replayed or overlapped.
         m.Failed=true;
-        if(apply(kind,payload)!=true) return "PROJECTION_FAILED";
-        m.Last=wire;
+        m.Applying={Wire=wire,Kind=kind,Payload=payload,Ordinal=m.Next};
+        return m.Applying;
+    },
+
+    function guestFinish(ticket,ok)
+    {
+        local m=this.m;
+        if(m.Applying==null || ticket!=m.Applying || !m.Failed)return "REJECT";
+        m.Applying=null;
+        if(ok!=true)return "PROJECTION_FAILED";
+        m.Last=ticket.Wire;
         ++m.Next;
-        m.End=kind=="finish";
+        m.End=ticket.Kind=="finish";
         m.Failed=false;
         return "APPLIED";
+    },
+
+    function guestApply(wire,apply)
+    {
+        if(typeof apply!="function")return "REJECT";
+        local ticket=this.guestBegin(wire);
+        if(typeof ticket!="table")return ticket;
+        return this.guestFinish(ticket,apply(ticket.Kind,ticket.Payload)==true);
     },
 
     function canRelease()

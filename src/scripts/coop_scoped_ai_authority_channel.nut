@@ -2,7 +2,7 @@
 // A bridge delivery ack alone never lets the host advance: the guest must
 // project the event and report the matching live AP, fatigue and state stamp.
 this.coop_scoped_ai_authority_channel <- {
-    m={Journal=null,Head=null,Pending=null,GuestAck=null,ReleaseRev=null,Released=false},
+    m={Journal=null,Head=null,Pending=null,GuestAck=null,Projection=null,ReleaseRev=null,Released=false},
     function digits(v,max)
     {
         if(typeof v!="string" || v.len()<1 || v.len()>max ||
@@ -58,46 +58,69 @@ this.coop_scoped_ai_authority_channel <- {
         this.m.Pending=null;
         return "CONFIRMED";
     },
-    function guestPoll(root,apply)
+    function unpack(p)
+    {
+        local fields=[], at=0;
+        for(local n=0;n<3;++n)
+        {
+            local i=p.find(",",at);
+            if(i==null)return null;
+            local number=p.slice(at,i);
+            if(!this.digits(number,5))return null;
+            fields.push(number.tointeger());
+            at=i+1;
+        }
+        if(at>=p.len() || !this.limits(fields[0],fields[1],fields[2]))return null;
+        return {AP=fields[0],Fat=fields[1],Stamp=fields[2],Payload=p.slice(at)};
+    },
+
+    function finishProjection(ticket,expected,actual)
     {
         local j=this.m.Journal;
+        local same=typeof actual=="table" && "AP" in actual && "Fat" in actual && "Stamp" in actual &&
+            actual.AP==expected.AP && actual.Fat==expected.Fat && actual.Stamp==expected.Stamp;
+        local result=j.guestFinish(ticket,same);
+        if(result!="APPLIED")throw "scoped-ai-projection-"+result;
+        this.m.GuestAck=this.ack(ticket.Ordinal,actual.AP,actual.Fat,actual.Stamp);
+    },
+
+    function guestPoll(root,apply)
+    {
+        local m=this.m,j=m.Journal;
         if(j==null || j.m.Role!="party_B" || typeof apply!="function")throw "scoped-ai-no-projector";
-        if(this.m.GuestAck==null)
+        if(m.Projection!=null)
+        {
+            local p=m.Projection, value=p.Poll();
+            if(value==null)return "WAIT_NATIVE";
+            m.Projection=null;
+            this.finishProjection(p.Ticket,p.Expected,value);
+        }
+        else if(m.GuestAck==null)
         {
             local packet=root.coopNativeNextNpcEntityStream();
             if(packet=="UNAVAILABLE")return "WAIT_EVENT";
             local prefix="NPSB1;rev=0;";
             if(packet.find(prefix)!=0)throw "scoped-ai-unexpected-event";
-            local receipt=null, ordinal=j.m.Next;
-            local result=j.guestApply(packet.slice(prefix.len()),function(k,p){
-                local fields=[], at=0;
-                for(local n=0;n<3;++n)
-                {
-                    local i=p.find(",",at);
-                    if(i==null)return false;
-                    local number=p.slice(at,i);
-                    if(!this.digits(number,5))return false;
-                    fields.push(number.tointeger());
-                    at=i+1;
-                }
-                if(at>=p.len() || !this.limits(fields[0],fields[1],fields[2]))return false;
-                local actual=apply(k,p.slice(at));
-                if(typeof actual!="table" || !("AP" in actual) || !("Fat" in actual) || !("Stamp" in actual) ||
-                    actual.AP!=fields[0] || actual.Fat!=fields[1] || actual.Stamp!=fields[2])return false;
-                receipt=this.ack(ordinal,actual.AP,actual.Fat,actual.Stamp);
-                return true;
-            }.bindenv(this));
-            if(result!="APPLIED" || receipt==null)throw "scoped-ai-projection-"+result;
-            this.m.GuestAck=receipt;
+            local ticket=j.guestBegin(packet.slice(prefix.len()));
+            if(typeof ticket!="table")throw "scoped-ai-projection-"+ticket;
+            local expected=this.unpack(ticket.Payload);
+            if(expected==null)throw "scoped-ai-malformed-result";
+            local actual=apply(ticket.Kind,expected.Payload);
+            if(typeof actual=="table"&&"Poll" in actual&&typeof actual.Poll=="function")
+            {
+                m.Projection={Ticket=ticket,Expected=expected,Poll=actual.Poll};
+                return "WAIT_NATIVE";
+            }
+            this.finishProjection(ticket,expected,actual);
         }
-        if(root.coopNativePublishGuestTactical(this.m.GuestAck)!="QUEUED")return "WAIT_ACK";
-        this.m.GuestAck=null;
+        if(root.coopNativePublishGuestTactical(m.GuestAck)!="QUEUED")return "WAIT_ACK";
+        m.GuestAck=null;
         return "APPLIED";
     },
     function readyToRelease()
     {
         return this.m.Journal!=null && this.m.Journal.canRelease() &&
-               this.m.Pending==null && this.m.GuestAck==null;
+               this.m.Pending==null && this.m.GuestAck==null && this.m.Projection==null;
     },
     function pollRelease(root)
     {

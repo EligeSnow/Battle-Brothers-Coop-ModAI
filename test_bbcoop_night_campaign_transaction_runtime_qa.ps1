@@ -4,12 +4,13 @@ param(
     [ValidateSet("Market","Trophy","SharedPayout")][string]$Transaction,
     [ValidateRange(45,1800)][int]$HoldSeconds=600,
     [string]$ReplaySourceWorld,
-    [switch]$DryRun,[switch]$QuietAutoResume,[switch]$Mute,[switch]$SecondaryNativeProbe,[switch]$EconomyNoEvents,[switch]$MapNPCProbe,[switch]$RecoverProbe,[switch]$SplitShieldProbe,[switch]$DepartureProbe,[switch]$DepartureMissProbe,[switch]$CrossbowProbe,[switch]$KnifeSwapProbe,[switch]$GuestDefenseProbe,[switch]$NaturalNPCProbe,[switch]$NaturalNPCNear,[switch]$MercenaryMotion,[switch]$GuestCtrlProbe,[switch]$GuestCtrlExchange,[switch]$GuestCtrlPreviewCancel,[ValidateSet("Accept","Decline","Enter","Move","StockMove","ReturnRout","ReturnVictory","ReturnReenter","PlayerEdge","GuestCompanyEdge","GuestCompanyContinue","BothCompaniesWithdraw")][string]$GuestCtrlConsentCase,[switch]$DefenseContactProbe,[switch]$DefenseSoloPilot,[switch]$BandageProbe,[switch]$ExtendedStanceProbe,[switch]$DefenseNaturalProbe,[switch]$DefenseNaturalSoloPilot,[switch]$DefenseExpiryProbe,[switch]$DefenseClickContactProbe,[switch]$DefenseRetreatMoveProbe,[switch]$DefenseReceiptPilot,[switch]$DefenseSavePilot,[switch]$BagLayoutProbe,[switch]$DefenseSoloClockPilot,[switch]$ExpandedBagProbe,[switch]$GuestStanceProbe,[switch]$BothRoleButtonsProbe,[switch]$BothRoleWeaponButtonsProbe,[switch]$BothRoleKitButtonsProbe,[switch]$BothRoleLargeButtonsProbe,[switch]$RiposteReactionProbe,[switch]$IndomitableDamageProbe,[switch]$RiposteFatalProbe,[switch]$RiposteFinalProbe,[switch]$RipostePatchedProbe,[switch]$AiRhythmProbe,[switch]$AiRhythmJitter,[ValidateSet('HostSuccess','GuestSuccess','GuestMiss')][string]$BreakFreeCase,[switch]$BowProbe,[switch]$AimedOnlyProbe,[switch]$PackagedBowProbe,[switch]$PackagedBagProbe,[switch]$NeutralSoloPilot,[switch]$NetProbe,[switch]$GuestNetProbe,[switch]$ReinforcedNetProbe,[switch]$TraceNetAi,[switch]$FixNetAi,[switch]$PackagedNetProbe,[switch]$PackagedGuestNetProbe,[switch]$SplitManProbe,[switch]$PackagedSplitManProbe,[ValidateSet('DaggerMasteryGuestStab','DaggerMasteryStab','DaggerMasteryDeathblow','DaggerMasteryPuncture','Puncture','Hammer','CrushArmor','Impale','Strike','Prong','Flail','Lash','PolehammerBatter','DemolishArmor','Crumble','Deathblow','OverheadStrike','Cleave','Decapitate','Pound','KnockOut')][string]$DirectWeaponCase,[ValidatePattern('^[A-F0-9]{64}$')][string]$DirectGuestBridgeSha256,[switch]$DirectApproachSeed,[switch]$LethalDecapitateProbe,[switch]$TwinDaggerProbe,[ValidateSet('main','off')][string]$TwinDaggerFirst,[switch]$TwinCallback,[switch]$TwinCallbackGuest,[switch]$TwinDomCallback,[switch]$TwinRestoreProbe,[switch]$TwinEquipOrderProbe,[switch]$BatchSpawnProbe,[switch]$BatchRunActions,[ValidateSet(1,2)][int]$BatchRollVariant=1,[switch]$BatchShowcase,[switch]$BatchSameTurnDagger,[switch]$BatchMultiActions,[switch]$CalendarProbe,[switch]$CalendarMenuProbe,[switch]$PackagedCalendarMenuProbe,[switch]$AmbientFightProbe,[switch]$NpcBattleHostEntryProbe,[switch]$NpcBattleGuestEntryProbe,[switch]$WaitHotkeyProbe,[switch]$GuestWaitHotkeyProbe,[switch]$EndHotkeysProbe,[switch]$PackagedWaitHotkeyProbe,[switch]$SharedSpeedProbe,[switch]$PackagedSharedSpeedProbe,[switch]$FootworkProbe,[switch]$GuestFootworkProbe,[switch]$CameraWheelProbe,[switch]$WorldClickProbe,[switch]$WorldClickAfterTown,[switch]$WorldClickAfterContract,[switch]$ShieldBashProbe,[switch]$AdrenalineProbe,[switch]$RotationProbe,[ValidateSet('CoatPoison','CoatSpider','CurePoison')][string]$ConsumableCase,[ValidateSet('Split','Swing','RoundSwing','RoundFriendly')][string]$AreaCase,[switch]$MasteryProbe,[switch]$MasteryCostProbe,[switch]$TauntProbe,[switch]$ColossusProbe,[switch]$RallyProbe,[switch]$FullPerkProbe,[switch]$BerserkBench,
+    [switch]$DryRun,[switch]$QuietAutoResume,[switch]$Mute,[switch]$SecondaryNativeProbe,[switch]$EconomyNoEvents,[switch]$MapNPCProbe,[switch]$RecoverProbe,[switch]$SplitShieldProbe,[switch]$DepartureProbe,[switch]$DepartureMissProbe,[switch]$CrossbowProbe,[switch]$KnifeSwapProbe,[switch]$GuestDefenseProbe,[switch]$NaturalNPCProbe,[switch]$NaturalNPCNear,[switch]$MercenaryMotion,[switch]$GuestCtrlProbe,[switch]$GuestCtrlExchange,[switch]$GuestCtrlPreviewCancel,[ValidateSet("Accept","Decline","Enter","Move","StockMove","ReturnRout","ReturnVictory","ReturnReenter","PlayerEdge","GuestCompanyEdge","GuestCompanyContinue","BothCompaniesWithdraw")][string]$GuestCtrlConsentCase,[switch]$DefenseContactProbe,[switch]$DefenseSoloPilot,[switch]$BandageProbe,[switch]$ExtendedStanceProbe,[switch]$DefenseNaturalProbe,[switch]$DefenseNaturalSoloPilot,[switch]$DefenseExpiryProbe,[switch]$DefenseClickContactProbe,[switch]$DefenseRetreatMoveProbe,[switch]$DefenseReceiptPilot,[switch]$DefenseSavePilot,[switch]$BagLayoutProbe,[switch]$DefenseSoloClockPilot,[switch]$ExpandedBagProbe,[switch]$GuestStanceProbe,[switch]$BothRoleButtonsProbe,[switch]$BothRoleWeaponButtonsProbe,[switch]$BothRoleKitButtonsProbe,[switch]$BothRoleLargeButtonsProbe,[switch]$HostDaggerAuthorityProbe,[ValidateRange(1,8)][int]$HostDaggerAuthorityTurns=2,[switch]$RiposteReactionProbe,[switch]$IndomitableDamageProbe,[switch]$RiposteFatalProbe,[switch]$RiposteFinalProbe,[switch]$RipostePatchedProbe,[switch]$AiRhythmProbe,[switch]$AiRhythmJitter,[ValidateSet('HostSuccess','GuestSuccess','GuestMiss')][string]$BreakFreeCase,[switch]$BowProbe,[switch]$AimedOnlyProbe,[switch]$PackagedBowProbe,[switch]$PackagedBagProbe,[switch]$NeutralSoloPilot,[switch]$NetProbe,[switch]$GuestNetProbe,[switch]$ReinforcedNetProbe,[switch]$TraceNetAi,[switch]$FixNetAi,[switch]$PackagedNetProbe,[switch]$PackagedGuestNetProbe,[switch]$SplitManProbe,[switch]$PackagedSplitManProbe,[ValidateSet('DaggerMasteryGuestStab','DaggerMasteryStab','DaggerMasteryDeathblow','DaggerMasteryPuncture','Puncture','Hammer','CrushArmor','Impale','Strike','Prong','Flail','Lash','PolehammerBatter','DemolishArmor','Crumble','Deathblow','OverheadStrike','Cleave','Decapitate','Pound','KnockOut')][string]$DirectWeaponCase,[ValidatePattern('^[A-F0-9]{64}$')][string]$DirectGuestBridgeSha256,[switch]$DirectApproachSeed,[switch]$LethalDecapitateProbe,[switch]$TwinDaggerProbe,[ValidateSet('main','off')][string]$TwinDaggerFirst,[switch]$TwinCallback,[switch]$TwinCallbackGuest,[switch]$TwinDomCallback,[switch]$TwinRestoreProbe,[switch]$TwinEquipOrderProbe,[switch]$BatchSpawnProbe,[switch]$BatchRunActions,[ValidateSet(1,2)][int]$BatchRollVariant=1,[switch]$BatchShowcase,[switch]$BatchSameTurnDagger,[switch]$BatchMultiActions,[switch]$CalendarProbe,[switch]$CalendarMenuProbe,[switch]$PackagedCalendarMenuProbe,[switch]$AmbientFightProbe,[switch]$NpcBattleHostEntryProbe,[switch]$NpcBattleGuestEntryProbe,[switch]$WaitHotkeyProbe,[switch]$GuestWaitHotkeyProbe,[switch]$EndHotkeysProbe,[switch]$PackagedWaitHotkeyProbe,[switch]$SharedSpeedProbe,[switch]$PackagedSharedSpeedProbe,[switch]$FootworkProbe,[switch]$GuestFootworkProbe,[switch]$CameraWheelProbe,[switch]$WorldClickProbe,[switch]$WorldClickAfterTown,[switch]$WorldClickAfterContract,[switch]$ShieldBashProbe,[switch]$AdrenalineProbe,[switch]$RotationProbe,[ValidateSet('CoatPoison','CoatSpider','CurePoison')][string]$ConsumableCase,[ValidateSet('Split','Swing','RoundSwing','RoundFriendly')][string]$AreaCase,[switch]$MasteryProbe,[switch]$MasteryCostProbe,[switch]$TauntProbe,[switch]$ColossusProbe,[switch]$RallyProbe,[switch]$FullPerkProbe,[switch]$BerserkBench,
     [string]$QaNativeManifest,
     [ValidatePattern('^[A-Fa-f0-9]{64}$')][string]$ApprovedQaNativeManifestSha256,
     [string]$MonitorA,[string]$MonitorB,[string]$MonitorDirectory,[ValidateSet('EndKeys','Crossbow','KnifeSwap','Direct','Adrenaline','Rotation','Consumable','Area','Masteries','Taunt','Colossus','Rally','FullPerks','RiposteFinal')][string]$CombatCompletion
 )
 $ErrorActionPreference='Stop'
+if($HostDaggerAuthorityProbe){$BothRoleLargeButtonsProbe=$true}
 if($BothRoleLargeButtonsProbe){$BothRoleKitButtonsProbe=$true}
 if($BothRoleKitButtonsProbe){$BothRoleWeaponButtonsProbe=$true}
 if($BothRoleWeaponButtonsProbe){$BothRoleButtonsProbe=$true}
@@ -372,11 +373,32 @@ if($BothRoleButtonsProbe){
         if(~D~witness.Count -eq 2){break}
 "@
     $proof=$proof.Replace('~D~','$').Replace('__BUTTON_COUNT__',$(if($BothRoleLargeButtonsProbe){'26'}elseif($BothRoleKitButtonsProbe){'18'}elseif($BothRoleWeaponButtonsProbe){'14'}else{'10'}))
+    if($HostDaggerAuthorityProbe){
+        $proof=@'
+            if($h -match 'COOP_PREVIEW_BATTLE_STOPPED[^<]*|Script Error'){throw $Matches[0]}
+            $done=[regex]::Matches($h,"BB_COOP_HOST_AI_DAGGER_TURN_CONFIRMED role=party_$s epoch=([0-9]+) steps=([1-8])(?=<)")
+            if($done.Count -ge __DAGGER_TURNS__){
+                $epochs=@(foreach($row in @($done | Select-Object -First __DAGGER_TURNS__)){
+                    $epoch=$row.Groups[1].Value
+                    $handoff=[regex]::Matches($h,"BB_COOP_HOST_AI_DAGGER_HANDOFF role=party_$s from=$epoch epoch=([0-9]+) owner=(party_[AB]|enemy) slot=([0-9]+)(?=<)")
+                    if($handoff.Count -eq 1){$epoch+'|'+$handoff[0].Groups[1].Value+'|'+$handoff[0].Groups[2].Value+'|'+$handoff[0].Groups[3].Value}
+                })
+                if($epochs.Count -eq __DAGGER_TURNS__){$witness+=($epochs -join ';')}
+            }
+        }
+        if($witness.Count -eq 2){break}
+'@
+        $proof=$proof.Replace('__DAGGER_TURNS__',$HostDaggerAuthorityTurns.ToString())
+    }
     $codeTarget='$code=[regex]::Replace($old,$needle,[Text.RegularExpressions.MatchEvaluator]{param($m) $proof})'
     $wrapper=Replace-One $wrapper $codeTarget (('$proof='+(Quote $proof))+[Environment]::NewLine+$codeTarget)
-    $base=Replace-One ($base.Replace([string][char]13,'')) "'BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves'" (
+    $finish=if($HostDaggerAuthorityProbe){
+        '& '+(Quote (Join-Path $PSScriptRoot 'verify_bbcoop_host_ai_dagger_receipts_qa.ps1'))+' -HostRun $a -GuestRun $b -Turns '+$HostDaggerAuthorityTurns
+    }else{
         '& '+(Quote (Join-Path $PSScriptRoot 'verify_bbcoop_both_role_button_receipts_qa.ps1'))+
-        ' -HostRun $a -GuestRun $b -DedicatedGuestShield -WithBandages'+$(if($BothRoleWeaponButtonsProbe){' -WithWeapons'}else{''})+$(if($BothRoleKitButtonsProbe){' -WithKit'}else{''})+$(if($BothRoleLargeButtonsProbe){' -LargeTeam'}else{''}))
+        ' -HostRun $a -GuestRun $b -DedicatedGuestShield -WithBandages'+$(if($BothRoleWeaponButtonsProbe){' -WithWeapons'}else{''})+$(if($BothRoleKitButtonsProbe){' -WithKit'}else{''})+$(if($BothRoleLargeButtonsProbe){' -LargeTeam'}else{''})
+    }
+    $base=Replace-One ($base.Replace([string][char]13,'')) "'BB_SIMPLE_LAN_FULL_CYCLE=PASS secure handoff, world transfer, common battle and separate agreed saves'" $finish
 }
 if($BatchSpawnProbe){
     if(!$Mute -or !$QuietAutoResume -or !$ReplaySourceWorld -or $DirectWeaponCase -or $SecondaryNativeProbe -or $BowProbe){
@@ -568,6 +590,7 @@ if($ExtendedStanceProbe){
         if($BothRoleLargeButtonsProbe){
             $probe='    & '+(Quote (Join-Path $PSScriptRoot 'stage_bbcoop_weapon_batch_roles_qa.ps1'))+
                 ' -Mod $mod -KeepNetworkInput'+[Environment]::NewLine+$probe+' -LargeTeam'
+            if($HostDaggerAuthorityProbe){$probe+=' -HostDaggerAuthority'}
         }
     }
     if($BothRoleButtonsProbe){

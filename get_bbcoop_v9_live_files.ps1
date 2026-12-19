@@ -15,6 +15,7 @@ if(!$ForSetup){
 @(
     'get_bbcoop_v9_live_files.ps1',
     'stage_bbcoop_live_ui.ps1',
+    'stage_bbcoop_world_role_hud.ps1',
     'stage_bbcoop_live_location_world.ps1',
     'stage_bbcoop_live_location.ps1',
     'stage_bbcoop_live_shared_admission.ps1',

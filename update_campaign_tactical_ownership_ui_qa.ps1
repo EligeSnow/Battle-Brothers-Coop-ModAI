@@ -45,6 +45,27 @@ $new=@'
 		}
 '@
 $tactical=Replace-Unique $tactical $old $new
+$pointer=@'
+		local cursorX = this.Cursor.getX();
+		local cursorY = this.Cursor.getY();
+'@
+$quietPointer=@'
+		local cursorX = this.Cursor.getX();
+		local cursorY = this.Cursor.getY();
+		// Targeted abilities can be selected before the first pointer event.
+		// Tooltip drawing must not interrupt a valid action on that client.
+		if (cursorX == null || cursorY == null)
+		{
+			if (this.m.LastTileHovered != null)
+			{
+				this.Tooltip.mouseLeaveTile();
+				this.m.LastTileHovered = null;
+				this.m.LastTileHoveredHadEntity = false;
+			}
+			return;
+		}
+'@
+$tactical=Replace-Unique $tactical $pointer $quietPointer
 $old=@'
 			local manual = "CoopQACampaignManualAttack" in root && root.CoopQACampaignManualAttack;
 			this.setInputLocked(!manual || !("OpeningOK" in p) || !p.OpeningOK ||

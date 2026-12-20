@@ -4,7 +4,7 @@ this.coop_live_application_mux <- {
     m={Root=null,Role=null,Seed=null,Armed=false,Frozen=false,Inbox=null},
     function route(_v)
     {
-        if(_v=="t" || _v=="m") return _v;
+        if(_v=="t" || _v=="m" || _v=="o" || _v=="w") return _v;
         return _v=="invitation" || _v=="activation" ? "c":null;
     },
     function configure(_root)
@@ -61,7 +61,7 @@ this.coop_live_application_mux <- {
     {
         local ch=this.route(_name);
         if(ch==null || !this.body(_message,ch=="c" ? 898:900) || !this.ready()) return null;
-        if(_name=="invitation" && this.m.Role!="party_A") return null;
+        if((_name=="invitation" || _name=="w") && this.m.Role!="party_A") return null;
         local packet=ch=="c" ? (_name=="invitation" ? "I|":"A|")+_message:_message;
         local reply=this.m.Root.coopNativePublishApplication(ch+"|"+packet);
         return typeof reply=="string" && reply.find("QUEUED:")==0 &&

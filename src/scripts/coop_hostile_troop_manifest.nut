@@ -1,12 +1,31 @@
 // Read only replicated troop kinds/counts, never native entity bytes or
 // peer-provided paths. Each client resolves the same reviewed base-game types.
 this.coop_hostile_troop_manifest <- {
-    function descriptor( _entry )
+    // Exact paths from the stock tent defender list. Do not allow arbitrary
+    // tactical/humans scripts or mix the nomad and generic manifest scopes.
+    NomadPaths={
+        NomadCutthroat="scripts/entity/tactical/humans/nomad_cutthroat",
+        NomadArcher="scripts/entity/tactical/humans/nomad_archer",
+        NomadSlinger="scripts/entity/tactical/humans/nomad_slinger",
+        NomadOutlaw="scripts/entity/tactical/humans/nomad_outlaw",
+        NomadLeader="scripts/entity/tactical/humans/nomad_leader",
+        DesertDevil="scripts/entity/tactical/humans/desert_devil",
+        Executioner="scripts/entity/tactical/humans/executioner",
+        DesertStalker="scripts/entity/tactical/humans/desert_stalker"
+    },
+
+    function descriptor( _entry, _nomad=false )
     {
         if (typeof _entry.ID != "integer" || _entry.ID <= 0 || _entry.ID > 65535 ||
             typeof _entry.Variant != "integer" || _entry.Variant < 0 || _entry.Variant > 255 ||
             typeof _entry.Row != "integer" || _entry.Row < -128 || _entry.Row > 127 ||
             typeof _entry.Script != "string") return null;
+        if (_nomad)
+        {
+            foreach (path in this.NomadPaths)
+                if (path == _entry.Script) return _entry.ID+","+_entry.Variant+","+_entry.Row;
+            return null;
+        }
         local prefix="scripts/entity/tactical/enemies/";
         if (_entry.Script.find(prefix) != 0 || _entry.Script.len() <= prefix.len() || _entry.Script.len() > 112)
             return null;
@@ -18,7 +37,7 @@ this.coop_hostile_troop_manifest <- {
         return _entry.ID+","+_entry.Variant+","+_entry.Row;
     },
 
-    function localCatalog( _templates )
+    function localCatalog( _templates, _nomad=false )
     {
         local byToken={}, byNative={};
         foreach (name, t in _templates)
@@ -29,7 +48,8 @@ this.coop_hostile_troop_manifest <- {
             foreach (ch in name)
                 if ((ch < 65 || ch > 90) && (ch < 97 || ch > 122) && (ch < 48 || ch > 57) && ch != 95)
                     clean=false;
-            local key=this.descriptor(t);
+            if (_nomad && (!(name in this.NomadPaths) || this.NomadPaths[name] != t.Script)) continue;
+            local key=this.descriptor(t,_nomad);
             if (!clean || key == null) continue;
             // Some stock variants share numeric IDs but use distinct scripts.
             // Send a local catalogue token, never a script path.
@@ -38,7 +58,7 @@ this.coop_hostile_troop_manifest <- {
             if (!(identity in byNative)) byNative[identity] <- token;
             else if (token < byNative[identity]) byNative[identity]=token;
         }
-        return { ByToken=byToken, ByNative=byNative };
+        return { ByToken=byToken, ByNative=byNative, Nomad=_nomad };
     },
 
     function encode( _opponent, _keys )
@@ -67,7 +87,7 @@ this.coop_hostile_troop_manifest <- {
         if (troops == null || troops.len() < 1 || troops.len() > 24) return null;
         foreach (t in troops)
         {
-            local key=this.descriptor(t);
+            local key=this.descriptor(t,("Nomad" in _catalog) && _catalog.Nomad);
             if (key == null) return null;
             local identity=key+"|"+t.Script;
             if (!(identity in _catalog.ByNative)) return null;

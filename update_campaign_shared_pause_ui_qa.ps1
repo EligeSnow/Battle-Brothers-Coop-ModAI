@@ -52,7 +52,8 @@ $fn=@'
 		local root = this.getroottable();
 		if (!this.coopUsesSharedClock(root)) return false;
 		local ready = this.m.CoopQAReadyBoth ||
-			("CoopQABootstrap" in root && root.CoopQABootstrap.Done);
+			("CoopQABootstrap" in root && root.CoopQABootstrap.Done) ||
+            (this.coopLivePreviewWorld(root) && "coopNativePeerLink" in root && root.coopNativePeerLink()=="LIVE");
 		if (root.coopNativeLocalPartyId() == "party_A" && ready &&
 			root.coopNativeWorldPhase() == "WORLD" &&
 			root.coopNativeWorldController(_paused ? "pause" : "resume") == "ACK")
@@ -68,6 +69,20 @@ $fn=@'
 		if (!("CoopScopedNative" in _root) || _root.CoopScopedNative == null) return false;
 		local s=_root.CoopScopedNative;
 		return "Returned" in s && "Checkpoint" in s && s.Checkpoint.Done;
+	}
+
+	function coopReleasePreviewBootstrap( _root )
+	{
+		// Fresh installs enter through the harness's cold/bootstrap loop.
+		// After the agreed save, keep the real world update and economy alive.
+		if (!this.isVisible() || this.isInLoadingScreen() ||
+			!("CoopLiveApplicationMux" in _root) ||
+			!("CoopQABootstrap" in _root) || !_root.CoopQABootstrap.Done ||
+			!this.coopLivePreviewWorld(_root) || _root.coopNativePeerLink() != "LIVE")
+			return false;
+		_root.CoopQAColdRestart=false;
+		this.logInfo("COOP_PREVIEW_STOCK_WORLD_RELEASED role="+_root.coopNativeLocalPartyId());
+		return true;
 	}
 
 	function coopUpdateMapClockAndCompany( _root )
@@ -93,6 +108,38 @@ $fn=@'
 		if (this.m.CoopQASharedPaused) _f = true;
 '@
 Replace-Unique ("	function setPause( _f )"+"`n"+"	{") $fn
+$cursorOld=[string]::Join([char]10,@(
+    "		local cursorX = this.Cursor.getX();",
+    "		local cursorY = this.Cursor.getY();"
+))
+$cursorNew=$cursorOld+[char]10+[string]::Join([char]10,@(
+    "		// A minimized client has no pointer; never stop the world tick on a tooltip.",
+    "		if (cursorX == null || cursorY == null)",
+    "		{",
+    "			if (this.m.LastEntityHovered != null || this.m.LastTileHovered != null)",
+    "			{",
+    "				this.m.LastEntityHovered = null;",
+    "				this.m.LastTileHovered = null;",
+    "				this.Tooltip.mouseLeaveTile();",
+    "			}",
+    "			return;",
+    "		}"
+))
+Replace-Unique $cursorOld $cursorNew
+Replace-Unique '			this.World.EntityManager.update();
+			// The guest receives NPC observations from the host. Do not let its
+			// faction action deck create independent NPCs after the ready barrier.
+			if (!("CoopQAGuestWorldAuthority" in this.getroottable()) ||
+				!this.getroottable().CoopQAGuestWorldAuthority)
+				this.World.FactionManager.update(this.m.IsRunningUpdatesWhilePaused);' '			// In stock GOG the EntityManager''s background update manages roaming
+			// mercenaries. Gate it with faction patrols, not the local world clock,
+			// so the guest cannot spawn a second copy of either group.
+			if (!("CoopQAGuestWorldAuthority" in root) || !root.CoopQAGuestWorldAuthority)
+			{
+				this.World.EntityManager.update();
+				this.World.FactionManager.update(this.m.IsRunningUpdatesWhilePaused);
+			}'
+
 $old=@'
 		local rootCold = this.getroottable();
 		if ("CoopQAColdRestart" in rootCold && rootCold.CoopQAColdRestart)
@@ -103,12 +150,25 @@ $new=@'
 		local rootCold = this.getroottable();
 		this.coopReadSharedPause(rootCold);
 		this.coopUpdateMapClockAndCompany(rootCold);
-		if ("CoopQAColdRestart" in rootCold && rootCold.CoopQAColdRestart)
+		if ("CoopQAColdRestart" in rootCold && rootCold.CoopQAColdRestart &&
+			!this.coopReleasePreviewBootstrap(rootCold))
 		{
 			if (!this.m.CoopQASharedPaused || !("CoopQABootstrap" in rootCold) || !rootCold.CoopQABootstrap.Done)
 				this.coopQAColdRoundTripTick();
 '@
 Replace-Unique $old $new
+# The Preview already has its own paired boot, roster and map movement.
+# Never replay legacy QA actions when handing control back to the stock loop.
+$legacy=@(
+    @('if (this.m.CoopQAIntroState == 0 && this.m.EventScreen','if (!("CoopLiveApplicationMux" in rootCold) && this.m.CoopQAIntroState == 0 && this.m.EventScreen'),
+    @('else if (this.m.CoopQAIntroState == 1 && !this.m.EventScreen','else if (!("CoopLiveApplicationMux" in rootCold) && this.m.CoopQAIntroState == 1 && !this.m.EventScreen'),
+    @('if (this.m.CoopQATravelState == 0 && !this.isPaused()','if (!("CoopLiveApplicationMux" in rootCold) && this.m.CoopQATravelState == 0 && !this.isPaused()'),
+    @('else if (this.m.CoopQATravelState == 1 && this.m.Player','else if (!("CoopLiveApplicationMux" in rootCold) && this.m.CoopQATravelState == 1 && this.m.Player')
+)
+foreach($entry in $legacy){Replace-Unique $entry[0] $entry[1]}
+$stockUpdate=[string]::Join([char]10,@("		this.World.update();","		if (this.m.CoopWorldSync != null)"))
+$stockUpdateLive=[string]::Join([char]10,@("		this.World.update();",'		if (this.m.CoopWorldSync != null && !("CoopLiveApplicationMux" in rootCold))'))
+Replace-Unique $stockUpdate $stockUpdateLive
 $old=@'
 	function topbar_daytime_module_onPauseButtonClicked()
 	{

@@ -1,4 +1,4 @@
-// Bounded tactical kit actions: reload a crossbow or exchange one main-hand
+// Bounded tactical kit actions: reload stock ranged equipment or exchange one main-hand
 // weapon with an exact bag slot (no ground loot or offhand changes).
 this.coop_scoped_kit_order <- {
     function exchange( _actor, _bag, _const )
@@ -59,11 +59,16 @@ this.coop_scoped_kit_order <- {
                 ";cost="+items.getActionCost([main,spare]), Main=main, Spare=spare, AP=ap,
                 Cost=items.getActionCost([main,spare]) };
         }
-        if (_kind != "reload") return null;
-        local reload=a.getSkills().getSkillByID("actives.reload_bolt"), tile=a.getTile(),
+        local powder=_kind=="reload-powder";
+        if (_kind!="reload" && !powder) return null;
+        if(powder&&(!("AllowBoundedHandgonneReload" in _q)||!_q.AllowBoundedHandgonneReload||
+           (main.getID()!="weapon.handgonne"&&main.getID()!="weapon.named_handgonne")))return null;
+        local reload=a.getSkills().getSkillByID(powder?"actives.reload_handgonne":"actives.reload_bolt"), tile=a.getTile(),
             ammo=items.getItemAtSlot(_const.ItemSlot.Ammo);
+        local bound=reload!=null&&powder?reload.getItem():null;
         if (reload == null || !reload.isUsable() || !reload.isAffordable() || !reload.isUsableOn(tile) ||
-            ammo == null || main.isLoaded() || ammo.getAmmo() < 1) return null;
+            ammo == null || main.isLoaded() || ammo.getAmmo() < 1 ||
+            (powder && (ammo.getAmmoType()!=_const.Items.AmmoType.Powder || bound==null || bound.getInstanceID()!=main.getInstanceID()))) return null;
         return {Wire=prefix+";ammo="+ammo.getAmmo().tointeger(), Main=main, Ammo=ammo,
             Count=ammo.getAmmo().tointeger(), Skill=reload, Tile=tile, AP=ap};
     },

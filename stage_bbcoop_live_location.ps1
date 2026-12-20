@@ -67,7 +67,7 @@ $b=@'
 			_event == null || _event.Plan == null || _retire == null)
 			throw "LOCATION_PILOT_WORLD_NOT_READY";
 		local scene=this.new("scripts/scenarios/tactical/coop_location_siege_scene");
-		if (!scene.configure(_event.Plan,_seed,_role,_event.A,_event.B))
+		if (!scene.configure(_event.Plan,_seed,_role,_event.A,_event.B,this.new("scripts/coop_departure_spawn_map")))
 			throw "LOCATION_PILOT_SCENE_NOT_READY";
 		if ("CoopTacticalOwnership" in root) delete root.CoopTacticalOwnership;
 		root.CoopScopedNative={ Role=_role, Encounter=_event.Encounter,
@@ -274,6 +274,9 @@ $b=@'
 		local raidRoot=this.getroottable();
 		local serialRaid="CoopScopedNative" in raidRoot && raidRoot.CoopScopedNative != null &&
 			"LocationResult" in raidRoot.CoopScopedNative && !("Returned" in raidRoot.CoopScopedNative);
+		local serialHostJournal="CoopScopedNative" in raidRoot && raidRoot.CoopScopedNative!=null &&
+			"Driver" in raidRoot.CoopScopedNative && "HostActionJournalV1" in raidRoot.CoopScopedNative.Driver.m.Ctx &&
+			raidRoot.CoopScopedNative.Driver.m.Ctx.HostActionJournalV1;
 '@
 $t=Patch-Exact $t $a $b
 $a=@'
@@ -288,7 +291,7 @@ $b=@'
 				{
 					local agent = activeEntity.getAIAgent();
 
-					if (serialRaid || !this.Const.AI.ParallelizationMode || !agent.isEvaluating())
+					if (serialRaid || serialHostJournal || !this.Const.AI.ParallelizationMode || !agent.isEvaluating())
 '@
 $t=Patch-Exact $t $a $b
 

@@ -91,6 +91,9 @@ public:
     bool takeGuestTactical(std::string& text);
     // The scenario opts in once it has an independent retreat consumer.
     void enableRetreatInbox() noexcept { retreatInboxEnabled_ = true; }
+    bool armScopedBandage(std::uint64_t battle);
+    bool armScopedThrowNet(std::uint64_t battle);
+    bool armScopedExtendedStances(std::uint64_t battle);
     bool takeGuestRetreat(std::string& text);
     // A received intent is only an observation; the host still verifies the
     // actual hostile party, consent and both positions before admission.
@@ -106,6 +109,15 @@ public:
     // Called by the local native host adapter after it resolves the actual
     // hostile and nearby host position. Does not enlist the guest.
     std::optional<std::uint64_t> admitVerifiedHostWorldEncounter(std::uint32_t opponent);
+    // Only the host stock-AI callback may call this, after its guest adapter
+    // has matched the arrival proof. This is not a guest click or invitation.
+    std::optional<std::uint64_t> admitVerifiedGuestDefense(
+        std::uint32_t opponent, std::uint64_t observedSnapshot, std::int32_t bx, std::int32_t by);
+    bool claimUnstartedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent);
+    bool abortUnstartedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent);
+    bool completeClaimedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent);
+    // Merely observes an exact active host-only claim; no save or transport mutation.
+    std::string hostSoloWitness(std::string_view witness) const;
     void enableScopedVictoryInbox() noexcept { scopedVictoryInboxEnabled_ = true; }
     bool takeGuestScopedVictory(ScopedVictory& victory);
     // Caller has verified that its local native tactical outcome has the
@@ -117,7 +129,8 @@ public:
             ? application_.publish(channel, text) : std::nullopt;
     }
     std::optional<std::string> takeApplication(ApplicationChannel channel) {
-        return applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+        auto body = applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+        return body;
     }
     std::uint64_t applicationAcked(ApplicationChannel channel) const noexcept {
         return application_.acked(channel);
@@ -168,9 +181,15 @@ private:
     transport::WorldDataDocument guestTacticalDocument_;
     bool guestTacticalPending_{false};
     bool retreatInboxEnabled_{false};
+    std::uint64_t bandageEncounter_{0};
+    std::uint64_t throwNetEncounter_{0};
+    std::uint64_t extendedStanceEncounter_{0};
     bool worldEncounterInboxEnabled_{false};
     bool scopedVictoryInboxEnabled_{false};
     std::optional<ScopedVictory> pendingScopedVictory_;
+    struct HostWorldLaunchLease { std::uint64_t id; std::uint32_t opponent; };
+    std::optional<HostWorldLaunchLease> unstartedHostWorldEncounter_;
+    std::optional<HostWorldLaunchLease> startedHostWorldEncounter_;
     std::optional<WorldEncounterRequest> pendingWorldEncounter_;
     std::chrono::steady_clock::time_point worldEncounterReceivedAt_{};
     std::uint8_t nextWorldDataKind_{0};
@@ -212,7 +231,8 @@ public:
             ? application_.publish(channel, text) : std::nullopt;
     }
     std::optional<std::string> takeApplication(ApplicationChannel channel) {
-        return applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+        auto body = applicationEnabled_ && peerLink() != PeerLink::Lost ? application_.take(channel) : std::nullopt;
+        return body;
     }
     std::uint64_t applicationAcked(ApplicationChannel channel) const noexcept {
         return application_.acked(channel);

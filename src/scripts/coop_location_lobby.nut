@@ -135,7 +135,9 @@ this.coop_location_lobby <- {
                 p.Arm=_root.coopNativeArmWorldEncounterInbox() == "READY";
                 return null;
             }
-            local request=_root.coopNativeTakeGuestWorldEncounter();
+            local request="CoopWorldEncounterInbox" in _root ?
+                _root.CoopWorldEncounterInbox.takeLocation(_root,_time.getRealTimeF(),true) :
+                _root.coopNativeTakeGuestWorldEncounter();
             if (request == "UNAVAILABLE") return null;
             if (!gate.hostApprove(p.Plan,request,this.m.Seed,view,_root.coopNativeWorldSnapshot(),
                 p.Consent,_tile,_world))

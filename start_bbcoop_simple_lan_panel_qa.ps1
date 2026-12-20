@@ -1,7 +1,7 @@
 [CmdletBinding()]
-param([ValidateSet('A','B')][string]$InitialRole='A',[switch]$FromGameMenu,[switch]$SelfTest,[switch]$SelfTestAnchor)
+param([ValidateSet('A','B')][string]$InitialRole='A',[switch]$FromGameMenu,[switch]$SelfTest,[switch]$SelfTestAnchor,[ValidateSet(100,125,150,200)][int]$SelfTestScalePercent=100)
 $ErrorActionPreference='Stop'
-if($SelfTestAnchor -and !$SelfTest){throw 'Desktop-anchor test mode requires SelfTest.'}
+if(($SelfTestAnchor -or $SelfTestScalePercent -ne 100) -and !$SelfTest){throw 'Desktop-anchor test mode requires SelfTest.'}
 if(!$IsWindows -or $PSVersionTable.PSVersion.Major -lt 7){throw 'Use PowerShell 7 on Windows.'}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -24,19 +24,21 @@ $form.StartPosition='CenterScreen'
 $form.ClientSize=[Drawing.Size]::new(480,350)
 $form.MinimumSize=[Drawing.Size]::new(470,380)
 $form.Font=[Drawing.Font]::new('Segoe UI',11)
+$form.AutoScaleDimensions=[Drawing.SizeF]::new(96.0,96.0)
+$form.AutoScaleMode='Dpi'
 $form.BackColor=[Drawing.Color]::FromArgb(43,32,24)
 $form.ForeColor=[Drawing.Color]::FromArgb(239,219,179)
 $layout=[Windows.Forms.TableLayoutPanel]::new()
 $layout.Dock='Fill';$layout.Padding=[Windows.Forms.Padding]::new(18)
 $layout.ColumnCount=1;$layout.RowCount=5
-foreach($h in 48,52,54){$null=$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute',$h))}
+foreach($h in 48,52,60){$null=$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute',$h))}
 $null=$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Percent',100))
-$null=$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute',42))
+$null=$layout.RowStyles.Add([Windows.Forms.RowStyle]::new('Absolute',50))
 $form.Controls.Add($layout)
 $title=[Windows.Forms.Label]::new()
 $title.Text='Локальная игра';$title.Font=[Drawing.Font]::new('Segoe UI',19,[Drawing.FontStyle]::Bold);$title.Dock='Fill'
 $layout.Controls.Add($title,0,0)
-$modes=[Windows.Forms.FlowLayoutPanel]::new();$modes.Dock='Fill';$modes.WrapContents=$false
+$modes=[Windows.Forms.FlowLayoutPanel]::new();$modes.Dock='Fill';$modes.WrapContents=$false;$modes.Margin=[Windows.Forms.Padding]::new(0)
 $layout.Controls.Add($modes,0,1)
 function NewButton([string]$name,[int]$width){
     $b=[Windows.Forms.Button]::new()
@@ -55,7 +57,7 @@ $layout.Controls.Add($status,0,2)
 $rooms=[Windows.Forms.ListBox]::new();$rooms.Dock='Fill';$rooms.DisplayMember='Label'
 $rooms.BackColor=[Drawing.Color]::FromArgb(54,41,31);$rooms.ForeColor=$form.ForeColor
 $layout.Controls.Add($rooms,0,3)
-$footer=[Windows.Forms.FlowLayoutPanel]::new();$footer.Dock='Fill';$footer.WrapContents=$false
+$footer=[Windows.Forms.FlowLayoutPanel]::new();$footer.Dock='Fill';$footer.WrapContents=$false;$footer.Margin=[Windows.Forms.Padding]::new(0)
 $layout.Controls.Add($footer,0,4)
 $connect=NewButton 'Подключиться' 204
 $cancel=NewButton 'Отмена' 204
@@ -63,9 +65,24 @@ $connect.Enabled=$false;$cancel.Enabled=$false
 $footer.Controls.Add($connect);$footer.Controls.Add($cancel)
 
 $state=@{ Child=$null;Out=$null;OutDone=$false;Phase='idle';Err=$null;Socket=$null;Games=@{};Build=$null;ResumeAvailable=$false;Scheduled=$false;Expiry=$null }
+function FitLobbyRow([Windows.Forms.FlowLayoutPanel]$row,[Windows.Forms.Control[]]$active) {
+    if($active.Count -lt 1 -or $row.ClientSize.Width -lt 50){return}
+    $unit=[int][Math]::Floor($row.ClientSize.Width/[double]$active.Count)
+    if($unit -lt 8){return}
+    foreach($b in $active){$b.Width=[Math]::Max(1,$unit-$b.Margin.Horizontal-1)}
+}
+function FitLobbyRows {
+    if($state.ResumeAvailable){FitLobbyRow $modes @($hostButton,$joinButton,$resumeButton)}
+    else{FitLobbyRow $modes @($hostButton,$joinButton)}
+    FitLobbyRow $footer @($connect,$cancel)
+}
+$modes.add_SizeChanged({FitLobbyRows})
+$footer.add_SizeChanged({FitLobbyRows})
 function ResetControls {
+    FitLobbyRows
     $hostButton.Enabled=!$state.Child;$joinButton.Enabled=!$state.Child
     $resumeButton.Visible=$state.ResumeAvailable;$resumeButton.Enabled=!$state.Child
+    FitLobbyRows
     $connect.Enabled=(!$state.Child -and $null -ne $rooms.SelectedItem -and $rooms.SelectedItem.Compatible)
     $cancel.Enabled=(($null -ne $state.Child) -or ($null -ne $state.Socket))
 }
@@ -293,6 +310,34 @@ try{
             $form.Hide()
             'BB_LOBBY_ANCHOR=PASS active Windows desktop, no ChatGPT window required'
         }
+        # Headless layout checks at the standard and a compact client size.
+        # Use bounds instead of window focus, keyboard injection, or screenshots.
+        $scale=$SelfTestScalePercent/100.0
+        if($scale -ne 1.0){$form.Scale([Drawing.SizeF]::new($scale,$scale))}
+        foreach($size in @([Drawing.Size]::new([int](480*$scale),[int](350*$scale)),
+                           [Drawing.Size]::new([int](450*$scale),[int](350*$scale)))){
+            $form.ClientSize=$size
+            $form.PerformLayout();$layout.PerformLayout();FitLobbyRows
+            foreach($check in @(@($modes,$hostButton,$joinButton),@($footer,$connect,$cancel))){
+                $row=$check[0]
+                $totalW=0
+                for($i=1;$i -lt $check.Count;++$i){
+                    $b=$check[$i];$totalW+=$b.Width+$b.Margin.Horizontal
+                    if($b.Height+$b.Margin.Vertical -gt $row.ClientSize.Height){throw "Lobby button is clipped vertically: $($b.Text)"}
+                }
+                if($totalW -gt $row.ClientSize.Width){throw 'Lobby buttons overflow their row'}
+            }
+            $state.ResumeAvailable=$true
+            $resumeButton.Visible=$true
+            FitLobbyRows
+            $modes.PerformLayout()
+            if($hostButton.Width+$joinButton.Width+$resumeButton.Width+
+                $hostButton.Margin.Horizontal+$joinButton.Margin.Horizontal+$resumeButton.Margin.Horizontal -gt $modes.ClientSize.Width){
+                throw 'Continue button does not fit in the lobby'
+            }
+            $state.ResumeAvailable=$false;$resumeButton.Visible=$false
+        }
+        "BB_SIMPLE_LAN_PANEL_LAYOUT=PASS headless buttons fit scale=$SelfTestScalePercent"
         'BB_SIMPLE_LAN_PANEL=PASS role buttons and a server list, no manual fields'
     }else{
         if([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA'){throw 'Запустите панель через pwsh -STA -File.'}

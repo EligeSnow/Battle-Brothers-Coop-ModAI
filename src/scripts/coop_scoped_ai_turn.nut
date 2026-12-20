@@ -2,8 +2,8 @@
 // not admitted until both engines agree on the result and the host releases it.
 this.coop_scoped_ai_turn <- {
     m={ Ctx=null, Before=null, BeforeAt=null, After=null, CompareRev=null,
-        AckSeen=false, ReleaseRev=null, Permit=false, PendingNext=false, Finished=false,
-        CycleKey=null, EmptyCycles=0 },
+        AckSeen=false, ReleaseRev=null, Permit=false, PendingNext=false, PendingNativeWait=false, Finished=false,
+        CycleKey=null, EmptyCycles=0, BeforeRound=null, NetWindow=null, StockSkillRhythm=null, DaggerPilot=null },
 
     function configure( _ctx )
     {
@@ -44,7 +44,18 @@ this.coop_scoped_ai_turn <- {
         return result;
     },
 
-    function sample( _rows, _enemy, _head, _body )
+    // Pilot: witness surviving NPC health/armor after a stock reaction.
+    // A dead active NPC is never converted into an empty success receipt.
+    function reactionVitals(enemy,head,body)
+    {
+        if(enemy==null || !enemy.isAlive() || !enemy.isPlacedOnMap()) return null;
+        local hp=enemy.getHitpoints().tointeger(), h=enemy.getArmor(head).tointeger(),
+              b=enemy.getArmor(body).tointeger();
+        if(hp<1 || hp>10000 || h<0 || h>10000 || b<0 || b>10000) return null;
+        return {HP=hp,Head=h,Body=b};
+    },
+
+    function sample( _rows, _enemy, _head, _body, _compareReaction=false )
     {
         local alive=[], fallen=[];
         foreach (row in _rows)
@@ -60,7 +71,44 @@ this.coop_scoped_ai_turn <- {
             result.body+=";"+row.Company+":"+row.Slot+",fallen";
             result.sum=(result.sum*31+row.Slot*23+(row.Company == "party_A" ? 5 : 11))%65521;
         }
+        if(_compareReaction)
+        {
+            local v=this.reactionVitals(_enemy,_head,_body);
+            if(v==null) return null;
+            local key=v.HP+","+v.Head+","+v.Body;
+            result.ReactionVitals<-v;
+            result.body+=";enemyVitals="+key;
+            foreach(c in key) result.sum=(result.sum*31+c)%65521;
+        }
         return result;
+    },
+
+    function captureFallen(c,_tactical,k)
+    {
+        if(this.m.Before==null || c.Enemy.isAlive()) return null;
+        local eliminated=true;
+        foreach(e in c.EnemyList)
+            if(e.Actor==null || e.Actor.isAlive()){eliminated=false;break;}
+        if(eliminated && !_tactical.Entities.isCombatFinished())
+            _tactical.Entities.checkCombatFinished(true);
+        local model=this.new("scripts/coop_scoped_enemy_fall_evidence");
+        local v=model.capture({Before=this.m.Before,Enemy=c.Enemy,Slot=c.EnemySlot,
+            Enemies=c.EnemyList,Parties=c.Rows,Epoch=c.Epoch.tointeger()},_tactical.Entities,
+            {Head=k.BodyPart.Head,Body=k.BodyPart.Body,EnemyDestroyed=k.Tactical.CombatResult.EnemyDestroyed});
+        if(v==null) return null;
+        local body=";fall="+v.Kind+";"+v.Body, sum=0;
+        foreach(ch in body) sum=(sum*31+ch)%65521;
+        if(this.m.StockSkillRhythm!=null)
+        {
+            local actions=this.m.StockSkillRhythm.receipt();
+            if(actions!=null)
+            {
+                body+=";aiSkills="+actions;
+                foreach(ch in actions) sum=(sum*31+ch)%65521;
+            }
+        }
+        return {FallenMode=v.Kind,body=body,sum=sum,x=this.m.Before.x,y=this.m.Before.y,
+            ap=0,fatigue=0};
     },
 
     // Count completed native evaluations, not rendered frames or elapsed
@@ -106,6 +154,13 @@ this.coop_scoped_ai_turn <- {
         return key;
     },
 
+    function nativeNext(previous,active,beforeRound,round)
+    {
+        if(typeof beforeRound!="integer" || typeof round!="integer" ||
+            round<beforeRound || round>beforeRound+1) return false;
+        return previous!=active || round==beforeRound+1;
+    },
+
     function update( _root, _tactical, _time, _const, _runAI, _seed )
     {
         local c=this.m.Ctx, bar=_tactical.TurnSequenceBar, actor=bar.getActiveEntity();
@@ -114,15 +169,30 @@ this.coop_scoped_ai_turn <- {
         {
             if (c.Gate.m.AdvancePermitEpoch != null)
             {
-                if (actor.getID() == c.Enemy.getID()) bar.initNextTurn(true);
+                if(this.m.PendingNativeWait&&_time.getRealTimeF()-this.m.BeforeAt>24.0)throw "scoped-ai-wait-no-native-release";
+                if (actor.getID() == c.Enemy.getID() && _time.getRound()==this.m.BeforeRound)
+                {
+                    if(this.m.PendingNativeWait)
+                    {
+                        if(this.m.DaggerPilot.nativeWaitReady(bar,actor))bar.initNextTurnBecauseOfWait();
+                    }
+                    else bar.initNextTurn(true);
+                }
                 return null;
             }
-            if (actor.getID() == c.Enemy.getID()) return null;
+            if (!this.nativeNext(c.Enemy.getID(),actor.getID(),this.m.BeforeRound,_time.getRound())) return null;
+            if(this.m.PendingNativeWait&&!c.Enemy.isWaitActionSpent())throw "scoped-ai-wait-not-recorded";
             local owner=c.Gate.ownerOf(actor.getID()), next=(c.Epoch.tointeger()+1).tostring();
             local slot=null;
             if (owner == null)
             {
-                slot=this.findEnemy(actor,c.EnemyList);
+                local candidates=c.EnemyList;
+                if(_time.getRound()==this.m.BeforeRound+1&&"NextEnemyRosterQA" in c&&typeof c.NextEnemyRosterQA=="function")
+                {
+                    local opened=c.NextEnemyRosterQA(actor);
+                    if(opened!=null)candidates=opened;
+                }
+                slot=this.findEnemy(actor,candidates);
                 owner="enemy";
             }
             else
@@ -135,19 +205,74 @@ this.coop_scoped_ai_turn <- {
                     }
             }
             if (slot == null || !c.Gate.recordHostTurn(actor,next)) throw "scoped-ai-next-slot";
+            if(this.m.DaggerPilot!=null)
+                this.logInfo("BB_COOP_HOST_AI_DAGGER_HANDOFF role="+c.Role+" from="+c.Epoch+
+                    " epoch="+next+" owner="+owner+" slot="+slot);
             this.m.Finished=true;
             return { Owner=owner, Slot=slot, Epoch=next, Before=this.m.Before, After=this.m.After };
         }
         if (actor.getID() != c.Enemy.getID() || c.Gate.m.LastEpoch != c.Epoch || actor.isPlayerControlled())
             throw "scoped-ai-wrong-turn";
-        local seed=_root.coopNativeSessionSeed();
+        local seed=_root.coopNativeSessionSeed(), witness="CompareEnemyReactions" in c && c.CompareEnemyReactions;
         if (this.m.Before == null)
         {
-            this.m.Before=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+            this.m.Before=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body,witness);
             if (this.m.Before == null) throw "scoped-ai-no-baseline";
             this.m.BeforeAt=_time.getRealTimeF();
-            _seed("BB-COOP-AI:"+seed+":"+c.Battle+":"+c.Epoch+":"+c.EnemySlot);
+            this.m.BeforeRound=_time.getRound();
+            local journal="HostActionJournalV1" in c&&c.HostActionJournalV1==true;
+            if(journal||("CoopHostDaggerAuthorityPilot" in _root && _root.CoopHostDaggerAuthorityPilot))
+            {
+                local pilot=this.new("scripts/coop_scoped_ai_dagger_pilot");
+                local hammer=journal||("CoopHostHammerAuthorityPilot" in _root && _root.CoopHostHammerAuthorityPilot);
+                if(pilot.setup(c,seed,_const,hammer))this.m.DaggerPilot=pilot;
+                else if(journal)throw "scoped-ai-authority-unmapped-stock-actor";
+            }
+            local key="BB-COOP-AI:"+seed+":"+c.Battle+":"+c.Epoch+":"+c.EnemySlot;
+            _seed(key);
+            if(!journal&&"CoopStableStockAiEnabled" in _root && _root.CoopStableStockAiEnabled)
+            {
+                local rhythm=this.new("scripts/coop_scoped_ai_rhythm");
+                if(!rhythm.setup(actor,c.Epoch,c.Role,key,_seed,function(msg){this.logInfo(msg);}.bindenv(this)))
+                    throw "scoped-ai-rhythm-init";
+                this.m.StockSkillRhythm=rhythm;
+            }
+            if("CoopStockNetRngEnabled" in _root && _root.CoopStockNetRngEnabled &&
+                actor.getSkills().hasSkill("effects.net") && actor.getCurrentProperties().IsRooted)
+            {
+                local sk=actor.getSkills().getSkillByID("actives.break_free");
+                if(sk==null) throw "scoped-ai-net-missing-native-skill";
+                this.m.NetWindow={Actor=actor.getID(),Key=key,Epoch=c.Epoch,Role=c.Role,Seed=_seed,
+                    Choice=0,Attempt=0,Fix=true};
+                this.logInfo("BB_COOP_NET_AI_BASELINE role="+c.Role+" epoch="+c.Epoch+
+                    " chance="+sk.getChance()+" ap="+this.m.Before.ap+
+                    " zoc="+actor.getTile().getZoneOfControlCountOtherThan(actor.getAlliedFactions()));
+            }
         }
+        if(this.m.DaggerPilot!=null)
+        {
+            if(_time.getRealTimeF()-this.m.BeforeAt>24.0)throw "dagger-pilot-turn-timeout";
+            if(!this.m.DaggerPilot.tick(_root,_runAI,_tactical,_time))return null;
+            this.m.After=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body,witness);
+            if(this.m.After==null || !c.Gate.permitAdvance(actor,c.Epoch))throw "dagger-pilot-cannot-advance";
+            this.logInfo("BB_COOP_HOST_AI_DAGGER_TURN_CONFIRMED role="+c.Role+" epoch="+c.Epoch+
+                " steps="+this.m.DaggerPilot.m.Count);
+            if("BeforeEnemyRelease" in c && c.BeforeEnemyRelease!=null)
+                c.BeforeEnemyRelease(actor,c.EnemySlot,this.m.DaggerPilot);
+            this.m.PendingNext=true;
+            this.m.PendingNativeWait=this.m.DaggerPilot.m.WaitRequested;
+            if(this.m.PendingNativeWait)
+            {
+                if(this.m.DaggerPilot.nativeWaitReady(bar,actor))bar.initNextTurnBecauseOfWait();
+                this.logInfo("BB_COOP_HOST_AI_NATIVE_WAIT_RELEASE role="+c.Role+" epoch="+c.Epoch+" slot="+c.EnemySlot);
+            }
+            else bar.initNextTurn(true);
+            return null;
+        }
+        local recoverFall=("EnemyFallRecovery" in c && c.EnemyFallRecovery==true) ||
+            ("CoopEnemyFallRecoveryPilot" in _root && _root.CoopEnemyFallRecoveryPilot==true);
+        if(this.m.After==null && recoverFall)
+            this.m.After=this.captureFallen(c,_tactical,_const);
         if (_time.getRealTimeF()-this.m.BeforeAt > 24.0) throw "scoped-ai-timeout stage="+(this.m.After == null ? "native" : "compare")+
             " decoded="+(this.m.CompareRev == null ? 0 : 1)+" ready="+this.m.AckSeen+" release="+(this.m.ReleaseRev == null ? 0 : 1);
         if (this.m.After == null)
@@ -155,7 +280,19 @@ this.coop_scoped_ai_turn <- {
             local agent=actor.getAIAgent();
             if (agent == null) throw "scoped-ai-no-agent";
             local wasEvaluating=agent.isEvaluating(), previousStep=agent.m.NextBehaviorToEvaluate;
-            _runAI();
+            local net=this.m.NetWindow, rhythm=this.m.StockSkillRhythm;
+            if("CoopNetAiWindow" in _root || "CoopStableStockAiWindow" in _root) throw "scoped-ai-native-reentry";
+            if(net!=null) _root.CoopNetAiWindow <- net;
+            if(rhythm!=null) _root.CoopStableStockAiWindow <- rhythm;
+            try { _runAI(); }
+            catch(e)
+            {
+                if(net!=null) delete _root.CoopNetAiWindow;
+                if(rhythm!=null) delete _root.CoopStableStockAiWindow;
+                throw e;
+            }
+            if(net!=null) delete _root.CoopNetAiWindow;
+            if(rhythm!=null) delete _root.CoopStableStockAiWindow;
             // The stock think() can finish evaluation and execute it in
             // the same frame; both sampled ends may still report "evaluating".
             local cycle=this.evaluationCycle(wasEvaluating,previousStep,agent.isEvaluating(),agent.m.NextBehaviorToEvaluate);
@@ -164,7 +301,7 @@ this.coop_scoped_ai_turn <- {
                 !_tactical.getNavigator().IsTravelling &&
                 !_tactical.Entities.isCombatFinished() && bar.getActiveEntity() != null && bar.getActiveEntity().getID() == actor.getID())
             {
-                local now=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+                local now=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body,witness);
                 local empty=this.recordCycle(this.cycleKey(now,c,_const));
                 if (this.m.EmptyCycles == 1 || this.m.EmptyCycles == 3)
                     this.logInfo("COOP_LOCATION_AI_EMPTY_CYCLE role="+c.Role+" epoch="+c.Epoch+" count="+this.m.EmptyCycles);
@@ -178,8 +315,10 @@ this.coop_scoped_ai_turn <- {
                         " epoch="+c.Epoch+" slot="+c.EnemySlot);
                 }
             }
-            if (!agent.isFinished()) return null;
-            local a=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body);
+            local a=null;
+            if(recoverFall) a=this.captureFallen(c,_tactical,_const);
+            if(a==null && !agent.isFinished()) return null;
+            if(a==null) a=this.sample(c.Rows,actor,_const.BodyPart.Head,_const.BodyPart.Body,witness);
             if (a == null)
             {
                 if (!_tactical.Entities.isCombatFinished() &&
@@ -192,6 +331,24 @@ this.coop_scoped_ai_turn <- {
                     return { Terminal=true };
                 }
                 throw "scoped-ai-no-result";
+            }
+            if(this.m.NetWindow!=null)
+            {
+                local sk=actor.getSkills().getSkillByID("actives.break_free");
+                local v=this.m.NetWindow, rooted=actor.getCurrentProperties().IsRooted;
+                local witness=""+(rooted?1:0)+","+(sk==null?0:sk.getChance())+","+v.Attempt+","+v.Choice;
+                a.body+=";net="+witness;
+                foreach(ch in witness) a.sum=(a.sum*31+ch)%65521;
+                this.logInfo("BB_COOP_NET_AI_TERMINAL role="+c.Role+" epoch="+c.Epoch+" net="+witness);
+            }
+            if(this.m.StockSkillRhythm!=null)
+            {
+                local actions=this.m.StockSkillRhythm.receipt();
+                if(actions!=null)
+                {
+                    a.body+=";aiSkills="+actions;
+                    foreach(ch in actions)a.sum=(a.sum*31+ch)%65521;
+                }
             }
             this.m.After=a;
         }
@@ -243,6 +400,14 @@ this.coop_scoped_ai_turn <- {
                             this.logWarning("COOP_LOCATION_AI_RESULT_MISMATCH epoch="+c.Epoch+" slot="+
                                 c.EnemySlot+" local="+body+" peer="+peer);
                         }
+                        if(this.m.StockSkillRhythm!=null)
+                        {
+                            local prefix="NPSB1;rev=0;SCOPED_AI_RESULT1;";
+                            local confirmed=remote.len()<=1660 && remote.find(prefix)==0 ?
+                                remote.slice(prefix.len()):"unexpected-message";
+                            this.logWarning("BB_COOP_STOCK_AI_RHYTHM_MISMATCH epoch="+c.Epoch+" enemy="+
+                                c.EnemySlot+" local="+body+" peer="+confirmed);
+                        }
                         throw "scoped-ai-native-result-differs";
                     }
                     this.m.CompareRev=true;
@@ -254,6 +419,16 @@ this.coop_scoped_ai_turn <- {
             local remote=_root.coopNativeNextNpcEntityStream();
             if (remote == "UNAVAILABLE") return null;
             if (remote != release) throw "scoped-ai-unconfirmed-release";
+        }
+        if("FallenMode" in a)
+        {
+            this.logInfo("BB_COOP_SCOPED_ENEMY_FALL_COMMITTED role="+c.Role+" epoch="+c.Epoch+
+                " slot="+c.EnemySlot+" outcome="+a.FallenMode);
+            if(a.FallenMode=="victory")
+            {
+                this.m.Finished=true;
+                return {Terminal=true};
+            }
         }
         if (!c.Gate.permitAdvance(actor,c.Epoch)) throw "scoped-ai-cannot-advance";
         this.m.PendingNext=true;

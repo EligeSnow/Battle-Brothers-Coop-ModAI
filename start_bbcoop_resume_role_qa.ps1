@@ -70,9 +70,11 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
         [IO.File]::ReadAllText($previewResume).Trim() -cne 'BB-COOP-SCOPED-RESUME-1'){
         throw 'The packaged co-op resume marker does not match.'
     }
-    if($ExpectedSnapshot -cnotmatch ';tick=([012]);'){throw 'The saved logical clock is outside this preview.'}
+    if($ExpectedSnapshot -cnotmatch ';tick=(0|[1-9][0-9]{0,4});' -or [int]$Matches[1] -gt 87840){
+        throw 'The saved logical clock is outside the supported bound.'
+    }
     $hour=[int]$Matches[1]
-    foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut')){
+    foreach($leaf in @('coop_scoped_survivor_state.nut','coop_tactical_gear_result.nut','coop_tactical_kit_state.nut','coop_cold_clock_restore.nut')){
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "src\scripts\$leaf") -Destination (Join-Path $mod "scripts\$leaf") -Force
     }
     if($liveMenu){
@@ -102,6 +104,16 @@ if(Test-Path -LiteralPath $previewResume -PathType Leaf){
     if($liveMenu){
         & (Join-Path $PSScriptRoot 'stage_bbcoop_live_trophy_resume.ps1') -Mod $mod
         & (Join-Path $PSScriptRoot 'stage_bbcoop_live_ui.ps1') -Mod $mod -Cold
+        $speedMarker=Join-Path $PSScriptRoot 'scoped-v9-shared-speed.marker'
+        if(Test-Path -LiteralPath $speedMarker -PathType Leaf){
+            $speed=Get-Item -LiteralPath $speedMarker
+            if(($speed.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+               [IO.File]::ReadAllText($speed.FullName).Trim() -cne 'BB-COOP-SHARED-SPEED-QA-1'){
+                throw 'Unexpected shared-speed QA marker on restart'
+            }
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_calendar_preview.ps1') -Mod $mod -Cold
+            & (Join-Path $PSScriptRoot 'stage_bbcoop_shared_speed_role_qa.ps1') -Mod $mod
+        }
     }
 }else{
     & (Join-Path $PSScriptRoot 'update_campaign_shared_patrol_cold_overlay_qa.ps1') $coldWorld
@@ -114,6 +126,9 @@ $flags=@(
 )
 if($hour -gt 0){$flags+="this.getroottable().CoopQAColdRestoreLogicalHour <- $hour;"}
 $flags | Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Encoding utf8
+if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-net-ai-preview.marker') -PathType Leaf){
+    & (Join-Path $PSScriptRoot 'stage_bbcoop_stock_net_rng_preview.ps1') -Mod $mod
+}
 $opts=if($Role -ceq 'A'){
     $allow=$Private.ToString().ToLowerInvariant()
     @('mode=host','seed=20261206',"port=$Port","bind_ipv4=$LocalIPv4","allow_lan=$allow","peer_ipv4=$PeerIPv4",'peer_watch=true','secret_env=BBCOOP_SESSION_KEY')

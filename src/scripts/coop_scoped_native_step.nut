@@ -6,13 +6,14 @@ this.coop_scoped_native_step <- {
     function reaction( _q, _from, _to )
     {
         local a=_q.Actor;
-        if (!_from.hasZoneOfControlOtherThan(a.getAlliedFactions())) return null;
+        if (!_from.hasZoneOfControlOtherThan(a.getAlliedFactions()) ||
+            a.getCurrentProperties().IsImmuneToZoneOfControl ||
+            (_from.Properties.Effect!=null && _from.Properties.Effect.Type=="smoke")) return null;
         // Limit the first shared implementation to one checked native melee
         // reaction on a single step out of exactly one known enemy's ZOC.
-        if (_from.getDistanceTo(_to) != 1 || _to.hasZoneOfControlOtherThan(a.getAlliedFactions()) ||
+        if (_from.getDistanceTo(_to) != 1 ||
             _from.getZoneOfControlCountOtherThan(a.getAlliedFactions()) != 1 ||
-            !("Enemies" in _q) || a.getCurrentProperties().IsImmuneToZoneOfControl ||
-            (_from.Properties.Effect != null && _from.Properties.Effect.Type == "smoke"))
+            !("Enemies" in _q))
             return false;
         local foe=null;
         foreach (row in _q.Enemies)
@@ -21,9 +22,16 @@ this.coop_scoped_native_step <- {
             if (e == null || !e.isAlive() || !e.isPlacedOnMap() || e.getTile().getDistanceTo(_from) != 1 ||
                 !e.onMovementInZoneOfControl(a,false)) continue;
             local skill=e.getSkills().getAttackOfOpportunity();
-            if (foe != null || !("coopHasDepartureWitness" in e) || !e.coopHasDepartureWitness() ||
-                skill == null || skill.getID() != "actives.bash") return false;
-            foe={Actor=e,Slot=row.Slot};
+            if (foe!=null || skill==null) return false;
+            local id=skill.getID();
+            if (typeof id!="string" || id.len()<9 || id.len()>40 || id.find("actives.")!=0) return false;
+            foreach(c in id)
+                if (c!=46 && c!=95 && (c<97 || c>122) && (c<48 || c>57)) return false;
+            if (!("coopHasDepartureWitness" in e) || !e.coopHasDepartureWitness()) return false;
+            if (_to.hasZoneOfControlOtherThan(a.getAlliedFactions()) &&
+                (_to.getZoneOfControlCountOtherThan(a.getAlliedFactions())!=1 ||
+                 e.getTile().getDistanceTo(_to)!=1 || e.onMovementInZoneOfControl(a,true))) return false;
+            foe={Actor=e,Slot=row.Slot,Skill=id};
         }
         // Exclude non-registered actors (e.g. summoned units) via the native
         // tile's total ZOC count above, without sending process-local IDs.
@@ -81,7 +89,9 @@ this.coop_scoped_native_step <- {
         settings.ZoneOfControlCost=4;
         settings.AlliedFactions=actor.getAlliedFactions();
         settings.Faction=actor.getFaction();
-        settings.AllowZoneOfControlPassing=foe != null;
+        settings.AllowZoneOfControlPassing=foe!=null ||
+            actor.getCurrentProperties().IsImmuneToZoneOfControl ||
+            (from.Properties.Effect!=null && from.Properties.Effect.Type=="smoke");
         settings.IsPlayer=true;
         if (!nav.findPath(from,target,settings,0)) return null;
         settings.ZoneOfControlCost=0;
@@ -97,7 +107,7 @@ this.coop_scoped_native_step <- {
         local a=from.SquareCoords, b=target.SquareCoords;
         return { Wire="SM1;battle="+_q.Battle+";epoch="+_q.Epoch+";actor="+_q.Owner+":"+_q.Slot+
             ";nonce="+_q.Nonce+";from="+a.X+","+a.Y+";to="+b.X+","+b.Y+";ap="+ap+";fat="+fat+";path="+cost.Tiles+","+cost.ActionPointsRequired+
-                (foe == null ? "" : ";reaction="+foe.Slot+","+this.condition(actor,_const)+","+this.condition(foe.Actor,_const)),
+                (foe == null ? "" : ";reaction="+foe.Slot+","+(foe.Skill=="actives.bash"?"":foe.Skill+",")+this.condition(actor,_const)+","+this.condition(foe.Actor,_const)),
             X=b.X,Y=b.Y,FromX=a.X,FromY=a.Y,AP=ap,Fat=fat,Tiles=cost.Tiles,Required=cost.ActionPointsRequired,Foe=foe };
     },
 
@@ -144,8 +154,8 @@ this.coop_scoped_native_step <- {
         local run=this.m.Running;
         if (run == null) return;
         local hook=run.Hook;
-        if (hook != null && "CoopScopedDepartureWitness" in hook.Scope &&
-            hook.Scope.CoopScopedDepartureWitness == hook.Callback)
+        if (hook!=null && "CoopScopedDepartureWitness" in hook.Scope &&
+            hook.Scope.CoopScopedDepartureWitness==hook.Callback)
             delete hook.Scope.CoopScopedDepartureWitness;
         this.m.Running=null;
     },

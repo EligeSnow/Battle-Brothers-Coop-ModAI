@@ -21,29 +21,68 @@ this.coop_live_wanderers <- {
         local faction=_world.FactionManager.getFaction(_unit.getFaction());
         if (faction == null) return 0;
         if (faction.getType() == this.Const.FactionType.Beasts) return 3;
+        if (_unit.getFlags().get("IsMercenaries")) return 4;
+        local footprints=this.Const.World.FootprintsType, trail=_unit.getFootprintType();
+        if (trail==footprints.CityState) return 5;
+        if (trail==footprints.Nobles) return 6;
+        if (trail==footprints.Militia) return 7;
         return _unit.isAlliedWithPlayer() || !_unit.isAttackable() ? 2 : 1;
+    },
+
+    function record( _world,_unit,_rows,_ids )
+    {
+        local family=this.classify(_unit,_world);
+        if (family==0 || !_unit.isDiscovered() || _unit.isHiddenToPlayer()) return;
+        local tile=_unit.getTile(), id=_unit.getID();
+        if (tile==null || id<1 || id in _ids) return;
+        local c=tile.Coords;
+        if (c.X < -999999 || c.X > 999999 || c.Y < -999999 || c.Y > 999999 ||
+            !_world.isValidTile(c.X,c.Y)) return;
+        _ids[id] <- true;
+        _rows.push({Id=id,X=c.X,Y=c.Y,Family=family});
     },
 
     function collect( _world )
     {
         local rows=[], ids={};
         foreach (faction in _world.FactionManager.getFactions())
+            if (faction!=null)
+                foreach (unit in faction.getUnits()) this.record(_world,unit,rows,ids);
+        // Vanilla EntityManager.updateMercenaries creates independent
+        // companies directly and owns these weak refs, unlike faction patrols.
+        foreach (ref in _world.EntityManager.getMercenaries())
+            if (ref!=null && !ref.isNull()) this.record(_world,ref.get(),rows,ids);
+        if (rows.len()>32)
         {
-            if (faction == null) continue;
-            foreach (unit in faction.getUnits())
+            // Reserve room for stock companies that would otherwise be
+            // starved by older generic sightings. Cap the reservation so
+            // it cannot replace the rest of the map with one category.
+            local specific=[], generic=[];
+            rows.sort(@(a,b) a.Id<=>b.Id);
+            foreach (r in rows) (r.Family>=4?specific:generic).push(r);
+            local selected=[], added={}, buckets=[[],[],[],[]];
+            foreach(r in specific) buckets[r.Family-4].push(r);
+            // Give each represented kind a slot before any kind gets another.
+            for(local depth=0;depth<12 && selected.len()<12;++depth)
             {
-                local family=this.classify(unit,_world);
-                if (family == 0 || !unit.isDiscovered() || unit.isHiddenToPlayer()) continue;
-                local tile=unit.getTile(), id=unit.getID();
-                if (tile == null || id < 1 || id in ids) continue;
-                local c=tile.Coords;
-                if (c.X < -999999 || c.X > 999999 || c.Y < -999999 || c.Y > 999999 ||
-                    !_world.isValidTile(c.X,c.Y)) continue;
-                ids[id] <- true;
-                rows.push({Id=id, X=c.X, Y=c.Y, Family=family});
+                foreach(bucket in buckets)
+                {
+                    if (depth>=bucket.len() || selected.len()>=12) continue;
+                    local r=bucket[depth];
+                    selected.push(r); added[r.Id] <- true;
+                }
             }
+            local remaining=32-selected.len();
+            local ordinary=generic.len()>remaining?remaining:generic.len();
+            selected.extend(generic.slice(0,ordinary));
+            foreach(r in specific)
+            {
+                if(selected.len()>=32) break;
+                if(!(r.Id in added)) selected.push(r);
+            }
+            rows=selected;
         }
-        rows.sort(function(a,b){return a.Id < b.Id ? -1 : a.Id > b.Id ? 1 : 0;});
+        rows.sort(@(a,b) a.Id<=>b.Id);
         return rows;
     },
 
@@ -84,7 +123,7 @@ this.coop_live_wanderers <- {
         {
             local r=c.pieces(f[i],44);
             if (r.len() != 4 || !c.boundedDecimal(r[0],"2147483647") ||
-                (r[3] != "1" && r[3] != "2" && r[3] != "3")) return null;
+                (r[3].len()!=1 || r[3][0]<49 || r[3][0]>55)) return null;
             local id=r[0].tointeger(), x=coords.parseTileCoordinate(r[1]), y=coords.parseTileCoordinate(r[2]);
             if (id <= prev || x == null || y == null || !_world.isValidTile(x,y)) return null;
             local tile=_world.getTile(x,y);
@@ -156,3 +195,4 @@ this.coop_live_wanderers <- {
         return true;
     }
 };
+

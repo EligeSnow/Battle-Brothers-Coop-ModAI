@@ -94,6 +94,32 @@ this.coopUpdateMapClockAndCompany(rootCold);
 			if ("CoopLiveMarketRuntime" in rootCold) rootCold.CoopLiveMarketRuntime.tick();
 		}
 '@
+if($Cold){
+    # Start the application lanes only after both loaded worlds have sent
+    # their existing native ready event. A later real link loss must still
+    # freeze the mux; never re-arm a potentially unsettled transaction.
+    $seam='if (this.coopLivePreviewWorld(rootCold) && rootCold.coopNativeWorldPhase()=="WORLD" &&'
+    $coldGateSnippet=@'
+local coldAppReady=false;
+        if ("CoopPreviewResumed" in rootCold && rootCold.CoopPreviewResumed &&
+            this.isVisible() && !this.isInLoadingScreen() && rootCold.coopNativePeerLink()=="LIVE")
+        {
+            if (!("CoopColdAppsLocalReady" in rootCold) && rootCold.coopNativeSetWorldReady()=="ACK")
+            {
+                rootCold.CoopColdAppsLocalReady<-true;
+                this.logInfo("COOP_COLD_APPLICATION_LOCAL_READY role="+rootCold.coopNativeLocalPartyId());
+            }
+            coldAppReady=("CoopColdAppsLocalReady" in rootCold) && rootCold.coopNativeWorldReady()=="READY";
+            if(coldAppReady&&!("CoopColdAppsPairReady" in rootCold))
+            {
+                rootCold.CoopColdAppsPairReady<-true;
+                this.logInfo("COOP_COLD_APPLICATION_PAIRED_READY role="+rootCold.coopNativeLocalPartyId());
+            }
+        }
+        if (coldAppReady && this.coopLivePreviewWorld(rootCold) && rootCold.coopNativeWorldPhase()=="WORLD" &&
+'@
+    $snippet=Change $snippet $seam $coldGateSnippet
+}
 $after=Change $after $point $snippet
 if(!$Cold){
     # The market must be ready before starting the first paired checkpoint.
@@ -158,4 +184,5 @@ foreach($name in $modules){
     }
 }
 [IO.File]::WriteAllText($world.FullName,$after)
+& (Join-Path $PSScriptRoot 'stage_bbcoop_world_role_hud.ps1') -Mod $r.FullName
 'BB_COOP_AUTHORED_ONLY_UI_STAGE=PASS no_stock_files_copied'

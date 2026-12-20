@@ -13,6 +13,49 @@ foreach($d in @($root,$roleDir,(Split-Path -Parent $roleDir),(Join-Path $root 's
 }
 $files=@(& (Join-Path $PSScriptRoot 'get_bbcoop_scoped_preview_files_qa.ps1'))
 $enableDeparture=$files -ccontains 'scoped-v9-departure.marker'
+$enableHostJournal=$files -ccontains 'scoped-v9-host-journal.marker'
+if($enableHostJournal){
+    $actor=Get-Item -LiteralPath (Join-Path $root 'scripts\entity\tactical\actor.nut')
+    if(($actor.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+       (Get-FileHash -LiteralPath $actor.FullName).Hash -cne '804A7B8241AE2B321F8C952185C7A35D17746640D49E6AA8BB997BFA4AB344B5'){
+        throw 'The installed role did not rebuild the owned native actor motion hook.'
+    }
+    $ownedActor=[IO.File]::ReadAllText($actor.FullName).Replace([string][char]13,'')
+    $actorBase=@'
+		return this.coopNativeOriginalMovementStep(_tile,_levelDifference);
+'@
+    $actorGuest=@'
+		if("CoopScopedGuestAiRoute" in scope && scope.CoopScopedGuestAiRoute.Owns(this))
+			return scope.CoopScopedGuestAiRoute.Step(this,_tile,_levelDifference,this.coopNativeOriginalMovementStep);
+		return this.coopNativeOriginalMovementStep(_tile,_levelDifference);
+'@
+    if([regex]::Matches($ownedActor,[regex]::Escape($actorBase)).Count -ne 1){
+        throw 'Missing reviewed local guest route observation seam'
+    }
+    $ownedActor=$ownedActor.Replace($actorBase,$actorGuest)
+    $finishStart=@'
+	function onMovementFinish( _tile )
+	{
+'@
+    $finishHook=@'
+	function onMovementFinish( _tile )
+	{
+		local kind=this.m.CurrentMovementType;
+		local stock=this.coopNativeOriginalMovementFinish(_tile);
+		local scope=this.getroottable();
+		if("CoopScopedNativeRecoilEnd" in scope && scope.CoopScopedNativeRecoilEnd.Owns(this))
+			scope.CoopScopedNativeRecoilEnd.Record(this,_tile,kind);
+		return stock;
+	}
+
+	function coopNativeOriginalMovementFinish( _tile )
+	{
+'@
+    if([regex]::Matches($ownedActor,[regex]::Escape($finishStart)).Count -ne 1){
+        throw 'Missing reviewed native recoil completion seam'
+    }
+    [IO.File]::WriteAllText($actor.FullName,$ownedActor.Replace($finishStart,$finishHook),[Text.UTF8Encoding]::new($false))
+}
 if($enableDeparture -and !(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-preview-mixed.marker') -PathType Leaf)){
     throw 'Disengagement support needs the reviewed mixed preview encounter.'
 }
@@ -38,6 +81,7 @@ foreach($relative in $files){
     if((Get-Item -LiteralPath $from).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Redirected scoped preview source.'}
     [IO.File]::Copy($from,$to,$true)
 }
+& (Join-Path $PSScriptRoot 'stage_bbcoop_departure_actors.ps1') -Mod $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_combat_admission_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_world_encounter_intent_overlay_qa.ps1') $root
 & (Join-Path $PSScriptRoot 'test_bbcoop_dynamic_world_battle_overlay_qa.ps1') $root
@@ -69,6 +113,14 @@ if($enableDeparture){
         this.logInfo("COOP_PREVIEW_DEPARTURE_READY role="+plan.Role);
 "@
     $c=Replace-One $c $a $b
+    [IO.File]::WriteAllText($scene.FullName,$c)
+}else{
+    $scene=Get-Item -LiteralPath (Join-Path $root 'scripts\scenarios\tactical\coop_campaign_battle_qa.nut')
+    if($scene.PSIsContainer -or ($scene.Attributes -band [IO.FileAttributes]::ReparsePoint)){
+        throw 'Redirected scoped encounter.'
+    }
+    $c=[IO.File]::ReadAllText($scene.FullName)
+    $c=Replace-One $c 'this.Tactical.spawnEntity(plan.EnemyScript,12,15-12/2);' 'this.Tactical.spawnEntity(this.new("scripts/coop_departure_spawn_map").resolve(plan.EnemyScript),12,15-12/2);'
     [IO.File]::WriteAllText($scene.FullName,$c)
 }
 $a='		_root.CoopScopedNative <- { Role=_s.Role, Encounter=view.B.Id, Opponent=src.HostID, Noted=false };'
@@ -143,8 +195,11 @@ $b=@'
 				}
 				state.Enemies <- enemies;
 				state.Driver <- this.new("scripts/coop_scoped_battle_driver");
+				local hasPowder="coopNativeTacticalKitProtocol" in root &&
+					root.coopNativeTacticalKitProtocol()=="POWDER1";
 				if (!state.Driver.start({Role=state.Role,Battle=state.Encounter,Gate=gate,Rows=roster,
-					Enemies=enemies,AllowRetreat=true,AllowBoundedCrossbow=true,AllowKitActions=true},root,this.Tactical,this.Const))
+					AllowBoundedHandgonneReload=hasPowder,
+					EnemyFallRecovery=true,Enemies=enemies,AllowRetreat=true,AllowBoundedCrossbow=true,AllowKitActions=true},root,this.Tactical,this.Const))
 					throw "scoped-preview-input-not-ready";
 				state.Flow <- this.new("scripts/coop_scoped_victory_flow");
 				if (!state.Flow.arm(root,{Role=state.Role,Encounter=state.Encounter,Opponent=state.Opponent,
@@ -174,7 +229,9 @@ $b=@'
 					if (!routed)
 						this.coopRefreshKitAction(state.Driver.tick(root,this.Tactical,this.Time,this.Const,this.updateCurrentEntity.bindenv(this),
 							function(seed){this.Math.seedRandomString(seed);}.bindenv(this)));
-					local enemiesDefeated=true;
+					// When an enemy dies during its own action, wait for the same
+                    // native result to be acknowledged before applying victory.
+                    local enemiesDefeated=state.Driver.m.AI==null;
 					foreach (row in state.Enemies)
 						if (row.Actor.isAlive()) enemiesDefeated=false;
 					if (state.Flow.m.Result == null && (enemiesDefeated || routed) &&
@@ -218,6 +275,23 @@ $b=@'
 			return;
 '@
 $t=Replace-One $t $a $b
+if($enableHostJournal){
+    $t=Replace-One $t 'AllowBoundedHandgonneReload=hasPowder,' 'HostActionJournalV1=true,AllowHostExtendedStances=true,AllowGuestExtendedStances=true,AllowBoundedHandgonneReload=hasPowder,'
+    $idle=@'
+	function onProcessAI()
+	{
+'@
+    $filtered=@'
+	function onProcessAI()
+	{
+		local scope=this.getroottable();
+		if("CoopScopedNative" in scope && scope.CoopScopedNative!=null && "Driver" in scope.CoopScopedNative &&
+		   "HostActionJournalV1" in scope.CoopScopedNative.Driver.m.Ctx &&
+		   scope.CoopScopedNative.Driver.m.Ctx.HostActionJournalV1)
+			return; // only the host's serialized native think runs inside the action journal
+'@
+    $t=Replace-One $t $idle $filtered
+}
 $a=@'
 	function executeEntitySkill( _activeEntity, _targetTile )
 	{
@@ -230,11 +304,21 @@ $b=@'
 		local scope=this.getroottable();
 		if ("CoopScopedNative" in scope)
 		{
-			if (this.m.SelectedSkillID == "actives.reload_bolt" && _targetTile != null &&
+			if ((this.m.SelectedSkillID == "actives.reload_bolt" || this.m.SelectedSkillID == "actives.reload_handgonne") && _targetTile != null &&
 				_activeEntity.getTile().ID == _targetTile.ID && "Driver" in scope.CoopScopedNative)
-				scope.CoopScopedNative.Driver.submit("reload",_activeEntity,null,null,this.Tactical,this.Const);
+				scope.CoopScopedNative.Driver.submit(this.m.SelectedSkillID=="actives.reload_handgonne"?"reload-powder":"reload",_activeEntity,null,null,this.Tactical,this.Const);
 			else if ("CoopScopedAttackIntent" in scope && _targetTile != null)
-				scope.CoopScopedAttackIntent(_activeEntity,_targetTile,this.m.SelectedSkillID);
+            {
+                if(this.m.SelectedSkillID=="actives.stab" && "CoopTwinPairOrder" in scope &&
+                    "DynamicHand" in scope.CoopTwinPairOrder && scope.CoopTwinPairOrder.DynamicHand==true &&
+                    scope.CoopTwinPairOrder.Actor==_activeEntity.getID())
+                {
+                    if(!("coopQaSelectedTwinHand" in this)) return;
+                    local h=this.coopQaSelectedTwinHand(_activeEntity);
+                    if(h!=null) scope.CoopScopedAttackIntent(_activeEntity,_targetTile,this.m.SelectedSkillID,h.Slot);
+                }
+                else scope.CoopScopedAttackIntent(_activeEntity,_targetTile,this.m.SelectedSkillID);
+            }
 			return;
 		}
 '@
@@ -356,7 +440,26 @@ $a=@'
 $b=@'
 	function coopRefreshKitAction( _action )
 	{
-		if (_action == null || (_action.Kind != "swap" && _action.Kind != "reload")) return;
+		if (_action == null) return;
+		if (_action.Kind == "move" && "Reaction" in _action.After)
+		{
+			// This outcome is delivered only after both clients compare the native
+			// reaction. Keep stock damage messages and state the movement result.
+			local a=_action.Order.Query.Actor, after=_action.After, dst=_action.Order.Query.Target.SquareCoords;
+			local result=after.Reaction.slice(0,2), hit=result=="1,";
+			local reached=after.X==dst.X && after.Y==dst.Y;
+			local feedback=hit ? " was hit by an attack of opportunity." :
+				(result=="0," ? " evaded an attack of opportunity (miss)." :
+					" faced an attack of opportunity (hit not confirmed).");
+			this.Tactical.EventLog.logEx(this.Const.UI.getColorizedEntityName(a)+feedback+
+				(reached ? " Movement completed." : " Movement interrupted."));
+			return;
+		}
+		local skill=_action.Kind == "melee" ? _action.Order.Query.Skill : null;
+		local equipmentSkill=_action.Kind == "melee" &&
+			(skill == "actives.shoot_bolt" || skill == "actives.fire_handgonne" || skill == "actives.bash" || skill == "actives.knock_back" ||
+			 skill == "actives.split_shield");
+		if (_action.Kind != "swap" && _action.Kind != "reload" && _action.Kind != "reload-powder" && _action.Kind != "stance" && !equipmentSkill) return;
 		this.cancelCurrentAction();
 		this.Tactical.TurnSequenceBar.updateEntity(_action.Order.Query.Actor.getID());
 		this.logInfo("COOP_PREVIEW_KIT_COMMITTED kind="+_action.Kind+" owner="+_action.Order.Query.Owner);
@@ -481,6 +584,31 @@ $b=@'
 		if (this.isInputLocked())
 '@
 $t=Replace-One $t $a $b
+if($enableHostJournal){
+    $waitStart=@'
+	function entityWaitTurn( _entity )
+	{
+'@
+    $waitGuard=@'
+	function coopAiWaitReady( _entity )
+	{
+		if(_entity==null||this.m.IsBattleEnded||this.m.IsLocked||this.m.CurrentEntities.len()<2||
+			_entity.isWaitActionSpent()||this.Time.hasEventScheduled(this.TimeUnit.Virtual)||this.Tactical.State.isPaused())
+			return false;
+		local active=this.getActiveEntity(),q=this.m.CurrentEntities;
+		return active!=null&&active.getID()==_entity.getID()&&q[0].getID()==_entity.getID()&&
+			q[q.len()-1].getID()!=_entity.getID();
+	}
+
+	function entityWaitTurn( _entity )
+	{
+		local scope=this.getroottable();
+		if ("CoopScopedHostAiMotion" in scope && scope.CoopScopedHostAiMotion.journalWaitEnabled() &&
+			scope.CoopScopedHostAiMotion.ownsMotion(_entity))
+			return scope.CoopScopedHostAiMotion.captureNativeWait(this,_entity);
+'@
+    $ui=Replace-One $ui $waitStart $waitGuard
+}
 [IO.File]::WriteAllText($bar,$ui)
 [IO.File]::WriteAllText($wf,$w)
 [IO.File]::WriteAllText($tf,$t)

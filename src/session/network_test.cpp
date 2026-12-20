@@ -1,4 +1,5 @@
 #include "network_session.hpp"
+#include "solo_battle_witness.hpp"
 
 #include <cassert>
 #include <chrono>
@@ -10,6 +11,31 @@
 using namespace bbcoop::protocol;
 using namespace bbcoop::session;
 using namespace bbcoop::transport;
+
+void checkSoloBattleWitness() {
+    const std::string sample = "SOW1;seed=7;id=99;npc=301;owner=party_A;end=retreat;calendar=8,2;pos=-2,3;wallet=620,8,9,17;n=2;f=12,41,9,11;f=14,51,20,21";
+    const auto expected = "29E7755BB830B53EAFEBD09E6A295DA73908A2B36F8C22221692756BB465D969";
+    assert(hashSoloWitness(sample, 7, 99, 301) == expected);
+    assert(hashSoloWitness(sample, 8, 99, 301).empty());
+    assert(hashSoloWitness(sample, 7, 100, 301).empty());
+    assert(hashSoloWitness(sample, 7, 99, 300).empty());
+    const auto change = [&](std::string_view from, std::string_view to) {
+        auto copy = sample;
+        copy.replace(copy.find(from), from.size(), to);
+        return copy;
+    };
+    for (const auto& invalid : {
+            change("owner=party_A", "owner=party_B"), change("end=retreat", "end=loss"),
+            change("calendar=8,2", "calendar=8,24"), change("pos=-2", "pos=-0"),
+            change("pos=-2", "pos=-1000000"), change("wallet=620", "wallet=0620"),
+            change("wallet=620", "wallet=2147483648"), change(";n=2", ";n=1"),
+            change(";n=2", ";n=3"), change(";f=14", ";f=12"),
+            change(";f=14,51", ";f=14,0"), change(";f=14", ";f=+14"),
+            sample + "\n", sample + ";unapproved=yes", sample + std::string(1300,'1')})
+        assert(hashSoloWitness(invalid, 7, 99, 301).empty());
+    assert(checkSoloWitness(sample.substr(0, sample.find(";n=")) + ";n=0", 7, 99, 301));
+    std::cout << "BB_HOST_SOLO_WITNESS_EXACT_DIGEST=PASS\n";
+}
 
 void checkWorldDataReassembly() {
     std::string reason;
@@ -211,7 +237,8 @@ void checkGuestTacticalDelivery() {
     assert(host.takeGuestTactical(received) && received == receipt);
     assert(!host.takeGuestTactical(received));
     assert(host.guestRoster().revision == 0);
-    const auto attack = head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=1;ap=9;fat=0";
+    const auto attack = head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=9999;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=10001;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.unknown;x=12;y=15;hp=1;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=256;y=15;hp=1;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "5;kind=attack;skill=actives.thrust;x=12;y=15;hp=0;ap=9;fat=0", reason));
@@ -244,7 +271,7 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(8, 120));
     assert(host.takeGuestTactical(received) && received == aiReceipt);
     assert(!host.takeGuestTactical(received));
-    const auto shot = head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0;ammo=8";
+    const auto shot = head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=1100;ap=9;fat=0;ammo=8";
     assert(!guest.publishGuestTactical(head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0", reason));
     assert(!guest.publishGuestTactical(head + "9;kind=attack;skill=actives.shoot_bolt;x=12;y=15;hp=23;ap=9;fat=0;ammo=0", reason));
     assert(guest.publishGuestTactical(shot, reason));
@@ -317,6 +344,76 @@ void checkGuestTacticalDelivery() {
     assert(awaitAck(18, 120));
     assert(host.takeGuestTactical(received) && received == waitTurn);
     assert(!host.takeGuestTactical(received));
+    const auto spearwall = head + "19;kind=stance;skill=actives.spearwall;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "19;kind=stance;skill=actives.unknown;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(head + "19;kind=stance;skill=actives.spearwall;ap=0;fat=0", reason));
+    assert(!guest.publishGuestTactical(spearwall + ";x=12", reason));
+    assert(guest.publishGuestTactical(spearwall, reason));
+    assert(awaitAck(19, 120));
+    assert(host.takeGuestTactical(received) && received == spearwall);
+    const auto shieldwall = head + "20;kind=stance;skill=actives.shieldwall;ap=9;fat=0";
+    assert(guest.publishGuestTactical(shieldwall, reason));
+    assert(awaitAck(20, 120));
+    assert(host.takeGuestTactical(received) && received == shieldwall);
+    const auto knockback = head + "21;kind=attack;skill=actives.knock_back;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(knockback + ";push=13", reason));
+    assert(guest.publishGuestTactical(knockback, reason));
+    assert(awaitAck(21, 120));
+    assert(host.takeGuestTactical(received) && received == knockback);
+    const auto splitShield = head + "23;kind=attack;skill=actives.split_shield;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(splitShield + ";shield=0", reason));
+    assert(guest.publishGuestTactical(splitShield, reason));
+    // TA1 action sequence may skip a nonce; delivery revisions may not.
+    assert(awaitAck(22, 120));
+    assert(host.takeGuestTactical(received) && received == splitShield);
+    const auto bash = head + "24;kind=attack;skill=actives.bash;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(guest.publishGuestTactical(bash, reason));
+    assert(awaitAck(23, 120));
+    assert(host.takeGuestTactical(received) && received == bash);
+    const auto recover = head + "29;kind=stance;skill=actives.recover;ap=9;fat=38";
+    assert(!guest.publishGuestTactical(recover + ";fat=0", reason));
+    assert(guest.publishGuestTactical(recover, reason));
+    assert(awaitAck(24, 120));
+    assert(host.takeGuestTactical(received) && received == recover);
+    assert(!host.takeGuestTactical(received));
+
+    const std::string dagger = ";kind=attack;skill=actives.stab;x=12;y=15;hp=21;ap=9;fat=0";
+    assert(!guest.publishGuestTactical(head + "30" + dagger + ";hand=belt", reason));
+    assert(!guest.publishGuestTactical(head + "30" + dagger + ";hand=main;hand=off", reason));
+    assert(!guest.publishGuestTactical(head + "30" + dagger + ";hand=main;extra=1", reason));
+    assert(!guest.publishGuestTactical(head + "30;kind=attack;skill=actives.thrust;x=12;y=15;hp=21;ap=9;fat=0;hand=off", reason));
+    const auto primaryDagger = head + "30" + dagger + ";hand=main";
+    const auto secondaryDagger = head + "31" + dagger + ";hand=off";
+    assert(guest.publishGuestTactical(primaryDagger, reason));
+    assert(awaitAck(25, 120));
+    assert(host.takeGuestTactical(received) && received == primaryDagger);
+    assert(guest.publishGuestTactical(secondaryDagger, reason));
+    assert(awaitAck(26, 120));
+    assert(host.takeGuestTactical(received) && received == secondaryDagger);
+    assert(!host.takeGuestTactical(received));
+    std::cout << "BB_COOP_DUAL_HAND_NATIVE_TRANSPORT=PASS\n";
+
+    const auto putOff = head + "32;kind=off-equip;bag=0";
+    const auto storeOff = head + "33;kind=off-store;bag=15";
+    assert(!guest.publishGuestTactical(head + "32;kind=off-equip;bag=16", reason));
+    assert(!guest.publishGuestTactical(head + "32;kind=off-equip;bag=00", reason));
+    assert(!guest.publishGuestTactical(putOff + ";slot=1", reason));
+    assert(!guest.publishGuestTactical(head + "32;kind=off-store-extra;bag=0", reason));
+    assert(guest.publishGuestTactical(putOff, reason));
+    assert(awaitAck(27, 120));
+    assert(host.takeGuestTactical(received) && received == putOff);
+    assert(guest.publishGuestTactical(storeOff, reason));
+    assert(awaitAck(28, 120));
+    assert(host.takeGuestTactical(received) && received == storeOff);
+    std::cout << "BB_COOP_DUAL_OFFHAND_NATIVE_ORDER_TRANSPORT=PASS\n";
+    const auto powder = head + "34;kind=reload-powder";
+    assert(!guest.publishGuestTactical(powder + ";ammo=100", reason));
+    assert(!guest.publishGuestTactical(powder + ";target=12", reason));
+    assert(guest.publishGuestTactical(powder, reason));
+    assert(awaitAck(29, 120));
+    assert(host.takeGuestTactical(received) && received == powder);
+    assert(!host.takeGuestTactical(received));
+    std::cout << "BB_COOP_HANDGONNE_RELOAD_TRANSPORT=PASS\n";
     const auto rejectsDuringBattle = [](const char* command, std::string_view expected) {
         constexpr std::uint64_t seed = 123456;
         const std::string secret = "campaign-world-phase-qa-fixture";
@@ -809,6 +906,72 @@ void checkIndependentEncounterSnapshots() {
     assert(host.settleVerifiedEncounter(43, PartyId::B));
     observe();
     assert(!guest.snapshot().hasScopedEncounter());
+    assert(host.admitVerifiedEncounter(44, 800, PartyId::B, false));
+    const auto failedLaunch = host.admitVerifiedHostWorldEncounter(701);
+    assert(failedLaunch && !host.abortUnstartedHostWorldEncounter(*failedLaunch, 702));
+    assert(!host.abortUnstartedHostWorldEncounter(*failedLaunch + 1, 701));
+    assert(host.snapshot().aEncounter.id == *failedLaunch && host.snapshot().bEncounter.id == 44);
+    assert(host.abortUnstartedHostWorldEncounter(*failedLaunch, 701));
+    assert(!host.abortUnstartedHostWorldEncounter(*failedLaunch, 701));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 0 && guest.snapshot().bEncounter.id == 44);
+    const auto launched = host.admitVerifiedHostWorldEncounter(703);
+    assert(launched);
+    const auto text = "SOW1;seed=" + std::to_string(host.snapshot().seed) +
+        ";id=" + std::to_string(*launched) +
+        ";npc=703;owner=party_A;end=retreat;calendar=1,2;pos=3,4;wallet=5,6,7,8;n=0";
+    assert(host.hostSoloWitness(text).empty()); // reservation is not a started stock scene
+    assert(launched && host.claimUnstartedHostWorldEncounter(*launched, 703));
+    observe();
+    assert(guest.snapshot().aEncounter.id == *launched && guest.snapshot().bEncounter.id == 44);
+    assert(!host.abortUnstartedHostWorldEncounter(*launched, 703));
+    assert(!host.completeClaimedHostWorldEncounter(*launched, 704));
+    assert(!host.completeClaimedHostWorldEncounter(*launched + 1, 703));
+    assert(host.snapshot().bEncounter.id == 44);
+    assert(!host.completeClaimedHostWorldEncounter(*launched, 703)); // heartbeat policy not armed
+    host.enablePeerWatch(std::chrono::seconds(30));
+    assert(host.peerLink() == PeerLink::Live);
+    assert(host.hostSoloWitness(text).size() == 64);
+    assert(host.hostSoloWitness(text + ";f=1,2,3,4").empty());
+    assert(host.completeClaimedHostWorldEncounter(*launched, 703));
+    assert(host.hostSoloWitness(text).empty()); // retired scope cannot mint another receipt
+    assert(!host.completeClaimedHostWorldEncounter(*launched, 703));
+    assert(host.poll(0, reason) != PollResult::Error);
+    for (unsigned pass = 0; pass < 5 && guest.snapshot().aEncounter != host.snapshot().aEncounter; ++pass)
+        assert(guest.poll(100, reason) != PollResult::Error);
+    assert(guest.snapshot().aEncounter.id == 0 && guest.snapshot().bEncounter.id == 44);
+    assert(host.settleVerifiedEncounter(44, PartyId::B));
+    const auto handoff = *launched + 1;
+    assert(host.admitVerifiedEncounter(handoff, 705, PartyId::B, true));
+    assert(!host.claimUnstartedHostWorldEncounter(handoff, 705));
+    assert(!host.completeClaimedHostWorldEncounter(handoff, 705));
+    assert(!host.withdrawVerifiedCompany(handoff + 1, PartyId::B));
+    assert(host.withdrawVerifiedCompany(handoff, PartyId::B));
+    assert(!host.withdrawVerifiedCompany(handoff, PartyId::B));
+    assert(host.snapshot().aEncounter.id == handoff &&
+           host.snapshot().aEncounter.authority == PartyId::A && host.snapshot().bEncounter.id == 0);
+    assert(!host.abortUnstartedHostWorldEncounter(handoff, 705));
+    assert(!host.completeClaimedHostWorldEncounter(handoff, 704));
+    assert(host.admitVerifiedEncounter(handoff + 1, 706, PartyId::B, false));
+    assert(host.completeClaimedHostWorldEncounter(handoff, 705));
+    assert(!host.completeClaimedHostWorldEncounter(handoff, 705));
+    assert(host.snapshot().aEncounter.id == 0 && host.snapshot().bEncounter.id == handoff + 1);
+    assert(host.settleVerifiedEncounter(handoff + 1, PartyId::B));
+    const auto defenseSnapshot = host.snapshot();
+    const auto defenseSequence = host.snapshotSequence();
+    assert(!host.admitVerifiedGuestDefense(0, defenseSequence, defenseSnapshot.bx, defenseSnapshot.by));
+    assert(!host.admitVerifiedGuestDefense(707, defenseSequence + 1, defenseSnapshot.bx, defenseSnapshot.by));
+    assert(!host.admitVerifiedGuestDefense(707, defenseSequence, defenseSnapshot.bx + 1, defenseSnapshot.by));
+    const auto defenseBattle = host.admitVerifiedGuestDefense(707, defenseSequence, defenseSnapshot.bx, defenseSnapshot.by);
+    assert(defenseBattle && !host.admitVerifiedGuestDefense(708, defenseSequence, defenseSnapshot.bx, defenseSnapshot.by));
+    observe();
+    assert(guest.snapshot().aEncounter.id == 0 && guest.snapshot().bEncounter.id == *defenseBattle &&
+           guest.snapshot().bEncounter.opponentId == 707 && guest.snapshot().bEncounter.authority == PartyId::B);
+    assert(!host.settleVerifiedEncounter(*defenseBattle, PartyId::A));
+    assert(host.settleVerifiedEncounter(*defenseBattle, PartyId::B));
+    std::cout << "BB_GUEST_DEFENSE_ADMISSION=PASS\n";
+    std::cout << "BB_HOST_CONTINUATION_AFTER_GUEST_WITHDRAWAL=PASS\n";
+    std::cout << "BB_HOST_UNSTARTED_WORLD_ENCOUNTER_ABORT=PASS\n";
     std::cout << "BB_SCOPED_ENCOUNTER_SNAPSHOTS=PASS\n";
     std::cout << "BB_SCOPED_REINFORCEMENT_NETWORK=PASS\n";
 }
@@ -1000,6 +1163,246 @@ void checkScopedGuestVictory() {
     sendScopedRetreat(82, 42, false); // Authenticated, but no longer the current encounter.
     sendScopedRetreat(83, 43, true);
     assert(host.snapshot().aEncounter.id == 83 && host.snapshot().bEncounter.id == 83);
+    host.enablePeerWatch(std::chrono::seconds(30));
+    guest.enablePeerWatch(std::chrono::seconds(30));
+    assert(host.peerLink() == PeerLink::Live);
+    assert(!host.armScopedBandage(0));
+    assert(!host.armScopedBandage(82));
+    assert(host.armScopedBandage(83));
+    const auto bandage = std::string("TA1;seed=58821;battle=83;epoch=4;company=party_B;slot=1;nonce=49;kind=bandage");
+    assert(!guest.publishGuestTactical(bandage + ";x=0;y=256", reason));
+    assert(!guest.publishGuestTactical(bandage + ";x=00;y=0", reason));
+    assert(!guest.publishGuestTactical(bandage + ";x=0;y=0;bag=0", reason));
+    assert(!guest.publishGuestTactical(
+        "TA1;seed=58821;battle=82;epoch=4;company=party_B;slot=1;nonce=49;kind=bandage;x=0;y=0", reason));
+    const auto nextBandage = guest.guestTacticalAckedRevision() + 1;
+    assert(guest.publishGuestTactical(bandage + ";x=0;y=0", reason));
+    for (int i = 0; i < 140 && guest.guestTacticalAckedRevision() != nextBandage; ++i) {
+        assert(host.poll(10, reason) != PollResult::Error);
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == nextBandage);
+    std::string gotBandage;
+    assert(host.takeGuestTactical(gotBandage) && gotBandage == bandage + ";x=0;y=0");
+    assert(!host.takeGuestTactical(gotBandage));
+    assert(!host.armScopedExtendedStances(82));
+    const auto rip = std::string("TA1;seed=58821;battle=83;epoch=4;company=party_B;slot=1;nonce=52;kind=stance;skill=actives.riposte;ap=9;fat=0");
+    assert(!guest.publishGuestTactical(rip + ";x=0", reason));
+    assert(!guest.publishGuestTactical(
+        "TA1;seed=58821;battle=82;epoch=4;company=party_B;slot=1;nonce=52;kind=stance;skill=actives.riposte;ap=9;fat=0", reason));
+    auto nextStance = guest.guestTacticalAckedRevision() + 1;
+    assert(guest.publishGuestTactical(rip, reason));
+    bool deniedWithoutConsumer = false;
+    for (int i = 0; i < 140; ++i) {
+        const auto hostPoll = host.poll(10, reason);
+        if (hostPoll == PollResult::Error) {
+            assert(reason == "equipment action requires an active armed shared encounter");
+            deniedWithoutConsumer = true;
+            break;
+        }
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(deniedWithoutConsumer && guest.guestTacticalAckedRevision() + 1 == nextStance);
+    std::string gotStance;
+    assert(!host.takeGuestTactical(gotStance));
+    assert(host.armScopedExtendedStances(83));
+    for (int i = 0; i < 140 && guest.guestTacticalAckedRevision() != nextStance; ++i) {
+        assert(host.poll(10, reason) != PollResult::Error);
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == nextStance);
+    assert(host.takeGuestTactical(gotStance) && gotStance == rip);
+    const auto tough = std::string("TA1;seed=58821;battle=83;epoch=8;company=party_B;slot=2;nonce=59;kind=stance;skill=actives.indomitable;ap=9;fat=0");
+    assert(guest.publishGuestTactical(tough, reason));
+    for (++nextStance; guest.guestTacticalAckedRevision() != nextStance;) {
+        const auto stop = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+        do {
+            assert(host.poll(10, reason) != PollResult::Error);
+            assert(guest.poll(10, reason) != PollResult::Error);
+        } while (guest.guestTacticalAckedRevision() != nextStance && std::chrono::steady_clock::now() < stop);
+        break;
+    }
+    assert(guest.guestTacticalAckedRevision() == nextStance);
+    assert(host.takeGuestTactical(gotStance) && gotStance == tough);
+    assert(!host.takeGuestTactical(gotStance));
+    const auto escapeOrder = std::string(
+        "TA1;seed=58821;battle=83;epoch=9;company=party_B;slot=2;nonce=61;kind=stance;skill=actives.break_free;ap=9;fat=15");
+    assert(!guest.publishGuestTactical(escapeOrder + ";slot=1", reason));
+    auto wrongScope = escapeOrder;
+    wrongScope.replace(wrongScope.find("battle=83"), 9, "battle=82");
+    assert(!guest.publishGuestTactical(wrongScope, reason));
+#ifdef BBCOOP_PLAYER_ESCAPE_PILOT
+    const auto escapeSeq = guest.guestTacticalAckedRevision() + 1;
+    assert(guest.publishGuestTactical(escapeOrder, reason));
+    for (int i = 0; i < 140 && guest.guestTacticalAckedRevision() != escapeSeq; ++i) {
+        assert(host.poll(10, reason) != PollResult::Error);
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == escapeSeq);
+    assert(host.takeGuestTactical(gotStance) && gotStance == escapeOrder);
+    assert(!host.takeGuestTactical(gotStance));
+    std::cout << "BB_SCOPED_PLAYER_BREAK_FREE_INBOX=PASS\n";
+#else
+    assert(!guest.publishGuestTactical(escapeOrder, reason));
+    std::cout << "BB_SCOPED_PLAYER_BREAK_FREE_RELEASE_DISABLED=PASS\n";
+#endif
+    const auto footworkHead = std::string(
+        "TA1;seed=58821;battle=83;epoch=9;company=party_B;slot=2;nonce=63;kind=footwork");
+    const auto validFootwork = footworkHead + ";x=10;y=9;ap=9;fat=15";
+    assert(!guest.publishGuestTactical(footworkHead + ";x=256;y=9;ap=9;fat=15", reason));
+    assert(!guest.publishGuestTactical(footworkHead + ";x=10;y=9;ap=0;fat=15", reason));
+    assert(!guest.publishGuestTactical(validFootwork + ";x=5", reason));
+    auto foreignFootwork = validFootwork;
+    foreignFootwork.replace(foreignFootwork.find("battle=83"), 9, "battle=82");
+    assert(!guest.publishGuestTactical(foreignFootwork, reason));
+#ifdef BBCOOP_GUEST_FOOTWORK_PILOT
+    const auto footworkSeq = guest.guestTacticalAckedRevision() + 1;
+    assert(guest.publishGuestTactical(validFootwork, reason));
+    for (int i = 0; i < 140 && guest.guestTacticalAckedRevision() != footworkSeq; ++i) {
+        assert(host.poll(10, reason) != PollResult::Error);
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == footworkSeq);
+    assert(host.takeGuestTactical(gotStance) && gotStance == validFootwork);
+    assert(!host.takeGuestTactical(gotStance));
+    std::cout << "BB_SCOPED_GUEST_FOOTWORK_INBOX=PASS\n";
+#else
+    assert(!guest.publishGuestTactical(validFootwork, reason));
+    std::cout << "BB_SCOPED_GUEST_FOOTWORK_RELEASE_DISABLED=PASS\n";
+#endif
+    const auto abilityHead = std::string("TA1;seed=58821;battle=83;epoch=9;company=party_B;slot=2;nonce=");
+    const auto publishAbility = [&](const std::string& command) {
+        auto wrongEncounter = command;
+        wrongEncounter.replace(wrongEncounter.find("battle=83"), 9, "battle=82");
+        assert(!guest.publishGuestTactical(wrongEncounter, reason));
+        assert(!guest.publishGuestTactical(command + ";skill=actives.impale", reason));
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+        const auto ack = guest.guestTacticalAckedRevision() + 1;
+        assert(guest.publishGuestTactical(command, reason));
+        for (int i = 0; i < 140 && guest.guestTacticalAckedRevision() != ack; ++i) {
+            assert(host.poll(10, reason) != PollResult::Error);
+            assert(guest.poll(10, reason) != PollResult::Error);
+        }
+        assert(guest.guestTacticalAckedRevision() == ack);
+        assert(host.takeGuestTactical(gotStance) && gotStance == command);
+        assert(!host.takeGuestTactical(gotStance));
+#else
+        assert(!guest.publishGuestTactical(command, reason));
+#endif
+    };
+    publishAbility(abilityHead + "110;kind=stance;skill=actives.adrenaline;ap=9;fat=0");
+    unsigned int nextAbility = 111;
+    for (const auto* id : {"puncture", "hammer", "crush_armor", "impale", "strike", "prong",
+                          "flail", "lash", "batter", "demolish_armor", "crumble", "deathblow",
+                          "cleave", "overhead_strike", "pound", "cudgel", "disarm", "repel"}) {
+        const auto claim = abilityHead + std::to_string(nextAbility++) + ";kind=attack;skill=actives." + id;
+        assert(!guest.publishGuestTactical(claim + ";x=256;y=5;hp=50;ap=9;fat=0", reason));
+        publishAbility(claim + ";x=7;y=5;hp=3800;ap=9;fat=0");
+    }
+    assert(!guest.publishGuestTactical(
+        abilityHead + "129;kind=attack;skill=actives.round_swing;x=7;y=5;hp=50;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(
+        abilityHead + "130;kind=attack;skill=actives.cleave_unreviewed;x=7;y=5;hp=50;ap=9;fat=0", reason));
+    unsigned int areaNonce = 131;
+    for (const auto* id : {"split_axe", "round_swing", "shatter", "swing", "split", "thresh", "reap"}) {
+        const auto claim = abilityHead + std::to_string(areaNonce++) + ";kind=area;skill=actives." + id;
+        assert(!guest.publishGuestTactical(claim + ";x=256;y=5;ap=9;fat=0", reason));
+        assert(!guest.publishGuestTactical(claim + ";x=7;y=5;ap=9;fat=0;hp=50", reason));
+        publishAbility(claim + ";x=7;y=5;ap=9;fat=0");
+    }
+    assert(!guest.publishGuestTactical(
+        abilityHead + "138;kind=area;skill=actives.shatter_unreviewed;x=7;y=5;ap=9;fat=0", reason));
+    unsigned int bowNonce = 141;
+    for (const auto* id : {"quick_shot", "aimed_shot"}) {
+        const auto claim = abilityHead + std::to_string(bowNonce++) + ";kind=attack;skill=actives." + id;
+        assert(!guest.publishGuestTactical(claim + ";x=7;y=5;hp=50;ap=9;fat=0", reason));
+        assert(!guest.publishGuestTactical(claim + ";x=7;y=5;hp=50;ap=9;fat=0;arrows=0", reason));
+        assert(!guest.publishGuestTactical(claim + ";x=7;y=5;hp=50;ap=9;fat=0;arrows=101", reason));
+        publishAbility(claim + ";x=7;y=5;hp=50;ap=9;fat=0;arrows=5");
+    }
+    unsigned int throwNonce = 151;
+    for (const auto* id : {"throw_axe", "throw_javelin", "throw_balls"}) {
+        const auto claim = abilityHead + std::to_string(throwNonce++) + ";kind=attack;skill=actives." + id;
+        const auto action = claim + ";x=7;y=5;hp=50;ap=9;fat=0";
+        assert(!guest.publishGuestTactical(action, reason));
+        assert(!guest.publishGuestTactical(action + ";throwAmmo=1", reason));
+        assert(!guest.publishGuestTactical(action + ";throwAmmo=101", reason));
+        assert(!guest.publishGuestTactical(action + ";throwAmmo=02", reason));
+        assert(!guest.publishGuestTactical(action + ";throwAmmo=2;throwAmmo=2", reason));
+        publishAbility(action + ";throwAmmo=2");
+    }
+    assert(!guest.publishGuestTactical(
+        abilityHead + "159;kind=attack;skill=actives.throw_spear;x=7;y=5;hp=50;ap=9;fat=0;throwAmmo=2", reason));
+    const auto drum = abilityHead + "154;kind=stance;skill=actives.drums_of_war";
+    assert(!guest.publishGuestTactical(drum + ";ap=21;fat=0", reason));
+    assert(!guest.publishGuestTactical(drum + ";ap=9;fat=301", reason));
+    assert(!guest.publishGuestTactical(drum + ";ap=9;fat=0;target=7", reason));
+    assert(!guest.publishGuestTactical(drum + "_unreviewed;ap=9;fat=0", reason));
+    publishAbility(drum + ";ap=9;fat=0");
+    const auto stake = abilityHead + "155;kind=attack;skill=actives.shoot_stake";
+    assert(!guest.publishGuestTactical(stake + ";x=7;y=5;hp=50;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(stake + ";x=7;y=5;hp=50;ap=9;fat=0;ammo=0", reason));
+    assert(!guest.publishGuestTactical(stake + ";x=7;y=5;hp=50;ap=9;fat=0;ammo=101", reason));
+    assert(!guest.publishGuestTactical(stake + ";x=7;y=5;hp=50;ap=9;fat=0;arrows=3", reason));
+    publishAbility(stake + ";x=7;y=5;hp=50;ap=9;fat=0;ammo=3");
+    const auto handgonne = abilityHead + "156;kind=attack;skill=actives.fire_handgonne";
+    assert(!guest.publishGuestTactical(handgonne + ";x=7;y=5;hp=50;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(handgonne + ";x=7;y=5;hp=50;ap=9;fat=0;ammo=0", reason));
+    publishAbility(handgonne + ";x=7;y=5;hp=50;ap=9;fat=0;ammo=3");
+    const auto lightbringer = abilityHead + "157;kind=attack;skill=actives.slash_lightning";
+    assert(!guest.publishGuestTactical(lightbringer + ";x=7;y=5;hp=50;ap=9;fat=0;damage=20", reason));
+    publishAbility(lightbringer + ";x=7;y=5;hp=50;ap=9;fat=0");
+    unsigned int directNonce = 158;
+    for (const auto* id : {"gash", "smite", "split_man", "decapitate", "hail", "cascade", "hook", "knock_over", "strike_down", "rupture", "whip", "knock_out", "sling_stone", "throw_spear", "lunge", "ignite_firelance"}) {
+        const auto claim = abilityHead + std::to_string(directNonce++) + ";kind=attack;skill=actives." + id;
+        assert(!guest.publishGuestTactical(claim + "_unreviewed;x=7;y=5;hp=50;ap=9;fat=0", reason));
+        assert(!guest.publishGuestTactical(claim + ";x=7;y=5;hp=50;ap=9;fat=0;injury=1", reason));
+        publishAbility(claim + ";x=7;y=5;hp=50;ap=9;fat=0");
+    }
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+    std::cout << "BB_SCOPED_GUEST_GASH_SMITE_TRANSPORT=PASS\n";
+#else
+    std::cout << "BB_SCOPED_GUEST_GASH_SMITE_RELEASE_DISABLED=PASS\n";
+#endif
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+    std::cout << "BB_SCOPED_GUEST_STOCK_ABILITY_INBOX=PASS\n";
+#else
+    std::cout << "BB_SCOPED_GUEST_STOCK_ABILITY_RELEASE_DISABLED=PASS\n";
+#endif
+    assert(!host.armScopedThrowNet(82));
+    const auto net = std::string("TA1;seed=58821;battle=83;epoch=9;company=party_B;slot=2;nonce=62;kind=throw-net");
+    assert(!guest.publishGuestTactical(net + ";x=256;y=0;ap=9;fat=0", reason));
+    assert(!guest.publishGuestTactical(net + ";x=0;y=0;ap=9;fat=0;extra=1", reason));
+    assert(!guest.publishGuestTactical(net + ";x=0;y=0;ap=21;fat=0", reason));
+    assert(!guest.publishGuestTactical(
+        "TA1;seed=58821;battle=82;epoch=9;company=party_B;slot=2;nonce=62;kind=throw-net;x=0;y=0;ap=9;fat=0", reason));
+    const auto nextNet = guest.guestTacticalAckedRevision() + 1;
+    const auto validNet = net + ";x=0;y=0;ap=9;fat=0";
+    assert(guest.publishGuestTactical(validNet, reason));
+    bool deniedNetBeforeArm = false;
+    for (int i = 0; i < 140; ++i) {
+        const auto r = host.poll(10, reason);
+        if (r == PollResult::Error) {
+            assert(reason == "equipment action requires an active armed shared encounter");
+            deniedNetBeforeArm = true;
+            break;
+        }
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    std::string takenNet;
+    assert(deniedNetBeforeArm && !host.takeGuestTactical(takenNet));
+    assert(host.armScopedThrowNet(83));
+    for (int i = 0; guest.guestTacticalAckedRevision() != nextNet && i < 140; ++i) {
+        assert(host.poll(10, reason) != PollResult::Error);
+        assert(guest.poll(10, reason) != PollResult::Error);
+    }
+    assert(guest.guestTacticalAckedRevision() == nextNet);
+    assert(host.takeGuestTactical(takenNet) && takenNet == validNet);
+    assert(!host.takeGuestTactical(takenNet));
+    std::cout << "BB_SCOPED_THROW_NET_INBOX=PASS\n";
+
+    std::cout << "BB_SCOPED_EXTENDED_STANCE_INBOX=PASS\n";
+    std::cout << "BB_SCOPED_BANDAGE_INBOX=PASS\n";
     std::cout << "BB_SCOPED_RETREAT_INBOX=PASS\n";
     std::cout << "BB_SCOPED_GUEST_VICTORY=PASS\n";
 }
@@ -1105,6 +1508,60 @@ void checkApplicationLane() {
     const auto market = ApplicationChannel::Market;
     const auto trophies = ApplicationChannel::Trophies;
     const auto contracts = ApplicationChannel::Contracts;
+    const auto solo = ApplicationChannel::SoloOutcomes;
+    const auto calendar = ApplicationChannel::WorldCalendar;
+    const auto nomination = ApplicationChannel::GuestNeutralNomination;
+    const auto defense = ApplicationChannel::GuestDefenseMetadata;
+    const std::string defenseMeta = "GD1;seed=40;roster=3;world=21;at=122,-4;min=3;max=12";
+    assert(!hostLane.publish(defense, defenseMeta));
+    assert(!guestLane.publish(defense, "GD1;"));
+    assert(!guestLane.publish(defense, "GD1;" + std::string(139, 'X')));
+    assert(guestLane.publish(defense, defenseMeta) == 1);
+    auto defenseFrame = guestLane.due(defense, now);
+    assert(defenseFrame && !guestLane.receive(*defenseFrame));
+    auto defenseAck = hostLane.receive(*defenseFrame);
+    assert(defenseAck && guestLane.acknowledge(*defenseAck));
+    assert(hostLane.take(defense) == defenseMeta && !hostLane.take(nomination));
+    const std::string defensiveField = "GF1;seed=40;ticket=1;rm=3;world=21;npc=7;at=122,-4;terrain=8;night=0;HT1;opponent=7;troops=3,0,2,bandit";
+    const auto defensiveReceipt = "GR1" + defensiveField.substr(3);
+    assert(!guestLane.publish(defense, defensiveField) && !hostLane.publish(defense, defensiveReceipt));
+    assert(hostLane.publish(defense, defensiveField) == 1);
+    auto fieldFrame = hostLane.due(defense, now);
+    assert(fieldFrame);
+    auto fieldAck = guestLane.receive(*fieldFrame);
+    assert(fieldAck && hostLane.acknowledge(*fieldAck) && guestLane.take(defense) == defensiveField);
+    assert(guestLane.publish(defense, defensiveReceipt) == 2);
+    auto receiptFrame = guestLane.due(defense, now);
+    assert(receiptFrame);
+    auto receiptAck = hostLane.receive(*receiptFrame);
+    assert(receiptAck && guestLane.acknowledge(*receiptAck) && hostLane.take(defense) == defensiveReceipt);
+    assert(hostLane.quiet() && guestLane.quiet());
+    std::cout << "BB_GUEST_DEFENSE_METADATA_LANE=PASS\n";
+    const std::string intent = "GN1;seed=40;seq=1;id=7;x=122;y=-4;family=4";
+    const std::string offer = "GO1;seed=40;serial=1;id=7;seq=1";
+    const std::string vote = "GV1;seed=40;serial=1;id=7;yes=1";
+    assert(!hostLane.publish(nomination, intent));
+    assert(!hostLane.publish(nomination, vote));
+    assert(!guestLane.publish(nomination, offer));
+    const std::string admission = "GA1;seed=40;serial=1;id=7;seq=1;rm=3;enc=21";
+    assert(!guestLane.publish(nomination, admission));
+    assert(!hostLane.publish(nomination, "GO1;"));
+    assert(!hostLane.publish(nomination, "GO1;" + std::string(125, 'X')));
+    assert(!guestLane.publish(nomination, "GV1;" + std::string(125, 'X')));
+    // Receiver rejects a well-formed transport frame bearing the wrong document type.
+    assert(hostLane.publish(nomination, offer) == 1);
+    auto wrongDocument = hostLane.due(nomination, now);
+    assert(wrongDocument);
+    wrongDocument->payload[3] = 'V';
+    assert(!guestLane.receive(*wrongDocument));
+    const auto hostOffer = hostLane.due(nomination, now);
+    assert(hostOffer);
+    const auto hostOfferAck = guestLane.receive(*hostOffer);
+    assert(hostOfferAck && hostLane.acknowledge(*hostOfferAck));
+    assert(guestLane.take(nomination) == offer);
+    assert(!guestLane.publish(nomination, "wrong application document"));
+    assert(!guestLane.publish(nomination, "GN1;" + std::string(125, 'X')));
+    const std::string clock = "WC1;seed=40;pair=2;seq=1;tick=114;rate=1";
     assert(hostLane.quiet() && guestLane.quiet());
     assert(hostLane.publish(market, "market-1") == 1);
     assert(!hostLane.publish(market, "market-extra"));
@@ -1145,17 +1602,62 @@ void checkApplicationLane() {
     assert(host.publishApplication(market, "town-listing") == 1);
     assert(guest.publishApplication(trophies, "request-item") == 1);
     assert(guest.publishApplication(contracts, "accept-shared-contract") == 1);
+    assert(!host.publishApplication(nomination, intent));
+    assert(guest.publishApplication(nomination, intent) == 1);
+    assert(!guest.publishApplication(calendar, clock));
+    assert(!host.publishApplication(calendar, "not a clock"));
+    assert(host.publishApplication(calendar, clock) == 1);
+    assert(host.publishApplication(solo, "solo-terminal-fixture") == 1);
+    assert(guest.publishApplication(solo, "solo-guest-ready-fixture") == 1);
     for (int i = 0; i < 80; ++i) {
         assert(host.poll(2, reason) != PollResult::Error);
         assert(guest.poll(2, reason) != PollResult::Error);
         if (host.applicationAcked(trophies) == 1 && host.applicationAcked(market) == 1 &&
-            guest.applicationAcked(trophies) == 1 && guest.applicationAcked(contracts) == 1) break;
+            guest.applicationAcked(trophies) == 1 && guest.applicationAcked(contracts) == 1 &&
+            host.applicationAcked(solo) == 1 && guest.applicationAcked(solo) == 1 &&
+            host.applicationAcked(calendar) == 1 && guest.applicationAcked(nomination) == 1) break;
     }
     assert(host.applicationAcked(trophies) == 1 && host.applicationAcked(market) == 1);
     assert(guest.applicationAcked(trophies) == 1 && guest.applicationAcked(contracts) == 1);
     assert(host.takeApplication(trophies) == "request-item");
     assert(!host.takeApplication(market)); // no routing across channels
     assert(host.takeApplication(contracts) == "accept-shared-contract");
+    assert(guest.applicationAcked(nomination) == 1 && host.takeApplication(nomination) == intent);
+    assert(!host.takeApplication(nomination) && !guest.takeApplication(nomination));
+    assert(host.publishApplication(nomination, offer) == 1);
+    for (int i = 0; i < 80 && host.applicationAcked(nomination) < 1; ++i) {
+        assert(guest.poll(2, reason) != PollResult::Error);
+        assert(host.poll(2, reason) != PollResult::Error);
+    }
+    assert(host.applicationAcked(nomination) == 1);
+    assert(guest.takeApplication(nomination) == offer);
+    assert(!host.takeApplication(nomination)); // a delivery ACK is not a vote
+    assert(guest.publishApplication(nomination, vote) == 2);
+    for (int i = 0; i < 80 && guest.applicationAcked(nomination) < 2; ++i) {
+        assert(host.poll(2, reason) != PollResult::Error);
+        assert(guest.poll(2, reason) != PollResult::Error);
+    }
+    assert(guest.applicationAcked(nomination) == 2);
+    assert(host.takeApplication(nomination) == vote);
+    assert(!host.takeApplication(nomination) && !guest.takeApplication(nomination));
+    std::cout << "BB_COOP_GUEST_NEUTRAL_CHANNEL=PASS\n";
+    std::cout << "BB_COOP_GUEST_NEUTRAL_CONSENT_TRANSPORT=PASS\n";
+    assert(host.publishApplication(nomination, admission) == 2);
+    for (int i = 0; i < 80 && host.applicationAcked(nomination) < 2; ++i) {
+        assert(guest.poll(2, reason) != PollResult::Error);
+        assert(host.poll(2, reason) != PollResult::Error);
+    }
+    assert(host.applicationAcked(nomination) == 2 && guest.takeApplication(nomination) == admission);
+    assert(!guest.takeApplication(nomination));
+    std::cout << "BB_COOP_GUEST_NEUTRAL_ADMISSION_TRANSPORT=PASS\n";
+    assert(host.applicationAcked(solo) == 1 && guest.applicationAcked(solo) == 1);
+    assert(host.takeApplication(solo) == "solo-guest-ready-fixture");
+    assert(guest.takeApplication(solo) == "solo-terminal-fixture");
+    assert(!host.takeApplication(solo) && !guest.takeApplication(solo));
+    assert(host.applicationAcked(calendar) == 1);
+    assert(!host.takeApplication(calendar) && guest.takeApplication(calendar) == clock);
+    assert(!guest.takeApplication(calendar));
+    std::cout << "BB_COOP_HOST_CALENDAR_LANE=PASS\n";
     assert(guest.takeApplication(market) == "town-listing");
     assert(guest.takeApplication(trophies) == "board-v1");
     assert(!guest.takeApplication(trophies));
@@ -1164,6 +1666,8 @@ void checkApplicationLane() {
 
 
 int main(int argc, char** argv) {
+    checkSoloBattleWitness();
+    if (argc == 2 && std::string_view(argv[1]) == "--solo-witness-only") return 0;
     if (argc == 2 && std::string_view(argv[1]) == "--application-only") {
         checkApplicationLane();
         return 0;

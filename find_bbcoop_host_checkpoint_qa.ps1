@@ -19,4 +19,4 @@ foreach($d in (Get-ChildItem -LiteralPath $root -Directory -ErrorAction Silently
     } catch {continue}
 }
 if($Available){return $false}
-throw '��� ������񭭮�� ��࠭���� �⮩ ᡮન. ���砫� ��ࠩ� � ��࠭�� ������⨢��� ����.'
+throw 'Нет завершённого сохранения этой сборки. Сначала сыграйте и сохраните кооперативную сессию.'

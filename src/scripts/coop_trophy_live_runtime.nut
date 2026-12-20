@@ -32,8 +32,12 @@ this.coop_trophy_live_runtime <- {
                     Commands=commands,Captured=captured,StageExit=leave}) ? d:null;
             },
             Preflight=function(r,s,scope,rows){
-                if(!self.confirmed(r,s) || !_mux.ready() || _tactical.Stash==null) return false;
-                return _tactical.Stash.isResizable() || _tactical.Stash.getNumberOfEmptySlots()>=rows.len();
+                if(!self.confirmed(r,s) || !_mux.ready() || _tactical.Stash==null ||
+                   (!_tactical.Stash.isResizable() && _tactical.Stash.getNumberOfEmptySlots()<rows.len())) return null;
+                local selected=[], active=life.m.Active;
+                if(active==null || active.Scope.Board!=scope.Board) return null;
+                foreach(r in rows) selected.push({Token=r.Token,Object=r.Object,Row=clone active.Rows[r.Serial-1]});
+                return {Scope=clone scope,Rows=selected};
             },
             ReadPrior=_journal.readPrior.bindenv(_journal),
             ReadCommitted=_journal.readCommitted.bindenv(_journal)

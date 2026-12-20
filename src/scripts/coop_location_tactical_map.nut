@@ -30,7 +30,30 @@ this.coop_location_tactical_map <- {
         props.IsAttackingLocation=true;
         props.LocationTemplate=interior;
         props.TerrainTemplate=templates[_plan.Terrain];
-        local terrainMap=this.MapGen.get(props.TerrainTemplate), building=this.MapGen.get(ok.Template);
+        return this.paint(_plan,_seed,props);
+    },
+
+    // Separate entry: only an admitted stock Nomad contract may prepare
+    // this scene. The generic brigand plan decoder and route stay unchanged.
+    function generateNomad(_match,_catalog,_sender,_wire)
+    {
+        local adapter=this.new("scripts/coop_nomad_tactical_parameters");
+        local plan=adapter.prepare(_match,_catalog,_sender,_wire);
+        if (plan==null) return null;
+        local props=this.Const.Tactical.CombatInfo.getClone();
+        props.Tile=plan.Tile;
+        props.IsAttackingLocation=true;
+        props.LocationTemplate=plan.Locale;
+        props.TerrainTemplate=plan.TerrainTemplate;
+        local data=this.paint(plan,plan.Seed,props);
+        if (data!=null) data.NomadScene <- {Plan=plan,Match=_match,SlotPacket=_wire};
+        return data;
+    },
+
+    function paint(_plan,_seed,props)
+    {
+        local interior=props.LocationTemplate;
+        local terrainMap=this.MapGen.get(props.TerrainTemplate), building=this.MapGen.get(interior.Template[0]);
         if (terrainMap == null || building == null) return null;
         local w=terrainMap.getMinX(), h=terrainMap.getMinY();
         if (w < 20 || h < 20 || w > 96 || h > 96 ||
@@ -71,7 +94,24 @@ this.coop_location_tactical_map <- {
         return { Width=w, Height=h, TerrainDigest=digest, CampObstacles=blocked, Places=places };
     },
 
-    function spawnDefenders(_plan,_generated,_seed)
+    function spawnNomadDefenders(_match,_catalog,_sender,_wire,_generated)
+    {
+        if (_generated==null || !("NomadScene" in _generated) ||
+            _generated.NomadScene.Match!=_match || _generated.NomadScene.SlotPacket!=_wire)
+            return null;
+        local plan=this.new("scripts/coop_nomad_tactical_parameters").prepare(_match,_catalog,_sender,_wire);
+        local painted=_generated.NomadScene.Plan;
+        if (plan==null || plan.Tile!=painted.Tile || plan.Locale.OwnedByFaction!=painted.Locale.OwnedByFaction)
+            return null;
+        return this.placeDefenders(plan,_generated,plan.Seed,plan.Locale.OwnedByFaction);
+    },
+
+    function spawnDefenders(_plan,_generated,_seed,_aliases=null)
+    {
+        return this.placeDefenders(_plan,_generated,_seed,this.Const.Faction.Bandits,_aliases);
+    },
+
+    function placeDefenders(_plan,_generated,_seed,_faction,_aliases=null)
     {
         if (_generated == null || _plan == null ||
             _generated.Places.len() != _plan.Troops.len()) return null;
@@ -84,10 +124,11 @@ this.coop_location_tactical_map <- {
             // Troop script was resolved against the local stock catalogue.
             this.Math.seedRandomString("BB-LOCATION-DEFENDER:"+_seed+":"+_plan.Offer+":"+
                 _plan.X+":"+_plan.Y+":"+(i+1));
-            local actor=this.Tactical.spawnEntity(declared.Script,where.X,where.Y-where.X/2);
+            local path=_aliases==null?declared.Script:_aliases.resolve(declared.Script);
+            local actor=this.Tactical.spawnEntity(path,where.X,where.Y-where.X/2);
             if (actor == null || !actor.isAlive() || !actor.isPlacedOnMap() ||
                 actor.getTile().ID != where.Tile) return null;
-            actor.setFaction(this.Const.Faction.Bandits);
+            actor.setFaction(_faction);
             // Stock setupEntity ordering, without a mutable local WorldTroop
             // association or callbacks. Night is part of the authority plan.
             if (declared.Variant != 0) actor.makeMiniboss();

@@ -68,7 +68,8 @@ std::unique_ptr<bbcoop::session::HostSession> gNetworkHost;
 std::unique_ptr<bbcoop::session::GuestSession> gNetworkGuest;
 std::uint64_t gLocalRequestSequence = 1;
 bbcoop::protocol::PartyId gLocalParty = bbcoop::protocol::PartyId::A;
-enum class SessionMode { Development, Host, Guest };
+enum class SessionMode { Development, Host, Guest
+};
 struct SessionSettings {
     SessionMode mode{SessionMode::Development};
     std::uint64_t seed{0};
@@ -888,6 +889,10 @@ std::optional<bbcoop::session::ApplicationChannel> readApplicationChannel(std::s
     if (code == "t") return ApplicationChannel::Trophies;
     if (code == "m") return ApplicationChannel::Market;
     if (code == "c") return ApplicationChannel::Contracts;
+    if (code == "o") return ApplicationChannel::SoloOutcomes;
+    if (code == "w") return ApplicationChannel::WorldCalendar;
+    if (code == "n") return ApplicationChannel::GuestNeutralNomination;
+    if (code == "d") return ApplicationChannel::GuestDefenseMetadata;
     return std::nullopt;
 }
 
@@ -995,6 +1000,14 @@ int __cdecl coopNativePublishGuestTactical(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeTacticalKitProtocol(void* vm)
+{
+    // Advertise the actual transport revision in this binary to the staged
+    // combat overlay. Older bridges must not expose the new powder intent.
+    sqPushString(vm, "POWDER1");
+    return 1;
+}
+
 int __cdecl coopNativeTakeGuestTactical(void* vm)
 {
     std::string reply;
@@ -1018,6 +1031,54 @@ int __cdecl coopNativeArmRetreatInbox(void* vm)
                 gNetworkHost->enableRetreatInbox();
                 reply = "READY";
             }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativeArmScopedBandage(void* vm)
+{
+    std::string battle;
+    const char* reply = "UNAVAILABLE";
+    if (readNativeStringArgument(vm, battle, 20)) {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto view = gNetworkHost->snapshot();
+            if (view.sharedScopedEncounter() && battle == std::to_string(view.bEncounter.id) &&
+                gNetworkHost->armScopedBandage(view.bEncounter.id)) reply = "READY";
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativeArmScopedThrowNet(void* vm)
+{
+    std::string battle;
+    const char* reply = "UNAVAILABLE";
+    if (readNativeStringArgument(vm, battle, 20)) {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto view = gNetworkHost->snapshot();
+            if (view.sharedScopedEncounter() && battle == std::to_string(view.bEncounter.id) &&
+                gNetworkHost->armScopedThrowNet(view.bEncounter.id)) reply = "READY";
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
+int __cdecl coopNativeArmScopedExtendedStances(void* vm)
+{
+    std::string battle;
+    const char* reply = "UNAVAILABLE";
+    if (readNativeStringArgument(vm, battle, 20)) {
+        std::lock_guard lock(gHostMutex);
+        if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+            const auto view = gNetworkHost->snapshot();
+            if (view.sharedScopedEncounter() && battle == std::to_string(view.bEncounter.id) &&
+                gNetworkHost->armScopedExtendedStances(view.bEncounter.id)) reply = "READY";
         }
     }
     sqPushString(vm, reply);
@@ -1215,6 +1276,83 @@ int __cdecl coopNativeAdmitVerifiedHostWorldEncounter(void* vm)
     return 1;
 }
 
+int __cdecl coopNativeAdmitVerifiedGuestDefense(void* vm)
+{
+    std::string command, reply = "REJECT";
+    if (readNativeStringArgument(vm, command, 60)) {
+        const std::string_view wire(command);
+        const auto first = wire.find('|');
+        const auto second = first == std::string_view::npos ? first : wire.find('|', first + 1);
+        const auto third = second == std::string_view::npos ? second : wire.find('|', second + 1);
+        std::uint64_t npc = 0, sequence = 0;
+        std::int32_t x = 0, y = 0;
+        if (first != std::string_view::npos && second != std::string_view::npos &&
+            third != std::string_view::npos && first > 0 && wire[0] != '0' && second > first + 1 &&
+            wire[first + 1] != '0' && parseUnsigned(wire.substr(0, first), npc) &&
+            npc <= std::numeric_limits<std::int32_t>::max() &&
+            parseUnsigned(wire.substr(first + 1, second - first - 1), sequence) &&
+            parseCoordinate(wire.substr(second + 1, third - second - 1), x) &&
+            parseCoordinate(wire.substr(third + 1), y)) {
+            std::lock_guard lock(gHostMutex);
+            pollNetworkLocked();
+            if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+                const auto encounter = gNetworkHost->admitVerifiedGuestDefense(static_cast<std::uint32_t>(npc), sequence, x, y);
+                if (encounter) {
+                    reply = "ADMITTED:" + std::to_string(*encounter);
+                    pollNetworkLocked();
+                }
+            }
+        }
+    }
+    sqPushString(vm, reply.c_str());
+    return 1;
+}
+
+// Close or claim only the exact pending host-local encounter. Admission is
+// not permission to enlist the guest, and a cleanup must not close their fight.
+int __cdecl coopNativeFinalizeHostWorldAdmission(void* vm)
+{
+    std::string command;
+    const char* reply = "REJECT";
+    if (readNativeStringArgument(vm, command, 40)) {
+        const std::string_view wire(command);
+        const auto first = wire.find('|');
+        const auto second = first == std::string_view::npos ? first : wire.find('|', first + 1);
+        if (second != std::string_view::npos) {
+            const auto operation = wire.substr(0, first);
+            const auto idText = wire.substr(first + 1, second - first - 1);
+            const auto opponentText = wire.substr(second + 1);
+            std::uint64_t id = 0, opponent = 0;
+            if ((operation == "claim" || operation == "abort" || operation == "complete") &&
+                !idText.empty() && idText.front() != '0' && parseUnsigned(idText, id) &&
+                !opponentText.empty() && opponentText.front() != '0' &&
+                parseUnsigned(opponentText, opponent) &&
+                opponent <= std::numeric_limits<std::int32_t>::max()) {
+                std::lock_guard lock(gHostMutex);
+                pollNetworkLocked();
+                if (gNetworkHost && gLocalParty == bbcoop::protocol::PartyId::A) {
+                    const auto checkedOpponent = static_cast<std::uint32_t>(opponent);
+                    if (operation == "claim" &&
+                        gNetworkHost->peerLink() == bbcoop::session::PeerLink::Live &&
+                        gNetworkHost->claimUnstartedHostWorldEncounter(id, checkedOpponent)) {
+                        reply = "CLAIMED";
+                    } else if (operation == "abort" &&
+                               gNetworkHost->abortUnstartedHostWorldEncounter(id, checkedOpponent)) {
+                        reply = "ABORTED";
+                        pollNetworkLocked();
+                    } else if (operation == "complete" &&
+                               gNetworkHost->completeClaimedHostWorldEncounter(id, checkedOpponent)) {
+                        reply = "COMPLETED";
+                        pollNetworkLocked();
+                    }
+                }
+            }
+        }
+    }
+    sqPushString(vm, reply);
+    return 1;
+}
+
 int __cdecl coopNativeDecideGuestWorldEncounter(void* vm)
 {
     std::string command, reply = "REJECT";
@@ -1277,6 +1415,22 @@ int __cdecl coopNativeArmScopedVictoryInbox(void* vm)
     sqPushString(vm, reply);
     return 1;
 }
+
+#ifdef BBCOOP_SOLO_WITNESS_PILOT
+int __cdecl coopNativeHostSoloWitness(void* vm)
+{
+    std::string text, hash;
+    if (readNativeStringArgument(vm, text, 1200)) {
+        std::lock_guard lock(gHostMutex);
+        pollNetworkLocked();
+        if (gNetworkHost && gSettings.mode == SessionMode::Host &&
+            gLocalParty == bbcoop::protocol::PartyId::A)
+            hash = gNetworkHost->hostSoloWitness(text);
+    }
+    sqPushString(vm, hash.empty() ? "REJECT" : hash.c_str());
+    return 1;
+}
+#endif
 
 int __cdecl coopNativePublishScopedVictory(void* vm)
 {
@@ -1609,6 +1763,8 @@ void onScriptBridgeReady()
     std::call_once(gScriptBridgeReady, mountCoopModDirectory);
 }
 
+
+
 void __fastcall hookedScriptBridgeInitialise(void* self, void*)
 {
     gOriginalScriptBridgeInitialise(self);
@@ -1646,7 +1802,11 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeDecideGuestWorldEncounter", &coopNativeDecideGuestWorldEncounter);
     const bool localAdmissionReady = worldDecisionReady && registerCoopNative(
         vm, "coopNativeAdmitVerifiedHostWorldEncounter", &coopNativeAdmitVerifiedHostWorldEncounter);
-    const bool victoryInboxReady = localAdmissionReady && registerCoopNative(
+    const bool localAdmissionLeaseReady = localAdmissionReady && registerCoopNative(
+        vm, "coopNativeFinalizeHostWorldAdmission", &coopNativeFinalizeHostWorldAdmission);
+    const bool guestDefenseAdmissionReady = localAdmissionLeaseReady && registerCoopNative(
+        vm, "coopNativeAdmitVerifiedGuestDefense", &coopNativeAdmitVerifiedGuestDefense);
+    const bool victoryInboxReady = guestDefenseAdmissionReady && registerCoopNative(
         vm, "coopNativeArmScopedVictoryInbox", &coopNativeArmScopedVictoryInbox);
     const bool victoryPublishReady = victoryInboxReady && registerCoopNative(
         vm, "coopNativePublishScopedVictory", &coopNativePublishScopedVictory);
@@ -1700,11 +1860,19 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativePublishGuestTactical", &coopNativePublishGuestTactical);
     const bool guestTacticalTakeReady = guestTacticalPublishReady && registerCoopNative(
         vm, "coopNativeTakeGuestTactical", &coopNativeTakeGuestTactical);
-    const bool armRetreatReady = guestTacticalTakeReady && registerCoopNative(
+    const bool tacticalKitProtocolReady = guestTacticalTakeReady && registerCoopNative(
+        vm, "coopNativeTacticalKitProtocol", &coopNativeTacticalKitProtocol);
+    const bool armRetreatReady = tacticalKitProtocolReady && registerCoopNative(
         vm, "coopNativeArmRetreatInbox", &coopNativeArmRetreatInbox);
     const bool takeRetreatReady = armRetreatReady && registerCoopNative(
         vm, "coopNativeTakeGuestRetreat", &coopNativeTakeGuestRetreat);
-    const bool npcPayloadSetPublishReady = takeRetreatReady && registerCoopNative(
+    const bool armBandageReady = takeRetreatReady && registerCoopNative(
+        vm, "coopNativeArmScopedBandage", &coopNativeArmScopedBandage);
+    const bool armExtendedStancesReady = armBandageReady && registerCoopNative(
+        vm, "coopNativeArmScopedExtendedStances", &coopNativeArmScopedExtendedStances);
+    const bool armThrowNetReady = armExtendedStancesReady && registerCoopNative(
+        vm, "coopNativeArmScopedThrowNet", &coopNativeArmScopedThrowNet);
+    const bool npcPayloadSetPublishReady = armThrowNetReady && registerCoopNative(
         vm, "coopNativePublishNpcPayloadSet", &coopNativePublishNpcPayloadSet);
     const bool npcPayloadSetRemoteReady = npcPayloadSetPublishReady && registerCoopNative(
         vm, "coopNativeRemoteNpcPayloadSet", &coopNativeRemoteNpcPayloadSet);
@@ -1716,6 +1884,12 @@ void __fastcall hookedScriptBridgeInitialise(void* self, void*)
         vm, "coopNativeNextNpcEntityStream", &coopNativeNextNpcEntityStream);
     const bool checkpointStampReady = npcEntityStreamNextReady && registerCoopNative(
         vm, "coopNativeCheckpointTransportStamp", &coopNativeCheckpointTransportStamp);
+#ifdef BBCOOP_SOLO_WITNESS_PILOT
+    const bool soloWitnessReady = checkpointStampReady && registerCoopNative(
+        vm, "coopNativeHostSoloWitness", &coopNativeHostSoloWitness);
+    bridgeLog(soloWitnessReady ? "Local solo witness pilot registered" :
+                                "Local solo witness pilot registration failed");
+#endif
 #ifdef BBCOOP_APPLICATION_LANE
     const bool applicationLaneReady = checkpointStampReady &&
         registerCoopNative(vm, "coopNativeArmApplicationLane", &coopNativeArmApplicationLaneQA) &&

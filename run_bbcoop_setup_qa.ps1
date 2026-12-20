@@ -23,10 +23,15 @@ if($liveCandidate){
             throw 'This v9 QA candidate only supports the isolated self-test.'
         }
         $preview=Get-Item -LiteralPath $previewPath
-        $expected=Join-Path $env:LOCALAPPDATA 'Battle Brothers Co-op v9 Preview'
-        if(($preview.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
-           [IO.File]::ReadAllText($preview.FullName).Trim() -cne 'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1' -or
-           $dest -cne $expected -or (Test-Path -LiteralPath $dest)){
+        if($preview.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Invalid v9 player preview marker.'}
+        $variant=[IO.File]::ReadAllText($preview.FullName).Trim()
+        $installName=switch -CaseSensitive ($variant){
+            'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1' {'Battle Brothers Co-op v9 Preview'}
+            'BB-COOP-V9.1-COMBAT-SYNC-PREVIEW-1' {'Battle Brothers Co-op v9.1 Combat Sync Preview'}
+            default {throw 'Unknown v9 player preview marker.'}
+        }
+        $expected=Join-Path $env:LOCALAPPDATA $installName
+        if($dest -cne $expected -or (Test-Path -LiteralPath $dest)){
             throw 'The preview requires its own new local application folder.'
         }
     }

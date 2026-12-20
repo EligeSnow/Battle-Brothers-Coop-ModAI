@@ -84,12 +84,16 @@ if(Test-Path -LiteralPath $liveMarker -PathType Leaf){
     $installName='Battle Brothers Co-op v9'
     $preview=Join-Path $PSScriptRoot 'scoped-v9-player-preview.marker'
     if(Test-Path -LiteralPath $preview -PathType Leaf){
-        if((Get-Item -LiteralPath $preview).Attributes -band [IO.FileAttributes]::ReparsePoint -or
-           [IO.File]::ReadAllText($preview).Trim() -cne 'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1'){
+        if((Get-Item -LiteralPath $preview).Attributes -band [IO.FileAttributes]::ReparsePoint){
             throw 'Invalid v9 player preview marker.'
         }
-        $installName='Battle Brothers Co-op v9 Preview'
-        $window.Text='Battle Brothers Co-op v9 Preview'
+        $variant=[IO.File]::ReadAllText($preview).Trim()
+        $installName=switch -CaseSensitive ($variant){
+            'BB-COOP-SCOPED-V9-PLAYER-PREVIEW-1' {'Battle Brothers Co-op v9 Preview'}
+            'BB-COOP-V9.1-COMBAT-SYNC-PREVIEW-1' {'Battle Brothers Co-op v9.1 Combat Sync Preview'}
+            default {throw 'Unknown v9 player preview marker.'}
+        }
+        $window.Text=$installName
     }
 }
 $defaultDestination=Join-Path $env:LOCALAPPDATA $installName
@@ -134,7 +138,7 @@ $start.Add_Click({
             $psi.ArgumentList.Add($argument)
         }
         if($ToolDirectory){$psi.ArgumentList.Add('-ToolDirectory');$psi.ArgumentList.Add($ToolDirectory)}
-        if($SelfTestInstall -and $installName -in @('Battle Brothers Co-op v9','Battle Brothers Co-op v9 Preview')){
+        if($SelfTestInstall -and $installName -in @('Battle Brothers Co-op v9','Battle Brothers Co-op v9 Preview','Battle Brothers Co-op v9.1 Combat Sync Preview')){
             $psi.ArgumentList.Add('-VerifyLiveCandidate')
         }
         $install.Process=[Diagnostics.Process]::Start($psi)

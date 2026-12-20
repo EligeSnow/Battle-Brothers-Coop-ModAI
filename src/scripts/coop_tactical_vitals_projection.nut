@@ -21,11 +21,26 @@ this.coop_tactical_vitals_projection <- {
         return _entry.hp + "," + _entry.hpMax + "," + _entry.apMax +
             "," + _entry.fatigue + "," + _entry.fatigueMax;
     },
+    // RM1/RM2 carry serialized skill class hashes, never peer paths.
+    function restoreRecover(_skills,_entry)
+    {
+        if (!("skills" in _entry) || _entry.skills.len()==0) return true;
+        local recover=this.new("scripts/skills/perks/perk_recover");
+        if (recover==null || recover.getID()!="perk.recover" || typeof recover.ClassNameHash!="integer") return false;
+        local found=0;
+        foreach(h in _entry.skills) if(h==recover.ClassNameHash) ++found;
+        if(found==0) return !_skills.hasSkill("perk.recover") && !_skills.hasSkill("actives.recover");
+        if(found!=1) return false;
+        if(!_skills.hasSkill("perk.recover")) _skills.add(recover);
+        return _skills.hasSkill("perk.recover") && _skills.hasSkill("actives.recover");
+    },
+
     function apply( _actor, _entry )
     {
         if (_actor == null || !this.valid(_entry) || !_actor.isAlive())
             return null;
         local bprops = _actor.getBaseProperties(), skills = _actor.getSkills();
+        if (!this.restoreRecover(skills,_entry)) return null;
         // Keep the fixture equipment. Compensate for its effective stamina
         // changes, then measure using the same game getters as the sender.
         skills.update();

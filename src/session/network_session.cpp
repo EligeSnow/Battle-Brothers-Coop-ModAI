@@ -1,4 +1,5 @@
 #include "network_session.hpp"
+#include "solo_battle_witness.hpp"
 #include "../persistence/checkpoint.hpp"
 
 #include <algorithm>
@@ -149,6 +150,92 @@ bool isRetreatTacticalText(std::string_view text) {
     return text.starts_with("TA1;") && text.find(";kind=retreat-edge;") != std::string_view::npos;
 }
 
+bool isBandageTacticalText(std::string_view text) {
+    return text.starts_with("TA1;") && text.find(";kind=bandage;") != std::string_view::npos;
+}
+
+bool isThrowNetTacticalText(std::string_view text) {
+    return text.starts_with("TA1;") && text.find(";kind=throw-net;") != std::string_view::npos;
+}
+
+#ifdef BBCOOP_PLAYER_ESCAPE_PILOT
+constexpr std::string_view playerBreakFree = ";kind=stance;skill=actives.break_free";
+#endif
+
+#ifdef BBCOOP_GUEST_FOOTWORK_PILOT
+constexpr std::string_view guestFootwork = ";kind=footwork";
+#endif
+
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+constexpr std::string_view guestAdrenaline = ";kind=stance;skill=actives.adrenaline";
+constexpr std::string_view guestDrums = ";kind=stance;skill=actives.drums_of_war";
+constexpr std::array<std::string_view, 35> guestDirectStock{
+    ";kind=attack;skill=actives.puncture", ";kind=attack;skill=actives.hammer",
+    ";kind=attack;skill=actives.crush_armor", ";kind=attack;skill=actives.impale",
+    ";kind=attack;skill=actives.strike", ";kind=attack;skill=actives.prong",
+    ";kind=attack;skill=actives.flail", ";kind=attack;skill=actives.lash",
+    ";kind=attack;skill=actives.batter", ";kind=attack;skill=actives.demolish_armor",
+    ";kind=attack;skill=actives.crumble", ";kind=attack;skill=actives.deathblow",
+    ";kind=attack;skill=actives.cleave", ";kind=attack;skill=actives.overhead_strike",
+    ";kind=attack;skill=actives.pound", ";kind=attack;skill=actives.cudgel",
+    ";kind=attack;skill=actives.disarm", ";kind=attack;skill=actives.repel",
+    ";kind=attack;skill=actives.slash_lightning", ";kind=attack;skill=actives.gash",
+    ";kind=attack;skill=actives.smite", ";kind=attack;skill=actives.split_man",
+    ";kind=attack;skill=actives.decapitate", ";kind=attack;skill=actives.hail",
+    ";kind=attack;skill=actives.cascade", ";kind=attack;skill=actives.hook",
+    ";kind=attack;skill=actives.knock_over", ";kind=attack;skill=actives.strike_down", ";kind=attack;skill=actives.rupture", ";kind=attack;skill=actives.whip", ";kind=attack;skill=actives.knock_out", ";kind=attack;skill=actives.sling_stone", ";kind=attack;skill=actives.throw_spear", ";kind=attack;skill=actives.lunge", ";kind=attack;skill=actives.ignite_firelance"};
+constexpr std::array<std::string_view, 7> guestBoundedAreaStock{
+    ";kind=area;skill=actives.split_axe", ";kind=area;skill=actives.round_swing",
+    ";kind=area;skill=actives.shatter", ";kind=area;skill=actives.swing", ";kind=area;skill=actives.split", ";kind=area;skill=actives.thresh", ";kind=area;skill=actives.reap"};
+constexpr std::string_view guestGoblinStake = ";kind=attack;skill=actives.shoot_stake";
+constexpr std::string_view guestHandgonne = ";kind=attack;skill=actives.fire_handgonne";
+constexpr std::array<std::string_view, 2> guestBowStock{
+    ";kind=attack;skill=actives.quick_shot", ";kind=attack;skill=actives.aimed_shot"};
+// Player-owned bounded runs, separate from the stock AI projectile replay.
+constexpr std::array<std::string_view, 3> guestThrowStock{
+    ";kind=attack;skill=actives.throw_axe", ";kind=attack;skill=actives.throw_javelin",
+    ";kind=attack;skill=actives.throw_balls"};
+#endif
+
+bool isExtendedStanceText(std::string_view text) {
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+    const auto containsExactAction = [text](std::string_view tag) {
+        const auto start = text.find(tag);
+        return start != std::string_view::npos && start + tag.size() < text.size() &&
+               text[start + tag.size()] == ';';
+    };
+    if (text.starts_with("TA1;") && (containsExactAction(guestAdrenaline) || containsExactAction(guestDrums) || containsExactAction(guestGoblinStake) || containsExactAction(guestHandgonne) ||
+        std::any_of(guestDirectStock.begin(), guestDirectStock.end(), containsExactAction) ||
+        std::any_of(guestBoundedAreaStock.begin(), guestBoundedAreaStock.end(), containsExactAction) ||
+        std::any_of(guestBowStock.begin(), guestBowStock.end(), containsExactAction) ||
+        std::any_of(guestThrowStock.begin(), guestThrowStock.end(), containsExactAction)))
+        return true;
+#endif
+#ifdef BBCOOP_GUEST_FOOTWORK_PILOT
+    // Both reviewers reconstruct the exact stock perk order in the same
+    // shared encounter. Do not grant an unarmed new transport lane.
+    if (text.starts_with("TA1;") && text.find(";kind=footwork;") != std::string_view::npos)
+        return true;
+#endif
+#ifdef BBCOOP_PLAYER_ESCAPE_PILOT
+    if (text.starts_with("TA1;") &&
+        text.find(";kind=stance;skill=actives.break_free;") != std::string_view::npos) return true;
+#endif
+    return text.starts_with("TA1;") &&
+           (text.find(";kind=stance;skill=actives.riposte;") != std::string_view::npos ||
+            text.find(";kind=stance;skill=actives.indomitable;") != std::string_view::npos);
+}
+
+bool matchesSharedTacticalEncounter(std::string_view text, const transport::WorldMapSnapshot& view) {
+    if (!view.sharedScopedEncounter()) return false;
+    const auto at = text.find(";battle=");
+    if (at == std::string_view::npos) return false;
+    text.remove_prefix(at + 8);
+    const auto end = text.find(';');
+    if (end == std::string_view::npos) return false;
+    return text.substr(0, end) == std::to_string(view.bEncounter.id);
+}
+
 bool isWorldEncounterText(std::string_view text) {
     return text.starts_with("WQ1;");
 }
@@ -158,6 +245,9 @@ bool isScopedVictoryText(std::string_view text) {
 }
 
 bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
+    // The target vitality is compared with the host's live actor before use.
+    // Stock tactical definitions include targets with 9,999 hit points.
+    constexpr std::uint64_t maxStockTargetHitpoints = 10000;
     if (isScopedVictoryText(text)) {
         ScopedVictory parsed;
         return decodeScopedVictory(text, seed, parsed);
@@ -206,7 +296,32 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
                take(";nonce=", max, false, true);
     if (!take(battle, max) || !take(epoch, max) || !take(company, 64) || !take(nonce, max))
         return false;
-    if (text == ";kind=end-turn" || text == ";kind=wait-turn" || text == ";kind=reload-bolt") return true;
+    if (text == ";kind=end-turn" || text == ";kind=wait-turn" || text == ";kind=reload-bolt" ||
+        text == ";kind=reload-powder") return true;
+    constexpr std::string_view bandage = ";kind=bandage";
+    if (text.starts_with(bandage)) {
+        text.remove_prefix(bandage.size());
+        return take(";x=", 255, true) && take(";y=", 255, true, true);
+    }
+#ifdef BBCOOP_GUEST_FOOTWORK_PILOT
+    if (text.starts_with(guestFootwork)) {
+        text.remove_prefix(guestFootwork.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+#endif
+    constexpr std::string_view throwNet = ";kind=throw-net";
+    if (text.starts_with(throwNet)) {
+        text.remove_prefix(throwNet.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";ap=", 20, true) && take(";fat=", 300, true, true);
+    }
+    for (const std::string_view verb : {std::string_view(";kind=off-equip"), std::string_view(";kind=off-store")}) {
+        if (text.starts_with(verb)) {
+            text.remove_prefix(verb.size());
+            return take(";bag=", 15, true, true);
+        }
+    }
     constexpr std::string_view swapMain = ";kind=swap-main";
     if (text.starts_with(swapMain)) {
         text.remove_prefix(swapMain.size());
@@ -245,19 +360,98 @@ bool validGuestTacticalText(std::string_view text, std::uint64_t seed) {
     if (text.starts_with(bolt)) {
         text.remove_prefix(bolt.size());
         return take(";x=", 255, true) && take(";y=", 255, true) &&
-               take(";hp=", 300) && take(";ap=", 20) &&
+               take(";hp=", maxStockTargetHitpoints) && take(";ap=", 20) &&
                take(";fat=", 300, true) && take(";ammo=", 100, false, true);
     }
-    constexpr std::array<std::string_view, 4> melee{
+#ifdef BBCOOP_PLAYER_ESCAPE_PILOT
+    if (text.starts_with(playerBreakFree)) {
+        text.remove_prefix(playerBreakFree.size());
+        return take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+#endif
+#ifdef BBCOOP_GUEST_STOCK_ABILITY_PILOT
+    if (text.starts_with(guestAdrenaline)) {
+        text.remove_prefix(guestAdrenaline.size());
+        return take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+    if (text.starts_with(guestDrums)) {
+        text.remove_prefix(guestDrums.size());
+        return take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+    const auto area = std::find_if(guestBoundedAreaStock.begin(), guestBoundedAreaStock.end(),
+        [text](std::string_view tag) {
+            return text.starts_with(tag) && text.size() > tag.size() && text[tag.size()] == ';';
+        });
+    if (area != guestBoundedAreaStock.end()) {
+        text.remove_prefix(area->size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+    const auto loadedProjectile = text.starts_with(guestGoblinStake) ? guestGoblinStake :
+                                  text.starts_with(guestHandgonne) ? guestHandgonne : std::string_view{};
+    if (!loadedProjectile.empty() && text.size() > loadedProjectile.size() &&
+        text[loadedProjectile.size()] == ';') {
+        text.remove_prefix(loadedProjectile.size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", maxStockTargetHitpoints) && take(";ap=", 20) &&
+               take(";fat=", 300, true) && take(";ammo=", 100, false, true);
+    }
+    const auto bow = std::find_if(guestBowStock.begin(), guestBowStock.end(),
+        [text](std::string_view tag) {
+            return text.starts_with(tag) && text.size() > tag.size() && text[tag.size()] == ';';
+        });
+    if (bow != guestBowStock.end()) {
+        text.remove_prefix(bow->size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", maxStockTargetHitpoints) && take(";ap=", 20) &&
+               take(";fat=", 300, true) && take(";arrows=", 100, false, true);
+    }
+    const auto thrown = std::find_if(guestThrowStock.begin(), guestThrowStock.end(),
+        [text](std::string_view tag) {
+            return text.starts_with(tag) && text.size() > tag.size() && text[tag.size()] == ';';
+        });
+    if (thrown != guestThrowStock.end()) {
+        text.remove_prefix(thrown->size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", maxStockTargetHitpoints) && take(";ap=", 20) &&
+               take(";fat=", 300, true) && text != ";throwAmmo=1" &&
+               take(";throwAmmo=", 100, false, true);
+    }
+    const auto direct = std::find_if(guestDirectStock.begin(), guestDirectStock.end(),
+        [text](std::string_view tag) {
+            return text.starts_with(tag) && text.size() > tag.size() && text[tag.size()] == ';';
+        });
+    if (direct != guestDirectStock.end()) {
+        text.remove_prefix(direct->size());
+        return take(";x=", 255, true) && take(";y=", 255, true) &&
+               take(";hp=", maxStockTargetHitpoints) && take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+#endif
+    constexpr std::array<std::string_view, 5> stances{
+        ";kind=stance;skill=actives.spearwall", ";kind=stance;skill=actives.shieldwall",
+        ";kind=stance;skill=actives.recover", ";kind=stance;skill=actives.riposte",
+        ";kind=stance;skill=actives.indomitable"};
+    const auto stance = std::find_if(stances.begin(), stances.end(),
+        [text](std::string_view skill) { return text.starts_with(skill); });
+    if (stance != stances.end()) {
+        text.remove_prefix(stance->size());
+        return take(";ap=", 20) && take(";fat=", 300, true, true);
+    }
+    constexpr std::array<std::string_view, 7> melee{
         ";kind=attack;skill=actives.thrust", ";kind=attack;skill=actives.slash",
-        ";kind=attack;skill=actives.chop", ";kind=attack;skill=actives.stab"};
+        ";kind=attack;skill=actives.chop", ";kind=attack;skill=actives.stab",
+        ";kind=attack;skill=actives.bash", ";kind=attack;skill=actives.knock_back",
+        ";kind=attack;skill=actives.split_shield"};
     const auto attack = std::find_if(melee.begin(), melee.end(),
         [text](std::string_view skill) { return text.starts_with(skill); });
     if (attack != melee.end()) {
         text.remove_prefix(attack->size());
-        return take(";x=", 255, true) && take(";y=", 255, true) &&
-               take(";hp=", 300) && take(";ap=", 20) &&
-               take(";fat=", 300, true, true);
+        if (!take(";x=", 255, true) || !take(";y=", 255, true) ||
+            !take(";hp=", maxStockTargetHitpoints) || !take(";ap=", 20)) return false;
+        const bool hasHand = *attack == ";kind=attack;skill=actives.stab" &&
+                             text.find(";hand=") != std::string_view::npos;
+        if (!hasHand) return take(";fat=", 300, true, true);
+        return take(";fat=", 300, true) && (text == ";hand=main" || text == ";hand=off");
     }
     constexpr std::string_view stepReceipt = ";kind=move-receipt";
     if (text.starts_with(stepReceipt)) {
@@ -296,8 +490,10 @@ bool validGuestRosterText(std::string_view text, std::uint64_t seed) {
            countResult.ptr == countText.data() + countText.size();
 }
 
-constexpr std::array<ApplicationChannel, 3> applicationChannels{
-    ApplicationChannel::Trophies, ApplicationChannel::Market, ApplicationChannel::Contracts
+constexpr ApplicationChannel applicationChannels[]{
+    ApplicationChannel::Trophies, ApplicationChannel::Market, ApplicationChannel::Contracts,
+    ApplicationChannel::SoloOutcomes, ApplicationChannel::WorldCalendar, ApplicationChannel::GuestNeutralNomination,
+    ApplicationChannel::GuestDefenseMetadata
 };
 
 bool flushApplicationLane(ApplicationLane& lane, transport::UdpPeer& socket,
@@ -363,6 +559,8 @@ bool HostSession::open(std::uint16_t port, std::uint64_t seed,
     if (!socket_.open(port, reason, allowLan, bindIPv4)) return false;
     secret_ = std::move(secret);
     host_ = std::make_unique<HostAuthority>(seed);
+    unstartedHostWorldEncounter_.reset();
+    startedHostWorldEncounter_.reset();
     application_ = ApplicationLane(ApplicationSide::Host);
     applicationEnabled_ = false;
     return true;
@@ -383,21 +581,49 @@ bool HostSession::admitVerifiedEncounter(std::uint64_t id, std::uint32_t opponen
 
 bool HostSession::settleVerifiedEncounter(std::uint64_t id, protocol::PartyId reporter) {
     if (!host_ || !host_->resolveAssignedBattle(reporter, id)) return false;
+    if (startedHostWorldEncounter_ && startedHostWorldEncounter_->id == id)
+        startedHostWorldEncounter_.reset();
+    if (unstartedHostWorldEncounter_ && unstartedHostWorldEncounter_->id == id)
+        unstartedHostWorldEncounter_.reset();
     markScopedSnapshotChanged();
     return true;
 }
 
 bool HostSession::reinforceAtVerifiedBoundary(std::uint64_t id, protocol::PartyId joining, CombatEdge edge) {
+    // A verified local stock scene does not have the paired mid-battle migration yet.
+    if (startedHostWorldEncounter_ && startedHostWorldEncounter_->id == id) return false;
     if (!host_ || !clientJoined_ || peerLink() == PeerLink::Lost ||
         !host_->approveReinforcement(protocol::PartyId::A, id, joining, edge, true, true))
         return false;
+    if (unstartedHostWorldEncounter_ && unstartedHostWorldEncounter_->id == id)
+        unstartedHostWorldEncounter_.reset();
     markScopedSnapshotChanged();
     return true;
 }
 
 bool HostSession::withdrawVerifiedCompany(std::uint64_t id, protocol::PartyId withdrawing) {
-    if (!host_ || !host_->applyWithdrawal(protocol::PartyId::A, id, withdrawing, true))
-        return false;
+    if (!host_) return false;
+    const auto a = host_->battles().assignment(protocol::PartyId::A);
+    const auto b = host_->battles().assignment(protocol::PartyId::B);
+    // The verified guest withdrawal is a real tactical handoff, not a fresh
+    // solo reservation. Preserve exact identity so A may settle it later.
+    const bool handoff = withdrawing == protocol::PartyId::B && id != 0 &&
+        a && b && a->id == id && b->id == id && a->opponentId != 0 &&
+        a->opponentId == b->opponentId && a->tacticalAuthority == protocol::PartyId::B &&
+        b->tacticalAuthority == protocol::PartyId::B && peerLink() == PeerLink::Live &&
+        !startedHostWorldEncounter_ && !unstartedHostWorldEncounter_;
+    if (!host_->applyWithdrawal(protocol::PartyId::A, id, withdrawing, true)) return false;
+    if (startedHostWorldEncounter_ && startedHostWorldEncounter_->id == id)
+        startedHostWorldEncounter_.reset();
+    if (unstartedHostWorldEncounter_ && unstartedHostWorldEncounter_->id == id)
+        unstartedHostWorldEncounter_.reset();
+    if (handoff) {
+        const auto remaining = host_->battles().assignment(protocol::PartyId::A);
+        if (remaining && remaining->id == id && remaining->opponentId == a->opponentId &&
+            remaining->tacticalAuthority == protocol::PartyId::A &&
+            !host_->battles().assignment(protocol::PartyId::B))
+            startedHostWorldEncounter_ = HostWorldLaunchLease{id, remaining->opponentId};
+    }
     markScopedSnapshotChanged();
     return true;
 }
@@ -646,6 +872,16 @@ PollResult HostSession::poll(int timeoutMilliseconds, std::string& reason) {
             !worldEncounterInboxEnabled_) {
             reason = "world encounter intents require a configured host consumer";
             return PollResult::Error;
+        }
+        if (frame.sequence > guestTacticalDocument_.revision &&
+            (isBandageTacticalText(text) || isExtendedStanceText(text) || isThrowNetTacticalText(text))) {
+            const auto view = snapshot();
+            const auto armed = isBandageTacticalText(text) ? bandageEncounter_ :
+                (isThrowNetTacticalText(text) ? throwNetEncounter_ : extendedStanceEncounter_);
+            if (armed == 0 || armed != view.bEncounter.id || !matchesSharedTacticalEncounter(text, view)) {
+                reason = "equipment action requires an active armed shared encounter";
+                return PollResult::Error;
+            }
         }
         if (frame.sequence > guestTacticalDocument_.revision && isRetreatTacticalText(text) &&
             (!retreatInboxEnabled_ || (!host_->state().world().battleActive && !snapshot().sharedScopedEncounter()))) {
@@ -1059,6 +1295,23 @@ std::optional<std::uint64_t> HostSession::admitVerifiedGuestWorldEncounter(
     return id;
 }
 
+std::optional<std::uint64_t> HostSession::admitVerifiedGuestDefense(
+    std::uint32_t opponent, std::uint64_t observedSnapshot, std::int32_t bx, std::int32_t by) {
+    if (!host_ || !clientJoined_ || peerLink() != PeerLink::Live || opponent == 0 ||
+        opponent > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) ||
+        observedSnapshot == 0 || observedSnapshot > snapshotSequence_ ||
+        snapshotSequence_ - observedSnapshot > 64 || pendingWorldEncounter_ ||
+        unstartedHostWorldEncounter_ || startedHostWorldEncounter_) return std::nullopt;
+    const auto world = snapshot();
+    if (world.paused || world.battleActive || world.hasScopedEncounter() ||
+        world.bx != bx || world.by != by) return std::nullopt;
+    const auto previous = host_->battles().lastAdmissionId();
+    if (previous == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
+    const auto id = previous + 1;
+    return admitVerifiedEncounter(id, opponent, protocol::PartyId::B, false)
+        ? std::optional<std::uint64_t>{id} : std::nullopt;
+}
+
 std::optional<std::uint64_t> HostSession::admitVerifiedHostWorldEncounter(std::uint32_t opponent) {
     if (!host_ || opponent == 0 || opponent > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) ||
         !clientJoined_ || peerLink() == PeerLink::Lost) return std::nullopt;
@@ -1066,7 +1319,49 @@ std::optional<std::uint64_t> HostSession::admitVerifiedHostWorldEncounter(std::u
     if (previous == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
     const auto id = previous + 1;
     if (!admitVerifiedEncounter(id, opponent, protocol::PartyId::A, false)) return std::nullopt;
+    unstartedHostWorldEncounter_ = HostWorldLaunchLease{id, opponent};
     return id;
+}
+
+bool HostSession::claimUnstartedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent) {
+    if (!host_ || startedHostWorldEncounter_ || !unstartedHostWorldEncounter_ || id == 0 || opponent == 0 ||
+        unstartedHostWorldEncounter_->id != id || unstartedHostWorldEncounter_->opponent != opponent)
+        return false;
+    const auto a = host_->battles().assignment(protocol::PartyId::A);
+    const auto b = host_->battles().assignment(protocol::PartyId::B);
+    if (!a || a->id != id || a->opponentId != opponent ||
+        a->tacticalAuthority != protocol::PartyId::A || (b && b->id == id))
+        return false;
+    startedHostWorldEncounter_ = *unstartedHostWorldEncounter_;
+    unstartedHostWorldEncounter_.reset();
+    return true;
+}
+
+bool HostSession::abortUnstartedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent) {
+    if (!claimUnstartedHostWorldEncounter(id, opponent)) return false;
+    return settleVerifiedEncounter(id, protocol::PartyId::A);
+}
+
+bool HostSession::completeClaimedHostWorldEncounter(std::uint64_t id, std::uint32_t opponent) {
+    if (!host_ || !startedHostWorldEncounter_ || peerLink() != PeerLink::Live ||
+        startedHostWorldEncounter_->id != id || startedHostWorldEncounter_->opponent != opponent)
+        return false;
+    const auto a = host_->battles().assignment(protocol::PartyId::A);
+    const auto b = host_->battles().assignment(protocol::PartyId::B);
+    if (!a || a->id != id || a->opponentId != opponent ||
+        a->tacticalAuthority != protocol::PartyId::A || (b && b->id == id))
+        return false;
+    return settleVerifiedEncounter(id, protocol::PartyId::A);
+}
+
+std::string HostSession::hostSoloWitness(std::string_view witness) const {
+    if (!host_ || !startedHostWorldEncounter_ || peerLink() != PeerLink::Live) return {};
+    const auto& claim = *startedHostWorldEncounter_;
+    const auto a = host_->battles().assignment(protocol::PartyId::A);
+    const auto b = host_->battles().assignment(protocol::PartyId::B);
+    if (!a || a->id != claim.id || a->opponentId != claim.opponent ||
+        a->tacticalAuthority != protocol::PartyId::A || (b && b->id == claim.id)) return {};
+    return hashSoloWitness(witness, snapshot().seed, claim.id, claim.opponent);
 }
 
 bool HostSession::admitVerifiedGuestReinforcement(
@@ -1130,10 +1425,36 @@ bool GuestSession::publishGuestScopedVictory(const ScopedVictory& victory, std::
     return publishGuestTactical(encodeScopedVictory(seed_, victory), reason);
 }
 
+bool HostSession::armScopedBandage(std::uint64_t battle) {
+    if (!host_ || battle == 0 || pulse_.state() != PeerLink::Live) return false;
+    const auto view = snapshot();
+    if (!view.sharedScopedEncounter() || view.bEncounter.id != battle) return false;
+    bandageEncounter_ = battle;
+    return true;
+}
+
+bool HostSession::armScopedThrowNet(std::uint64_t battle) {
+    if (!host_ || battle == 0 || pulse_.state() != PeerLink::Live) return false;
+    const auto view = snapshot();
+    if (!view.sharedScopedEncounter() || view.bEncounter.id != battle) return false;
+    throwNetEncounter_ = battle;
+    return true;
+}
+
+bool HostSession::armScopedExtendedStances(std::uint64_t battle) {
+    if (!host_ || battle == 0 || pulse_.state() != PeerLink::Live) return false;
+    const auto view = snapshot();
+    if (!view.sharedScopedEncounter() || view.bEncounter.id != battle) return false;
+    extendedStanceEncounter_ = battle;
+    return true;
+}
+
 bool GuestSession::publishGuestTactical(std::string text, std::string& reason) {
     reason.clear();
     if (!joined_ || pulse_.state() == PeerLink::Lost || !validGuestTacticalText(text, seed_) ||
-        (isRetreatTacticalText(text) && !snapshot_.battleActive && !snapshot_.sharedScopedEncounter())) {
+        (isRetreatTacticalText(text) && !snapshot_.battleActive && !snapshot_.sharedScopedEncounter()) ||
+        ((isBandageTacticalText(text) || isExtendedStanceText(text) || isThrowNetTacticalText(text)) &&
+         !matchesSharedTacticalEncounter(text, snapshot_))) {
         reason = "guest not joined or invalid TA1 tactical command";
         return false;
     }

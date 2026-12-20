@@ -9,7 +9,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
 $form=[Windows.Forms.Form]::new()
-$form.Text='Battle Brothers: ������� ��� ������⨢�'
+$form.Text='Battle Brothers: закрытый тест кооператива'
 $form.StartPosition='CenterScreen'
 $form.ClientSize=[Drawing.Size]::new(720,650)
 $form.MinimumSize=[Drawing.Size]::new(700,675)
@@ -47,15 +47,15 @@ function AddSpan($control,[int]$row) {
     $layout.SetColumnSpan($control,2)
 }
 $intro=[Windows.Forms.Label]::new()
-$intro.Text='������, ��� � ᮢ���⭮� ��࠭����. ���쪮 �⤥�쭠� ��⮢�� �����. ���砫� ��� ��ப� �������� <�஢���� ��� ������祭��>.'
+$intro.Text='Патруль, бой и совместное сохранение. Только отдельная тестовая копия. Сначала оба игрока нажимают «Проверить без подключения».'
 $intro.Dock='Fill';$intro.TextAlign='MiddleLeft'
 AddSpan $intro 0
-$null=AddLabel '����' 1
+$null=AddLabel 'Роль' 1
 $role=[Windows.Forms.ComboBox]::new()
 $role.DropDownStyle='DropDownList';$role.Dock='Fill'
-$null=$role.Items.Add('����');$null=$role.Items.Add('�����');$role.SelectedIndex=0
+$null=$role.Items.Add('Хост');$null=$role.Items.Add('Гость');$role.SelectedIndex=0
 $layout.Controls.Add($role,1,1)
-$null=AddLabel '��� ���� IPv4' 2
+$null=AddLabel 'Ваш частный IPv4' 2
 $local=[Windows.Forms.ComboBox]::new()
 $local.DropDownStyle='DropDown';$local.Dock='Fill'
 $layout.Controls.Add($local,1,2)
@@ -64,23 +64,23 @@ if (!$SelfTest) {
     foreach($ip in $choices) {$null=$local.Items.Add($ip)}
     if($choices.Count -eq 1){$local.SelectedIndex=0}
 }
-$peer=AddText '����� IPv4 ����୨��' 3
-$bootstrapPort=AddText '���� ��।�� ���' 4 '54554'
-$gamePort=AddText '���� ����' 5 '54555'
-$fingerprint=AddText '��騩 �⯥�⮪ ᡮન' 6
-$worldLabel=AddLabel '����� ��室���� QA-�ண���' 7
+$peer=AddText 'Частный IPv4 напарника' 3
+$bootstrapPort=AddText 'Порт передачи мира' 4 '54554'
+$gamePort=AddText 'Порт игры' 5 '54555'
+$fingerprint=AddText 'Общий отпечаток сборки' 6
+$worldLabel=AddLabel 'Папка исходного QA-прогона' 7
 $world=[Windows.Forms.TextBox]::new();$world.Dock='Fill';$layout.Controls.Add($world,1,7)
-$bootstrapKey=AddText '�६���� ���� ���' 8 -Password
-$sessionKey=AddText '�६���� ���� ����' 9 -Password
+$bootstrapKey=AddText 'Временный ключ мира' 8 -Password
+$sessionKey=AddText 'Временный ключ игры' 9 -Password
 $manual=[Windows.Forms.CheckBox]::new()
-$manual.Text='��筮� �ࠢ����� (��⮬���᪨� �業�਩ �஢�७ �����쭮)'
+$manual.Text='Ручное управление (автоматический сценарий проверен локально)'
 $manual.Dock='Fill'
 AddSpan $manual 10
 $note=[Windows.Forms.Label]::new();$note.Dock='Fill';$note.TextAlign='MiddleLeft'
-$note.Text='�஢�ઠ �� ����᪠�� ����. � ��� ��� ⠪�� �����뢠�� SHA-256 ���.'
+$note.Text='Проверка не запускает игру. У хоста она также показывает SHA-256 мира.'
 AddSpan $note 11
 $actions=[Windows.Forms.FlowLayoutPanel]::new();$actions.Dock='Fill';$actions.WrapContents=$false
-foreach($def in @(@('�஢���� ��� ������祭��',190),@('������� ��⮢�� ����',185),@('�⯥�⮪ �⮩ �����',174))){
+foreach($def in @(@('Проверить без подключения',190),@('Создать тестовую игру',185),@('Отпечаток этой копии',174))){
     $button=[Windows.Forms.Button]::new();$button.Text=$def[0];$button.Width=$def[1];$button.Height=34
     $actions.Controls.Add($button)
 }
@@ -97,11 +97,11 @@ function SetBusy([bool]$busy) {
 }
 $role.Add_SelectedIndexChanged({
     if ($role.SelectedIndex -eq 0) {
-        $worldLabel.Text='����� ��室���� QA-�ண���'
-        $launch.Text='������� ��⮢�� ����'
+        $worldLabel.Text='Папка исходного QA-прогона'
+        $launch.Text='Создать тестовую игру'
     } else {
-        $worldLabel.Text='SHA-256 ��� �� ���'
-        $launch.Text='����������� � ����'
+        $worldLabel.Text='SHA-256 мира от хоста'
+        $launch.Text='Подключиться к тесту'
     }
     $world.Clear()
 })
@@ -131,7 +131,7 @@ function RunLauncher([bool]$check) {
         } else {
             if ($bootstrapKey.Text -cnotmatch '^[A-Fa-f0-9]{64}$' -or
                 $sessionKey.Text -cnotmatch '^[A-Fa-f0-9]{64}$' -or $bootstrapKey.Text -ieq $sessionKey.Text) {
-                throw '�㦭� ��� ࠧ��� �६����� ���� �� 64 ��⭠������� ᨬ����.'
+                throw 'Нужны два разных временных ключа по 64 шестнадцатеричных символа.'
             }
             $start.Environment['BBCOOP_BOOTSTRAP_KEY']=$bootstrapKey.Text
             $start.Environment['BBCOOP_SESSION_KEY']=$sessionKey.Text
@@ -143,7 +143,7 @@ function RunLauncher([bool]$check) {
         if (!$check) {$bootstrapKey.Clear();$sessionKey.Clear()}
         $state.Out=$state.Process.StandardOutput.ReadToEndAsync()
         $state.Err=$state.Process.StandardError.ReadToEndAsync()
-        ShowResult $(if($check){'�஢���� ��ࠬ���� ��� ������祭��.'}else{'������ ����୨�� � ��।��� ���. ��᫥ �஢�ન � ��� �롥�� LAN Co-op (test).'})
+        ShowResult $(if($check){'Проверяю параметры без подключения.'}else{'Ожидаю напарника и передачу мира. После проверки в игре выберите LAN Co-op (test).'})
         SetBusy $true
     } catch {
         if (!$state.Process) {$state.Redact=@();SetBusy $false}
@@ -156,9 +156,9 @@ $localFingerprint.Add_Click({
     try {
         $build=Join-Path $PSScriptRoot 'get_bbcoop_build_fingerprint.ps1'
         $value=& $build -JourneyAgreementDemo -CoopMenuDemo -ManualDemo:$manual.Checked
-        if ($value -cnotmatch '^BB_COMPAT_FINGERPRINT=[A-F0-9]{64}$') {throw '�� 㤠���� ������� �⯥�⮪.'}
+        if ($value -cnotmatch '^BB_COMPAT_FINGERPRINT=[A-F0-9]{64}$') {throw 'Не удалось получить отпечаток.'}
         $fingerprint.Text=$value.Substring('BB_COMPAT_FINGERPRINT='.Length)
-        ShowResult "�ࠢ��� ��� �⯥�⮪ � �⯥�⪮� ����୨��: $($fingerprint.Text)"
+        ShowResult "Сравните этот отпечаток с отпечатком напарника: $($fingerprint.Text)"
     } catch {ShowResult $_.Exception.Message}
 })
 $timer=[Windows.Forms.Timer]::new()
@@ -168,7 +168,7 @@ $timer.Add_Tick({
     try {
         $text=$state.Out.GetAwaiter().GetResult()+[Environment]::NewLine+$state.Err.GetAwaiter().GetResult()
         foreach($key in $state.Redact){$text=$text.Replace($key,'[key]',[StringComparison]::OrdinalIgnoreCase)}
-        if ($state.Process.ExitCode -ne 0) {$text="����� �� �����訫�� �ᯥ譮."+[Environment]::NewLine+$text}
+        if ($state.Process.ExitCode -ne 0) {$text="Запуск не завершился успешно."+[Environment]::NewLine+$text}
         ShowResult $text.Trim()
     } finally {
         $state.Process.Dispose();$state.Process=$null;$state.Out=$null;$state.Err=$null;$state.Redact=@()
@@ -177,24 +177,24 @@ $timer.Add_Tick({
 })
 if ($InitialRole -ceq 'B') { $role.SelectedIndex=1 }
 if ($FromGameMenu) {
-    $intro.Text='������ ����� �� ���� Co-op. ���砫� ���ன� ������ ����, ��⥬ ����᪠�� ��⮢�� ����.'
+    $intro.Text='Панель открыта из меню Co-op. Сначала закройте обычную игру, затем запускайте тестовую сессию.'
 }
 $form.Add_FormClosing({
     param($source,$eventArgs)
     if ($state.Process) {
         $eventArgs.Cancel=$true
-        ShowResult '�������� ����砭�� ��।�� ��� �⥢��� ⠩�-���. ������ �� ����뢠�� ����饭��� ����.'
+        ShowResult 'Дождитесь окончания передачи или сетевого тайм-аута. Панель не закрывает запущенную игру.'
     }
 })
 try {
     if ($SelfTest) {
         if (!$bootstrapKey.UseSystemPasswordChar -or !$sessionKey.UseSystemPasswordChar -or
-            $launch.Text -cne $(if($InitialRole -ceq 'A'){'������� ��⮢�� ����'}else{'����������� � ����'}) -or
+            $launch.Text -cne $(if($InitialRole -ceq 'A'){'Создать тестовую игру'}else{'Подключиться к тесту'}) -or
             $role.SelectedIndex -ne $(if($InitialRole -ceq 'A'){0}else{1}) -or
-            $state.Process -or $preflight.Text -cne '�஢���� ��� ������祭��') {throw 'Unexpected host controls.'}
+            $state.Process -or $preflight.Text -cne 'Проверить без подключения') {throw 'Unexpected host controls.'}
         $role.SelectedIndex=0;$world.Text='synthetic';$role.SelectedIndex=1
-        if ($launch.Text -cne '����������� � ����' -or $world.Text -ne '' -or
-            $worldLabel.Text -cne 'SHA-256 ��� �� ���' -or $state.Process) {throw 'Unexpected guest controls.'}
+        if ($launch.Text -cne 'Подключиться к тесту' -or $world.Text -ne '' -or
+            $worldLabel.Text -cne 'SHA-256 мира от хоста' -or $state.Process) {throw 'Unexpected guest controls.'}
         if ($SelfTestSourceRun) {
             $timer.Start()
             $local.Text=$SelfTestLocalIPv4;$peer.Text='192.168.248.201'
@@ -225,7 +225,7 @@ try {
         }
         'BB_PLAYTEST_PANEL=PASS constructed both roles; no networking or game'
     } else {
-        if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {throw '������� ������ �१ pwsh -STA -File.'}
+        if ([Threading.Thread]::CurrentThread.GetApartmentState() -ne 'STA') {throw 'Запустите панель через pwsh -STA -File.'}
         $timer.Start();$null=$form.ShowDialog()
     }
 } finally {$timer.Dispose();$form.Dispose()}

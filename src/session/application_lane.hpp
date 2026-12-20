@@ -5,6 +5,9 @@
 // a delivery ACK as a successful in-game transaction.
 
 #include "../transport/coop_transport.hpp"
+#ifdef BBCOOP_GUEST_SOLO_TACTICAL_QA
+#include "guest_solo_tactical_qa.hpp"
+#endif
 
 #include <array>
 #include <chrono>
@@ -18,24 +21,45 @@
 
 namespace bbcoop::session {
 
-enum class ApplicationChannel : std::uint8_t { Trophies = 1, Market = 2, Contracts = 3 };
+enum class ApplicationChannel : std::uint8_t { Trophies = 1, Market = 2, Contracts = 3, SoloOutcomes = 4, WorldCalendar = 5, GuestNeutralNomination = 6, GuestDefenseMetadata = 7
+#ifdef BBCOOP_GUEST_SOLO_TACTICAL_QA
+    , GuestSoloTacticalQA = 8
+#endif
+};
 enum class ApplicationSide : std::uint8_t { Host = 1, Guest = 2 };
 
 class ApplicationLane {
 public:
     using Clock = std::chrono::steady_clock;
     static constexpr std::size_t MaxBody = 900;
+#ifdef BBCOOP_GUEST_SOLO_TACTICAL_QA
+    static constexpr auto LastChannel = ApplicationChannel::GuestSoloTacticalQA;
+#else
+    static constexpr auto LastChannel = ApplicationChannel::GuestDefenseMetadata;
+#endif
 
     explicit ApplicationLane(ApplicationSide side) noexcept : side_(side) {}
 
     static bool valid(ApplicationChannel channel) noexcept {
         const auto n = static_cast<std::uint8_t>(channel);
-        return n >= 1 && n <= 3;
+        return n >= 1 && n <= static_cast<std::uint8_t>(LastChannel);
     }
 
     std::optional<std::uint64_t> publish(ApplicationChannel channel, std::string_view text) {
-        if (!valid(channel) || text.empty() || text.size() > MaxBody)
+        if (!valid(channel) || text.empty() || text.size() > MaxBody ||
+            (channel == ApplicationChannel::WorldCalendar &&
+             (side_ != ApplicationSide::Host || !text.starts_with("WC1;") || text.size() > 104)) ||
+            (channel == ApplicationChannel::GuestNeutralNomination &&
+             !validNeutralDocument(side_, text)) ||
+            (channel == ApplicationChannel::GuestDefenseMetadata &&
+             !validDefenseMetadata(side_, text)))
             return std::nullopt;
+#ifdef BBCOOP_GUEST_SOLO_TACTICAL_QA
+        if (channel == ApplicationChannel::GuestSoloTacticalQA) {
+            solo_tactical_qa::Header h;
+            if (!solo_tactical_qa::decode(text, side_ == ApplicationSide::Host, h)) return std::nullopt;
+        }
+#endif
         for (const unsigned char c : text)
             if (c < 32 || c > 126) return std::nullopt;
         auto& state = states_[index(channel)];
@@ -69,7 +93,22 @@ public:
             bytes[0] != static_cast<std::uint8_t>(peer()))
             return std::nullopt;
         const auto channel = static_cast<ApplicationChannel>(bytes[1]);
-        if (!valid(channel)) return std::nullopt;
+        if (!valid(channel) ||
+            (channel == ApplicationChannel::WorldCalendar &&
+             (side_ != ApplicationSide::Guest || bytes.size() > 106)) ||
+            (channel == ApplicationChannel::GuestNeutralNomination &&
+             !validNeutralDocument(peer(), std::string_view(
+                 reinterpret_cast<const char*>(bytes.data() + 2), bytes.size() - 2))) ||
+            (channel == ApplicationChannel::GuestDefenseMetadata &&
+             !validDefenseMetadata(peer(), std::string_view(
+                 reinterpret_cast<const char*>(bytes.data() + 2), bytes.size() - 2)))) return std::nullopt;
+#ifdef BBCOOP_GUEST_SOLO_TACTICAL_QA
+        if (channel == ApplicationChannel::GuestSoloTacticalQA) {
+            solo_tactical_qa::Header h;
+            const std::string_view doc(reinterpret_cast<const char*>(bytes.data() + 2), bytes.size() - 2);
+            if (!solo_tactical_qa::decode(doc, peer() == ApplicationSide::Host, h)) return std::nullopt;
+        }
+#endif
         for (auto i = std::size_t{2}; i < bytes.size(); ++i)
             if (bytes[i] < 32 || bytes[i] > 126) return std::nullopt;
         auto& state = states_[index(channel)];
@@ -122,6 +161,25 @@ public:
     }
 
 private:
+    // Only role-bound document types here. Exact offer identity, roster,
+    // freshness and explicit UI consent are validated by the game layer.
+    static bool validNeutralDocument(ApplicationSide sender, std::string_view body) noexcept {
+        if (body.size() <= 4 || body.size() > 128) return false;
+        if (sender == ApplicationSide::Host) return body.starts_with("GO1;") || body.starts_with("GA1;");
+        return sender == ApplicationSide::Guest &&
+            (body.starts_with("GN1;") || body.starts_with("GV1;"));
+    }
+
+    // Guest-only scale and position binding for a previously accepted roster.
+    // Exact session, roster revision and current tile are checked in the game layer.
+    static bool validDefenseMetadata(ApplicationSide sender, std::string_view body) noexcept {
+        if (body.size() < 42) return false;
+        if (sender == ApplicationSide::Host) return body.starts_with("GF1;") && body.size() <= MaxBody;
+        if (sender != ApplicationSide::Guest) return false;
+        if (body.starts_with("GD1;")) return body.size() <= 142;
+        return body.starts_with("GR1;") && body.size() <= MaxBody;
+    }
+
     struct State {
         std::uint64_t sent{}, acked{}, received{};
         std::optional<transport::Frame> outgoing;
@@ -139,7 +197,7 @@ private:
     }
 
     ApplicationSide side_;
-    std::array<State, 3> states_{};
+    std::array<State, static_cast<std::uint8_t>(LastChannel)> states_{};
 };
 
 } // namespace bbcoop::session

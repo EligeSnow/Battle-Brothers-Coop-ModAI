@@ -190,8 +190,30 @@ if ($ReviewedScenario -and (Test-Path -LiteralPath $scopeMarker -PathType Leaf))
             & (Join-Path $PSScriptRoot 'stage_bbcoop_live_ui.ps1') -Mod $mod
             & (Join-Path $PSScriptRoot 'stage_bbcoop_live_shared_admission.ps1') -Mod $mod
             & (Join-Path $PSScriptRoot 'stage_bbcoop_live_trophies.ps1') -Mod $mod
+            if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-calendar-preview.marker')){
+                & (Join-Path $PSScriptRoot 'stage_bbcoop_calendar_preview.ps1') -Mod $mod
+                $speedMarker=Join-Path $PSScriptRoot 'scoped-v9-shared-speed.marker'
+                if(Test-Path -LiteralPath $speedMarker -PathType Leaf){
+                    $speed=Get-Item -LiteralPath $speedMarker
+                    if(($speed.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+                       [IO.File]::ReadAllText($speed.FullName).Trim() -cne 'BB-COOP-SHARED-SPEED-QA-1'){
+                        throw 'Unexpected shared-speed QA marker'
+                    }
+                    & (Join-Path $PSScriptRoot 'stage_bbcoop_shared_speed_role_qa.ps1') -Mod $mod
+                }
+            }
+            if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-bag-preview.marker')){
+                & (Join-Path $PSScriptRoot 'stage_bbcoop_scoped_bag_preview.ps1') -Mod $mod
+                if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-stock-ability-preview.marker')){
+                    & (Join-Path $PSScriptRoot 'stage_bbcoop_stock_ability_preview.ps1') -Mod $mod
+                }
+            }
         }
     }
+}
+if(Test-Path -LiteralPath (Join-Path $PSScriptRoot 'scoped-v9-net-ai-preview.marker') -PathType Leaf){
+    if(!$ReviewedScenario){throw 'Net AI preview requires the verified campaign layer'}
+    & (Join-Path $PSScriptRoot 'stage_bbcoop_stock_net_rng_preview.ps1') -Mod $mod
 }
 if ($ManualDemo) {
     Add-Content -LiteralPath (Join-Path $mod 'scripts\config\coop_qa_autostart.nut') -Value 'this.getroottable().CoopQACampaignManualAttack <- true;' -Encoding utf8

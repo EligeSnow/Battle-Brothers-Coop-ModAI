@@ -2,14 +2,8 @@
 
 ## Русский
 
-Готовые установщики находятся в [GitHub Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). В ветке репозитория лежат исходники. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
+В этом репозитории лежат исходники, а не готовый EXE. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
 
-
-### Setup v8 Turn and Map Preview
-
-Установите один и тот же v8 на оба ПК и откройте новый ярлык. Папку v7 переустанавливать или удалять не нужно. В бою **пробел / Wait Turn** откладывает ход бойца до конца очереди, **F** завершает ход, **R** пропускает оставшиеся ходы своего отряда. Колёсико масштабирует карту независимо от того, чей ход. На глобальной карте плавнее отображается отряд напарника; скорость и маршрут собственного отряда не меняются.
-
-Обычный вход во вражескую локацию в коопе временно блокируется, чтобы не открыть два независимых боя. Общие бои за контрактные локации, вступление напарника в такие бои и выход из зоны контроля с ответным ударом пока не поддерживаются.
 
 ### Setup v7 Combat Input Preview
 
@@ -42,14 +36,8 @@ v5 устанавливается отдельно от v4. После проб�
 
 ## English
 
-Download installers from [GitHub Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). The repository branch contains source code. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
+This repository contains source code, not the finished EXE. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
 
-
-### Setup v8 Turn and Map Preview
-
-Install the same v8 on both PCs and open the new shortcut. The v7 installation can remain in place. In combat, **Space / Wait Turn** postpones the current fighter to the end of the queue, **F** ends the turn, and **R** skips the rest of your company's turns in the round. The mouse wheel zooms independently of turn ownership. On the campaign map, the other company is drawn with smoother transitions without changing your own route or speed.
-
-Stock hostile-location entry is temporarily blocked in co-op to prevent two unrelated battles. Shared contract location battles, joining those fights and leaving enemy zones of control with opportunity strikes are not yet supported.
 
 ### Setup v7 Combat Input Preview
 

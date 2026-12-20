@@ -141,7 +141,7 @@ if($ReviewedScenario -and (Test-Path -LiteralPath $v9live)){
         throw 'The v9 live inventory must be local.'
     }
     $inventory=@(& $list)
-    if($inventory.Count -ne 57){throw 'Unexpected authored live-menu inventory count.'}
+    if($inventory.Count -ne 58 -or @($inventory | Sort-Object -Unique).Count -ne 58 -or 'stage_bbcoop_world_role_hud.ps1' -cnotin $inventory){throw 'Unexpected authored live-menu inventory count.'}
     foreach($native in @('bb-coop-campaign-transfer.exe','bb-coop-lan-route.exe')){
         $bin=Get-Item -LiteralPath (Join-Path $b $native)
         if($bin.PSIsContainer -or ($bin.Attributes -band [IO.FileAttributes]::ReparsePoint)){

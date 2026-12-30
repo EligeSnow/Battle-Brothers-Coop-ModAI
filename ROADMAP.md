@@ -4,6 +4,8 @@
 
 ## Русский
 
+[Полная карта из 59 функций на главной странице](README.md#карта-готовности-по-функциям) содержит предыдущие и новые требования; ниже — сводка по семи блокам. Историческая проверка не заменяет проверку V29.
+
 Цель: совместная кампания Battle Brothers с двумя независимыми отрядами на общем игровом мире. V29 — предварительная версия, не гарантия всех механик.
 
 | Блок | Подтверждённое состояние | Что ещё не доказано |
@@ -27,6 +29,8 @@
 5. Стабилизация установщика, интерфейса и документации перед стабильным релизом.
 
 ## English
+
+[Full 59-feature readiness map on the home page](README.md#feature-readiness-map) retains earlier and new requirements; the seven-area summary follows. Historical tests do not substitute for V29 verification.
 
 Target: two independent companies sharing a Battle Brothers campaign. V29 is a scoped development preview, not a feature-complete guarantee.
 

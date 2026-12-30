@@ -14,16 +14,11 @@
 
 Мод не содержит оригинальный EXE игры, DLC, игровые ресурсы или установщики зависимостей. Он создаёт отдельную проверяемую копию на основе локальных файлов вашей игры. Не редактирует исходную игру и не трогает её сохранения. Сам не устанавливает VPN, не меняет брандмауэр или IP и не скачивает зависимости.
 
-### 2. Скачивание и проверка хэшей
+### 2. Скачивание
 
-С [Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) возьмите Setup ИЛИ ручной authored-only ZIP и `SHA256SUMS.txt` **одного выпуска**. Автоматический Source code (zip) не подходит.
+С [Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) скачайте Setup (рекомендуемый вариант) **или** ручной authored-only ZIP. Автоматический Source code (zip) не подходит. Никаких ручных проверок SHA для обычной установки через Setup не требуется: установщик сам проверяет содержимое пакета и совместимость файлов. Setup без цифровой подписи; скачивайте его только из официального репозитория проекта.
 
-```powershell
-Get-FileHash -LiteralPath 'D:\Downloads\Battle-Brothers-Coop-v10-DEV-Radmin-Setup.exe' -Algorithm SHA256
-Get-FileHash -LiteralPath 'D:\Downloads\Battle-Brothers-Coop-v10-DEV-Radmin-authored-only.zip' -Algorithm SHA256
-```
-
-Сверьте скачанный файл с опубликованным SHA256SUMS.txt. Не продолжайте при несовпадении. Setup без цифровой подписи, доверяйте только проверенному файлу официального репозитория.
+При желании можно дополнительно сверить контрольную сумму скачанного файла с `SHA256SUMS.txt`. Это необязательная проверка; при несовпадении файл не запускайте.
 
 Обе изолированные установки V29 прошли проверку 124 файлов, восстановление одного проверяемого файла и удаление с сохранением профилей. Для Setup проверялся код установки и встроенный архив без графических диалогов; запуск через GUI не подтверждён.
 
@@ -37,7 +32,7 @@ Get-FileHash -LiteralPath 'D:\Downloads\Battle-Brothers-Coop-v10-DEV-Radmin-auth
 
 1. Распакуйте authored-only ZIP в свежую папку, например `D:\Downloads\BBCoop-v10-manual`. В ней находятся `manifest.json`, `Install.ps1`, `README.md`, `payload\`.
 2. Создайте отдельный пустой родительский каталог (например, `D:\Games\BBCoop-v10`). Он должен быть независим от исходной игры, Documents и распакованного архива.
-3. В официальном PowerShell 7 от своего имени введите следующие команды, изменив **пути**, но сверив `$pin` с руководством внутри проверенного ZIP этого выпуска. Не подставляйте хэш неизвестного архива.
+3. В официальном PowerShell 7 от своего имени скопируйте готовые команды ниже и измените только **пути**. Значение `$pin` уже заполнено для этого выпуска; установщик использует его для автоматической проверки манифеста. Не заменяйте его произвольным значением.
 
 ```powershell
 $pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
@@ -47,7 +42,6 @@ $game = 'D:\Games\Battle Brothers'
 $hooks = 'D:\Downloads\mod_modern_hooks-0.7.0.zip'
 $node = 'C:\Program Files\nodejs\node.exe'
 $pin = 'B965BF0DD13934969C8512D108EF75B8DCF79759C6A90EECB496EA37B4E79015'
-Get-FileHash -LiteralPath "$pkg\manifest.json" -Algorithm SHA256
 & $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Install -Parent $parent -ManifestSHA256 $pin -Game $game -Hooks $hooks -NodePath $node
 & $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Audit -Parent $parent -ManifestSHA256 $pin
 & $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Launch -Parent $parent -ManifestSHA256 $pin
@@ -87,10 +81,10 @@ Repair предназначен только для проверяемых фа�
 
 Both PCs require a legally owned GOG Battle Brothers 1.5.0.15 installation with its 32-bit executable (64-bit Windows for the pinned x64 Node/PowerShell tools) with matching locally owned DLC, [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0), and [Radmin VPN](https://www.radmin-vpn.com/) for the explicit experimental Radmin-only route. Each PC needs exactly one verified Radmin adapter. This does not imply generic LAN support. Keep at least 30 GiB free after installation. No game files/dependencies are bundled, no automatic downloads, no VPN or firewall modifications.
 
-1. Choose Setup OR the authored-only ZIP and matching SHA256SUMS.txt from the same [release](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). Verify SHA-256. GitHub's automatic source archive is not the package.
+1. Choose Setup (recommended) OR the authored-only ZIP from the same [release](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). No manual SHA check is required for normal Setup installation; it verifies package contents and file compatibility automatically. Download the unsigned Setup only from the official project repository. Optional download checksums are provided in SHA256SUMS.txt; do not run a file with a mismatching checksum. GitHub's automatic source archive is not the package.
 Both V29 isolated installs passed exact 124-file audit, targeted repair and removal while preserving profiles. The Setup installation code and embedded package were exercised without GUI; GUI launch remains unverified.
 2. **Setup:** run the verified unsigned Setup manually, select your original game, Modern Hooks ZIP, official Node executable, and a separate empty parent directory. Install DEV, Verify files, and then Launch DEV (Radmin).
-3. **Manual:** extract the authored ZIP into a fresh package directory and create another separate empty parent directory. Use the exact PowerShell commands above with your local paths and the exact manifest SHA-256 from the verified embedded package README. Install, Audit, then Launch. Do not bypass verification and do not copy the inner mod ZIP alone into the original game.
+3. **Manual:** extract the authored ZIP into a fresh package directory and create another separate empty parent directory. Copy the PowerShell commands above and change only your local paths. The manifest pin is already filled in for this release; the installer uses it automatically. Install, Audit, then Launch. Do not bypass verification and do not copy the inner mod ZIP alone into the original game.
 4. File layout is in the destination table above. The installer copies the owned base game locally into an isolated copy, places the authored mod and network bridge there, and uses a separate Documents profile.
 5. One player creates and saves an ordinary campaign in that separate profile, returns to the main menu, selects Co-op (DEV) → Host Game. The other chooses Join Game. Confirm the known peer and select Send save. Either client can host. Physical two-PC Radmin is unverified; generic LAN is not guaranteed.
 6. Audit/Repair/Uninstall use the exact commands above. Unknown or modified files are refused; uninstall preserves the separate profile and saves. Do not disable Windows security. Report the exact refusal if it occurs.

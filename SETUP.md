@@ -1,81 +1,98 @@
-# Battle Brothers Co-op: установка и тест / Setup and testing
+# Установка / Installation — v10 DEV Preview
+
+[Русский](#русский) · [English](#english) · [Главная / Home](README.md)
 
 ## Русский
 
-Готовые установщики находятся в [GitHub Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). В ветке репозитория лежат исходники. Setup берёт файлы из **уже установленной Battle Brothers GOG 1.5.0.15** и создаёт отдельную папку с ярлыком `Battle Brothers - Co-op`. Обычная установка и её сохранения не меняются. Для первого прогона на обоих ПК нужен один и тот же Setup и своя копия игры нужной версии.
+### 1. Требования на каждом ПК
 
+- Лицензионная Battle Brothers **GOG 1.5.0.15 с 32-битным игровым EXE (требуется Windows x64 для указанных x64-версий Node/PowerShell)** с совместимым комплектом локально установленных DLC. Для арены нужен соответствующий контент игры; мод не предоставляет DLC. Не используйте другую версию игры, если проверка совместимости её не принимает.
+- [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0): файл `mod_modern_hooks-0.7.0.zip`.
+- [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/) и [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0). Установщик проверяет точные проверенные версии/подписи/хэши. Не обходите проверки и не отключайте защиту Windows.
+- Для явного экспериментального сетевого режима: [Radmin VPN](https://www.radmin-vpn.com/), одна доверенная приватная сеть, создаваемая пользователями на обоих ПК. Необходим ровно один проверенный Radmin-адаптер с подходящим маршрутом на каждом ПК. Физические два ПК ещё не подтверждены; произвольная LAN не поддерживается этой предварительной схемой.
+- Оставьте минимум 30 ГиБ свободного пространства после установки.
 
-### Setup v8 Turn and Map Preview
+Мод не содержит оригинальный EXE игры, DLC, игровые ресурсы или установщики зависимостей. Он создаёт отдельную проверяемую копию на основе локальных файлов вашей игры. Не редактирует исходную игру и не трогает её сохранения. Сам не устанавливает VPN, не меняет брандмауэр или IP и не скачивает зависимости.
 
-Установите один и тот же v8 на оба ПК и откройте новый ярлык. Папку v7 переустанавливать или удалять не нужно. В бою **пробел / Wait Turn** откладывает ход бойца до конца очереди, **F** завершает ход, **R** пропускает оставшиеся ходы своего отряда. Колёсико масштабирует карту независимо от того, чей ход. На глобальной карте плавнее отображается отряд напарника; скорость и маршрут собственного отряда не меняются.
+### 2. Скачивание и проверка хэшей
 
-Обычный вход во вражескую локацию в коопе временно блокируется, чтобы не открыть два независимых боя. Общие бои за контрактные локации, вступление напарника в такие бои и выход из зоны контроля с ответным ударом пока не поддерживаются.
+С [Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) возьмите Setup ИЛИ ручной authored-only ZIP и `SHA256SUMS.txt` **одного выпуска**. Автоматический Source code (zip) не подходит.
 
-### Setup v7 Combat Input Preview
+```powershell
+Get-FileHash -LiteralPath 'D:\Downloads\Battle-Brothers-Coop-v10-DEV-Radmin-Setup.exe' -Algorithm SHA256
+Get-FileHash -LiteralPath 'D:\Downloads\Battle-Brothers-Coop-v10-DEV-Radmin-authored-only.zip' -Algorithm SHA256
+```
 
-v7 устанавливается отдельно от v6. Установите одинаковый Setup на два ПК, откройте новый ярлык и начните новый тестовый сеанс. В бою F и пробел передают ход, R пропускает оставшиеся ходы только вашего отряда в текущем раунде. Смена основного оружия поддерживается между рукой и карманом, когда в другой руке ничего нет. Подбор с земли и прочие изменения боевого инвентаря пока отключены.
+Сверьте скачанный файл с опубликованным SHA256SUMS.txt. Не продолжайте при несовпадении. Setup без цифровой подписи, доверяйте только проверенному файлу официального репозитория.
 
-Если бой перестал синхронизироваться, подтверждение возвращает в главное меню, не записывая неподтверждённый бой. Можно продолжить с последней парной контрольной точки, если она была создана.
+Обе изолированные установки V29 прошли проверку 124 файлов, восстановление одного проверяемого файла и удаление с сохранением профилей. Для Setup проверялся код установки и встроенный архив без графических диалогов; запуск через GUI не подтверждён.
 
-### Setup v5 Preview: продолжение
+### 3. Вариант A: Setup
 
-v5 устанавливается отдельно от v4. После пробного боя дождитесь, пока оба клиента вернутся на карту и создадут контрольную точку. Закройте обе игры. На том же ПК, который был хостом, откройте **Battle Brothers - Co-op** и выберите «Продолжить». Гость находит эту комнату из своей установки v5. Сохранения и продолжение от v4 и v5 не смешиваются.
+1. Запустите проверенный Setup вручную. Укажите путь к существующей оригинальной игре, ZIP Modern Hooks, официальный Node и пустой родительский каталог для отдельной установки (например, `D:\Games\BBCoop-v10`).
+2. Выберите **Install DEV** и затем **Verify files**. При отказе сохраните точное сообщение; не исправляйте исходные файлы или служебные маркеры вручную.
+3. После аудита закройте другие окна Battle Brothers и нажмите **Launch DEV (Radmin)**.
 
-Это проверка загрузки и движения после одного боя, не обещание полноценной долгой кампании. Физические два ПК и ручной визуальный прогон пока не подтверждены.
+### 4. Вариант B: ручная установка без Setup.exe
 
-### Setup v4 Preview
+1. Распакуйте authored-only ZIP в свежую папку, например `D:\Downloads\BBCoop-v10-manual`. В ней находятся `manifest.json`, `Install.ps1`, `README.md`, `payload\`.
+2. Создайте отдельный пустой родительский каталог (например, `D:\Games\BBCoop-v10`). Он должен быть независим от исходной игры, Documents и распакованного архива.
+3. В официальном PowerShell 7 от своего имени введите следующие команды, изменив **пути**, но сверив `$pin` с руководством внутри проверенного ZIP этого выпуска. Не подставляйте хэш неизвестного архива.
 
-Пробная сборка для **одного подготовленного совместного боя**, не полная кампания. На каждом ПК нужен один и тот же Setup и установленная GOG 1.5.0.15. По умолчанию v4 создаёт свою папку `Battle Brothers Co-op v4`; v3, обычная игра и её сохранения не перезаписываются.
+```powershell
+$pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
+$pkg = 'D:\Downloads\BBCoop-v10-manual'
+$parent = 'D:\Games\BBCoop-v10'
+$game = 'D:\Games\Battle Brothers'
+$hooks = 'D:\Downloads\mod_modern_hooks-0.7.0.zip'
+$node = 'C:\Program Files\nodejs\node.exe'
+$pin = 'B965BF0DD13934969C8512D108EF75B8DCF79759C6A90EECB496EA37B4E79015'
+Get-FileHash -LiteralPath "$pkg\manifest.json" -Algorithm SHA256
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Install -Parent $parent -ManifestSHA256 $pin -Game $game -Hooks $hooks -NodePath $node
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Audit -Parent $parent -ManifestSHA256 $pin
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Launch -Parent $parent -ManifestSHA256 $pin
+```
 
-На одном ПК проверены две чистые установки, вход двух игровых клиентов, движение, смена хода, штатный ИИ, удары, победа и два локальных сохранения. Сохранения проверочного боя раздельные; продолжение этой сессии из меню v4, обычная кампания, весь набор умений и реальная игра на двух ПК через Radmin не проверены. Первый тест v4 можно закончить после победы и сохранения. Команда Retreat проверена для отдельного своего бойца у края, не для всего отряда.
+Запускайте последовательно: Install, успешный Audit, затем Launch. **Не переносите только внутренний ZIP в оригинальную игру**: необходим сетевой компонент со всем проверяемым окружением.
 
-### Первый тест на двух ПК через Radmin
+### 5. Куда устанавливаются файлы
 
-1. Установите мод на обоих ПК, войдите в одну сеть Radmin и откройте лаунчер через ярлык. Отдельно обычную Battle Brothers запускать не нужно.
-2. Хост создаёт игру. Гость ищет игры, выбирает появившуюся комнату и подключается. IP и ключи вручную не вводятся.
-3. Проведите один общий бой до результата. Проверьте, что у каждого осталось своё сохранение.
-4. Только для режима v3: закройте обе копии. Хост снова открывает лаунчер и выбирает продолжение, а гость находит комнату и подключается. Проверьте, что этап кампании и результаты боя совпадают, а отряды и сохранения у игроков остались раздельными.
+Путь `<base> = <parent>\BBCoop-v10-dev-radmin`. Идентификатор `<id>` создаёт установщик; самостоятельно его не придумывайте.
 
-Если тест остановился, достаточно указать **шаг, роль (хост или гость) и точный текст ошибки**. Не публикуйте IP-адреса, данные VPN, ключи, файлы игры, журналы или сохранения.
+| Содержимое | Назначение после установки |
+|---|---|
+| `payload/game/data/mod_bbcoop_v10.zip` | `<base>\bbcoop-role-neutral-startup-test-<id>\game\data\mod_bbcoop_v10.zip` |
+| `payload/bin/*.exe`, `payload/bin/bb-coop-bridge.dll`, `payload/bin/native-manifest.json` | `<base>\bbcoop-role-neutral-startup-test-<id>\bin\...` |
+| `payload/bin/runtime/*`, `payload/bin/profile-template/*` | `bin\runtime\...`, `bin\profile-template\...` указанной отдельной копии |
+| Modern Hooks ZIP и локальные файлы игры/DLC | Только из вашей существующей локальной установки в отдельную копию `game\...`; Hooks в `game\data\mod_modern_hooks-0.7.0.zip`. |
+| Отдельный профиль и сохранения | `<base>\bbcoop-role-neutral-profile-<id>\profile\Documents\Battle Brothers\` |
 
-**Проверено на одном ПК:** установка, создание мира, защищённое подключение, общий бой и раздельное сохранение. **На двух ПК через Radmin:** результат пока не подтверждён.
+### 6. Совместная игра
+
+На обоих ПК используйте одинаковый выпуск и зависимости. Запустите изолированную копию. Подключитесь к одной доверенной приватной сети Radmin, если проверяете физический DEV Radmin маршрут; на каждом ПК допускается ровно один проверенный адаптер Radmin. Это не универсальный LAN-режим.
+
+Один игрок создаёт обычную кампанию и сохраняется в отдельном профиле, возвращается в главное меню и выбирает **Co-op (DEV) → Host Game**. Второй выбирает **Co-op (DEV) → Join Game**. Хост подтверждает известного игрока и выбирает **Send save**. Не передавайте вручную чужие пароли, токены или файлы маркеров. Роли не зашиты в установщик. Если обнаружение сети не работает, не отключайте защиту Windows и не отказывайтесь от проверки подлинности.
+
+### 7. Ремонт, удаление, сохранения
+
+```powershell
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Audit -Parent $parent -ManifestSHA256 $pin
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Repair -Parent $parent -ManifestSHA256 $pin
+& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Uninstall -Parent $parent -ManifestSHA256 $pin
+```
+
+Repair предназначен только для проверяемых файлов мода. Audit и Uninstall отказывают при неизвестных или изменённых файлах. Обычное удаление сохраняет отдельный профиль и сохранения. Перед удалением сделайте резервную копию нужных сейвов. Не удаляйте оригинальный каталог игры.
 
 ## English
 
-Download installers from [GitHub Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). The repository branch contains source code. Setup uses an **existing Battle Brothers GOG 1.5.0.15 installation** to create a separate folder and a `Battle Brothers - Co-op` shortcut. It leaves the original installation and its saves alone. For the first playtest, use the same Setup on both PCs and a separate copy of the required game version on each.
+Both PCs require a legally owned GOG Battle Brothers 1.5.0.15 installation with its 32-bit executable (64-bit Windows for the pinned x64 Node/PowerShell tools) with matching locally owned DLC, [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0), and [Radmin VPN](https://www.radmin-vpn.com/) for the explicit experimental Radmin-only route. Each PC needs exactly one verified Radmin adapter. This does not imply generic LAN support. Keep at least 30 GiB free after installation. No game files/dependencies are bundled, no automatic downloads, no VPN or firewall modifications.
 
+1. Choose Setup OR the authored-only ZIP and matching SHA256SUMS.txt from the same [release](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). Verify SHA-256. GitHub's automatic source archive is not the package.
+Both V29 isolated installs passed exact 124-file audit, targeted repair and removal while preserving profiles. The Setup installation code and embedded package were exercised without GUI; GUI launch remains unverified.
+2. **Setup:** run the verified unsigned Setup manually, select your original game, Modern Hooks ZIP, official Node executable, and a separate empty parent directory. Install DEV, Verify files, and then Launch DEV (Radmin).
+3. **Manual:** extract the authored ZIP into a fresh package directory and create another separate empty parent directory. Use the exact PowerShell commands above with your local paths and the exact manifest SHA-256 from the verified embedded package README. Install, Audit, then Launch. Do not bypass verification and do not copy the inner mod ZIP alone into the original game.
+4. File layout is in the destination table above. The installer copies the owned base game locally into an isolated copy, places the authored mod and network bridge there, and uses a separate Documents profile.
+5. One player creates and saves an ordinary campaign in that separate profile, returns to the main menu, selects Co-op (DEV) → Host Game. The other chooses Join Game. Confirm the known peer and select Send save. Either client can host. Physical two-PC Radmin is unverified; generic LAN is not guaranteed.
+6. Audit/Repair/Uninstall use the exact commands above. Unknown or modified files are refused; uninstall preserves the separate profile and saves. Do not disable Windows security. Report the exact refusal if it occurs.
 
-### Setup v8 Turn and Map Preview
-
-Install the same v8 on both PCs and open the new shortcut. The v7 installation can remain in place. In combat, **Space / Wait Turn** postpones the current fighter to the end of the queue, **F** ends the turn, and **R** skips the rest of your company's turns in the round. The mouse wheel zooms independently of turn ownership. On the campaign map, the other company is drawn with smoother transitions without changing your own route or speed.
-
-Stock hostile-location entry is temporarily blocked in co-op to prevent two unrelated battles. Shared contract location battles, joining those fights and leaving enemy zones of control with opportunity strikes are not yet supported.
-
-### Setup v7 Combat Input Preview
-
-v7 installs beside v6. Install the same Setup on both PCs and open the new shortcut to start a fresh test session. F and Space end the current turn. R skips only your own fighters' remaining turns in the current round. Main-hand swaps between hand and bag are supported with an empty off hand. Ground looting and other tactical inventory changes are disabled for now.
-
-If combat stops synchronizing, accepting the dialog returns to the main menu without saving the unconfirmed fight. Continue from the last paired checkpoint if one exists.
-
-### Setup v5 Preview: continuing
-
-v5 installs beside v4. After the preview battle, wait for both clients to return to the map and write a checkpoint, then close both games. Open the **Battle Brothers - Co-op** shortcut on the original host PC and choose Continue. The guest finds that room from their v5 install. Do not mix the version-specific v4 and v5 saves or resume rooms.
-
-This covers resuming and moving after one battle, not an unrestricted campaign. Two physical PCs and manual visual verification are still unconfirmed.
-
-### Setup v4 Preview
-
-A preview for **one prepared shared battle**, not a full campaign. Both PCs need the same installer and an existing GOG 1.5.0.15 copy. The v4 default folder is separate from the base game and v3.
-
-Two clean installs, native local battle entry, movement, end-turn, native AI, attacks, victory and two local saves passed on one machine. Preview menu resume, general campaign play, full skill coverage and Radmin on two physical PCs are unverified. End the first v4 playtest after victory and saving. Retreat is for one owned fighter at the border, not a whole company.
-
-### First two-PC Radmin playtest
-
-1. Install the mod on both PCs, connect them to the same Radmin network, and open the launcher with the shortcut. Do not separately start the stock game.
-2. The host creates a game. The guest finds the room, selects it, and joins. No manual IP address or key entry is needed.
-3. Finish one shared battle and check that each player has a separate save.
-4. In v3 only, close both copies. The host reopens the launcher and continues; the guest finds the room and rejoins. Confirm both players see the same campaign progress and battle outcome while retaining their separate parties and saves.
-
-If the test stops, report the **step, role (host or guest), and exact error text**. Do not post IP addresses, VPN details, keys, game files, logs, or saves.
-
-**Verified on one PC:** installation, world creation, protected connection, a shared battle, and separate saves. **Two PCs via Radmin:** not yet confirmed.
+[Home](README.md) · [Roadmap](ROADMAP.md)

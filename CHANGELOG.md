@@ -1,5 +1,49 @@
 # Журнал изменений / Changelog
 
+## v10 DEV Preview — V29 (2026-12-30)
+
+> Scope: experimental integrated add-on, not a stable release. Game assets are not included. Native tests used two clients on one PC; physical Radmin is not established; generic LAN is not guaranteed.
+
+### Русский
+
+- Подключена штатная Rotation к существующей двусторонней синхронизации перемещения на арене: временно снятые с поля живые бойцы больше не считаются погибшими; обработка ждёт размещения обоих.
+- Штатная проверка морали погибших/умирающих бойцов может завершаться штатным отказом без ошибочного ожидания участника среди живых.
+- V29: отчёт по перемещению ждёт завершения штатного обработчика правильного бойца, клетки и хода; для ограниченного контекста арены подключена действующая сверка бегства из зоны контроля.
+- Реальный тест арены подтвердил три победы в первый день, отказ четвёртой попытки, сброс квоты и победу на следующий день; четыре выплаты каждому (300, 330, 365 и 380 крон), возврат на карту и в меню.
+- В обычной кампании V29 подтверждены обратное позднее вступление, победа, по 30 крон и отдельному трофею обоим, индивидуальный XP и состояние экипировки после штатного пополнения боеприпасов, запись парного сейва; после полного перезапуска его точная пара загружена, опыт и экипировка всех шести совпали.
+- Оба направления локального входа (A хост / B хост) и штатного выхода подтвердились на точной V29.
+- Исторический регресс: 580/580 компиляций; 270 PASS, 45 старых тестов без требуемых входных данных, 3 ранее рассмотренных расхождения старых тестов. Не выдаётся за полную игровую проверку.
+- Холодная загрузка текущего сейва, совпадение Setup с ручным ZIP, две изолированные установки, проверка 124 файлов в каждой, восстановление одного файла и удаление с сохранением профилей подтверждены. Код Setup проверен без GUI; запуск через графический установщик не подтверждён. Полный цикл кризисов, спутников, контрактов и всех боевых ситуаций не подтверждён; дополнительные перки, изменённый «Одинокий волк», полноценный друид/арена, активное двойное оружие и соответствующая смена основной руки отключены производственными флагами.
+
+### English
+
+- Linked stock Arena Rotation to the existing bilateral movement path; temporary removal of living actors from tiles is not treated as a casualty, and completion awaits both actors' placement.
+- Kept the stock early-return morale path for dead/dying actors without incorrectly requiring a live registry entry.
+- V29 waits for the correct stock movement completion before the report; uses the existing native flee/zone-of-control consequence path in the narrowly scoped Arena context.
+- Real Arena test: three victories on day one, same-day fourth request rejected, next-day quota reset and a fourth victory; equal per-company rewards of 300, 330, 365 and 380 crowns, world return and menu exit.
+- Ordinary V29 battle: reverse late join, victory, 30 crowns and a distinct actual trophy per company, individual XP, post-stock-refill gear, and paired save files written. Cold reload after a full restart matched all six fighters' XP and gear.
+- Both exact local host/guest orientations and stock exit confirmed on V29.
+- Historical regression: 580/580 compiled; 270 PASS, 45 tests lacking required external inputs, 3 reviewed legacy-test discrepancies. Not claimed as full gameplay coverage.
+- Exact cold paired-save reload and Setup/manual ZIP parity were confirmed. Both V29 isolated installs, 124-file audit per tree, targeted repair and removal with profiles preserved passed. Setup install code ran without GUI; graphical launch is not established. Full native crises, retinue, contracts and every combat outcome remain unverified; extra perks, modified Lone Wolf, full druid/Arena branch, active dual wield and associated main-hand exchange are production-gated off.
+
+
+### Точные изменения / exact patches (V28 → V29)
+
+В игровом архиве изменились четыре скрипта ниже. Это узкие исправления движения/морали арены; они не означают новую активацию других игровых блоков. / Four game-script files changed, narrowly scoped to Arena movement/morale, not a new activation of unrelated features.
+
+| File | V29 SHA-256 |
+| --- | --- |
+| `scripts/coop_scoped_native_step.nut` | `0B7E52F1170119CE34246A66C4395A467E8EC75DC822C12D6BB1C46F6442AD50` |
+| `scripts/coop_modern_v91_session.nut` | `0A3CCC8997161D019E901F7BCD0B885E818AC9137741396B15D8D758FE2EC02C` |
+| `scripts/coop_campaign_flee_aoo.nut` | `52C48FA64E442A1B15C740B60E3C9955697109F61FC15778F22112AAA83C81AB` |
+| `scripts/coop_scoped_ai_dagger_pilot.nut` | `CDAC46E2F41FF0E5F117558730BA4A2CA569B304B46EABCE4E9B6D572E744E08` |
+
+### Артефакты и контрольные суммы / artifacts and checksums
+
+- Setup: `171B0197B1A8C70E330922AA433F537E8F0FBC6AB15847A6D22541C7529D844E`
+- Authored ZIP: `7B904BBF6E03D59E59C28710C23C91749749FEE94CC131D3A64A552DC3852FDA`
+- `manifest.json` in ZIP: `B965BF0DD13934969C8512D108EF75B8DCF79759C6A90EECB496EA37B4E79015`
+
 ## Ход и глобальная карта v8 / v8 turn and map
 
 - RU: Пробел и кнопка Wait Turn откладывают ход активного бойца, в том числе после движения. F завершает ход. Состояние после ожидания сверяется между клиентами.

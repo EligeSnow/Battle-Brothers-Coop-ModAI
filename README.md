@@ -124,7 +124,6 @@ Battle Brothers Co-op — неофициальный мод для игры вд
 
 - `Battle-Brothers-Coop-v10-DEV-Radmin-Setup.exe` — установщик (без цифровой подписи).
 - `Battle-Brothers-Coop-v10-DEV-Radmin-authored-only.zip` — ZIP для ручной установки через прилагаемый сценарий.
-- `SHA256SUMS.txt` — проверка скачанных файлов.
 
 Встроенный пакет Setup и ручной ZIP идентичны; обе изолированные установки прошли проверку 124 файлов (44 файла мода, 80 из локальной игры), восстановление проверяемого файла и удаление с сохранением профилей. Код установки Setup проверен без графического интерфейса; запуск через графический Setup и физический Radmin ещё не подтверждены.
 
@@ -250,7 +249,7 @@ These are real in-game tests on two isolated local clients on one PC, not merely
 
 ### Download and install
 
-Use the [Releases page](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases), the matching Setup or authored-only ZIP, and its SHA256SUMS.txt. Setup's embedded package and manual ZIP match byte-for-byte; both isolated installed trees (44 authored and 80 locally sourced files, 124 each) passed installation audit, targeted repair and removal with profiles preserved. Setup's installation code was exercised without GUI; GUI launch and physical Radmin are not established. The automatically generated Source code (zip) is not an installer. Do not copy the inner mod ZIP into your original installation in isolation. Follow the [installation guide](SETUP.md) for both methods and exact destinations.
+Use the [Releases page](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) and choose either the matching Setup or authored-only ZIP. Setup's embedded package and manual ZIP match byte-for-byte; both isolated installed trees (44 authored and 80 locally sourced files, 124 each) passed installation audit, targeted repair and removal with profiles preserved. Setup's installation code was exercised without GUI; GUI launch and physical Radmin are not established. The automatically generated Source code (zip) is not an installer. Do not copy the inner mod ZIP into your original installation in isolation. Follow the [installation guide](SETUP.md) for both methods and exact destinations.
 
 Dependencies from their official sources: [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0), and [Radmin VPN](https://www.radmin-vpn.com/) for the explicit experimental Radmin-only preview. The package does not download prerequisites or change Windows network settings.
 

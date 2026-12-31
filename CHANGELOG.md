@@ -1,5 +1,42 @@
 # Журнал изменений / Changelog
 
+## v10.0.1 DEV pre-release (Radmin) — V13d (2026-12-31)
+
+**Экспериментальная версия, не стабильный релиз.** Одна интегрированная сборка для обеих ролей. В игру включены модули обычного боя, парного оружия, перков, арены, друида и лютни; сборка не вырезана до CORE. Подтверждены отдельные сценарии, а не все варианты механик.
+
+## Что проверено
+- Текущий V13d: обычный совместный бой с обратными ролями, позднее вступление, отдельные трофеи, награда 60 (30 каждому), опыт, экипировка/боеприпасы, парное сохранение, движение и скорость карты; оба выхода в меню. Два запуска новой кампании, хостом по очереди каждый клиент на одном ПК.
+- Реальный смертельный тик паучьего яда: нулевой денежный/XP-кредит при штатной гибели, один реальный трофей, сохранение экипировки и парное сохранение. Начальное отравление тестовое.
+- Реальный бой арены с раненными бойцами: оба применили травы, рощу и медитацию; три песни на обеих ролях, общий лимит лечения 3, четвёртая попытка отключена; итоговые HP четырёх бойцов совпали на карте после победы. Награда 690 (345 каждому), часть расходов возвращена отдельно. Раны и стартовые враги заданы в тестовом сценарии.
+- Отдельная реальная победа арены с разрушением лютни и короткого лука; исходные разрушенные вещи отсутствуют, остальная экипировка и боеприпасы сохранены. 710 крон (355 каждому). Ускоренный тест использовал стартовую прочность 1, HP врагов 1–20, обнулённую надетую броню, усиленных выбранных бойцов. Щит остался целым; это не подтверждает разрушение щитов или обычный баланс.
+- Более ранняя отдельная сборка V9b: четыре победы арены, 3 за день и отказ четвёртого боя, естественный переход дня, пороги 25/50 побед (от подготовленных счётчиков 24/49). Обычный бой обеих ролей, холодная загрузка шести бойцов, парные атаки и отдельные эффекты перков. Эти проверки не выдаются за новый полный прогон V13d.
+- Синтаксис 546/546 и компиляция 605/605 в каждом из двух вариантов исходников; 16 постоянных VM-проверок, прежние 3 ошибки и 45 отсутствующих тестовых входов не скрыты. VM/компиляция — не реальная игровая проверка.
+
+## Ограничения
+Физическое подключение двух ПК через Radmin пока не проверено; испытания двух клиентов выполнялись на одном ПК. Fog в настоящем бою против дальнобойного врага, Last Bloom, лечение в обычном бою с восстановлением на карте, разрушение парного оружия, щитов, восстанавливаемые выпавшие вещи, разрушение предметов в обычном бою/поражение и сохранение опыта арены ещё не подтверждены. Полноценная синхронизация истинного разрушения парного оружия пока не поддержана (безопасный отказ). PvP не поддерживается. Не используйте ценные сохранения для непроверенных сценариев.
+
+## Установка
+Скачайте Setup **или** ручной архив (не оба одновременно). У каждого игрока одинаковая сборка; Host/Join выбирается в игре. Требуется установленная Battle Brothers GOG 1.5.0.15 (32-бит EXE), Windows x64, [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Radmin VPN](https://www.radmin-vpn.com/), [Node.js](https://nodejs.org/en/download/) и [PowerShell 7](https://github.com/PowerShell/PowerShell/releases). Полная инструкция: [SETUP.md](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/blob/main/SETUP.md). Оригинальные файлы игры, DLC и зависимые моды не распространяются. Ручная сверка SHA необязательна.
+
+Проверка установки: обе отдельные установки Setup и ручного ZIP содержат 125 одинаковых файлов (45 авторских + 80 локальных оригинальных); ремонт одного отсутствующего файла, повторная проверка и удаление обеих тестовых копий пройдены, профили сохранены. Оригинальные файлы не распространяются.
+
+---
+
+**Experimental DEV pre-release, not stable.** One integrated build for either role, including ordinary combat, dual weapons, perks, Arena, Druid and Lute; not a stripped CORE-only package. The following specific scenarios were actually verified, not every mechanic or combination.
+
+- Current V13d: ordinary reverse-role battle, late join, separate trophies, split reward 60 (30 each), XP/gear/ammo, paired save, world movement and clock, both stock menu exits. Fresh campaign startup in both local role orientations.
+- Native lethal spider poison tick: zero XP/money credit for scheduled death, one authentic trophy, gear and paired save. Initial poison was primed privately.
+- Native wounded Arena support: both owners used Herbs, Grove and Meditation, all three Lute songs on both roles, global three-heal cap and disabled fourth attempt. Four final tactical/strategic HP values matched after victory. Actual reward 690 (345 each), separate refund. Private wounded/enemy setup.
+- Separate native paid victory with real lute and short-bow destruction: 710 crowns total, 355 each; original destroyed instances absent, remaining gear/ammo retained. Private accelerated setup included durability 1, enemy HP 1–20, zero equipped armor and boosted selected fighters. Shield stayed intact; no broad shield-break or organic balance claim.
+- Separate historical V9b actual evidence: four paid Arena bouts, daily three-bout limit and denial, natural next-day reset, individual rank thresholds 25/50 from privately seeded 24/49, both ordinary role orientations and six-actor cold reload. Prior manifests are not relabeled as V13d runs.
+- Both source lanes: 605/605 compile, 546/546 syntax, 16 permanent VM checks. Historical three failures and 45 missing inputs remain recorded. Models are not gameplay.
+
+**Unverified:** physical Radmin between two PCs, Fog against a real ranged threat, Last Bloom, ordinary wound HP persistence, true paired-weapon break (fail-closed), shields/recoverable drops/ordinary break or defeat, Arena XP persistence and full combination coverage. PvP unsupported. Use disposable profiles for unverified scenarios.
+
+Install **either** Setup or manual authored-only ZIP; both players use the same release and choose their role in-game. Requires installed Battle Brothers GOG 1.5.0.15 (32-bit game EXE), Windows x64, [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Radmin VPN](https://www.radmin-vpn.com/), [Node.js](https://nodejs.org/en/download/), [PowerShell 7](https://github.com/PowerShell/PowerShell/releases). See [SETUP.md](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/blob/main/SETUP.md). No original game, DLC or dependent mods are bundled. Manual SHA checking optional.
+
+Installer verification: separate Setup and manual ZIP installs contain 125 identical files each (45 authored +80 local originals). Missing-file repair, post-repair audit and removal both passed; profiles preserved. No original game files bundled.
+
 ## v10 DEV Preview — V29 (2026-12-30)
 
 > Scope: experimental integrated add-on, not a stable release. Game assets are not included. Native tests used two clients on one PC; physical Radmin is not established; generic LAN is not guaranteed.

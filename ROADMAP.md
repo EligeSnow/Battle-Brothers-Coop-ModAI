@@ -47,3 +47,8 @@ Target: two independent companies sharing a Battle Brothers campaign. V29 is a s
 Cold reload of the exact current paired save after complete restart, Setup/manual ZIP parity, isolated install/audit/targeted repair/removal with profiles preserved are confirmed. Setup's install code ran without GUI; full GUI scenarios and physical Radmin remain untested. A DEV Preview is not a stable release.
 
 [Home](README.md) · [Installation](SETUP.md)
+
+## v10.0.1 DEV: следующий этап / Next steps
+
+- **Блоки 1–3, 7: частично подтверждены / scoped native evidence.** V13d current: ordinary reverse-role battle, paired save, lethal stock poison, fresh start both local roles, targeted wounded Arena support and targeted lute/bow break. Historical V9b: daily Arena quota/day reset and rank thresholds 25/50 (private seeded counters), full ordinary bilateral/cold evidence. These distinct manifests are not interchangeable.
+- **Следом / next:** Fog against a real ranged opponent; passive Last Bloom; actual ordinary wounded HP persistence; shield and recoverable drop handling; true dual-weapon destruction (currently fail-closed); ordinary destruction/defeat, all biomes and weapon families; Arena XP persistence, all perk/role combinations, physical Radmin between two PCs. Preserve existing rows in the feature matrix and keep prior results/limitations separate. No PvP.

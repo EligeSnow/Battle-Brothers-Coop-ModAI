@@ -1,53 +1,42 @@
-# Установка / Installation — v10 DEV Preview
+# Установка / Installation — v10.0.1 DEV pre-release
 
-[Русский](#русский) · [English](#english) · [Главная / Home](README.md)
+> **Ограниченный DEV pre-release, не стабильная версия.** Проверенный целевой совместный сценарий Друид/Лютня подтверждает лечение и сохранение HP на Арене, но не полный набор умений: Fog в подходящей дальности, Last Bloom, лечение в обычном бою и его сохранение остаются непроверенными. Разрушение оружия внутри парной атаки пока безопасно отклоняется без мутации, это не рабочая синхронизация разрушения. Разрушение щитов/брони, восстанавливаемые выпавшие вещи, обычное разрушение/поражение и опыт Арены не подтверждены. Физический Radmin на двух компьютерах не проверен. Не используйте непроверенные сценарии в ценных сохранениях.
+> **Scoped DEV pre-release, not stable.** Targeted native wounded Druid/Lute Arena support and HP persistence are verified, not the complete ability set: ranged-opportunity Fog, passive Last Bloom and ordinary wounded persistence remain unverified. A true paired-weapon break is fail-closed without mutation, not supported synchronization. Shield/armor destruction, recoverable drops, ordinary equipment destruction/defeat and Arena XP remain unproven. Physical two-PC Radmin remains unverified. Avoid unverified scenarios in valued saves.
 
-## Русский
 
-### 1. Требования на каждом ПК
+**Экспериментальная версия, не стабильный релиз. Физические два ПК через Radmin VPN ещё требуют проверки.** Setup и ручной ZIP содержат одинаковый авторский мод и его сетевой runtime. Оригинальная игра в архив не входит и не изменяется.
 
-- Лицензионная (или нет) Battle Brothers **GOG 1.5.0.15 с 32-битным игровым EXE (требуется Windows x64 для указанных x64-версий Node/PowerShell)** с совместимым комплектом локально установленных DLC. Для арены нужен соответствующий контент игры; мод не предоставляет DLC. Не используйте другую версию игры, если проверка совместимости её не принимает.
-- [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0): файл `mod_modern_hooks-0.7.0.zip`.
-- [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/) и [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0). Установщик проверяет точные проверенные версии/подписи/хэши. Не обходите проверки и не отключайте защиту Windows.
-- Для явного экспериментального сетевого режима: [Radmin VPN](https://www.radmin-vpn.com/), одна доверенная приватная сеть, создаваемая пользователями на обоих ПК. Необходим ровно один проверенный Radmin-адаптер с подходящим маршрутом на каждом ПК. Физические два ПК ещё не подтверждены; произвольная LAN не поддерживается этой предварительной схемой.
-- Оставьте минимум 30 ГиБ свободного пространства после установки.
+## Требования
 
-Мод не содержит оригинальный EXE игры, DLC, игровые ресурсы или установщики зависимостей. Он создаёт отдельную проверяемую копию на основе локальных файлов вашей игры. Не редактирует исходную игру и не трогает её сохранения. Сам не устанавливает VPN, не меняет брандмауэр или IP и не скачивает зависимости.
+- Установленная Battle Brothers GOG 1.5.0.15 (32-битный EXE, Windows x64).
+- [Modern Hooks 0.7.0 (оригинальный ZIP)](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0).
+- [Node.js 24.21.0](https://nodejs.org/en/download/) и [PowerShell 7.7.0](https://github.com/PowerShell/PowerShell/releases). Установщик проверяет точную версию и подпись автоматически.
+- [Radmin VPN](https://www.radmin-vpn.com/): обоих игроков подключить к одной приватной сети. Не публикуйте пароль сети.
+- Оставьте не менее 30 ГиБ свободного места после установки. Не смешивайте старую V29 и новую V30; сохраняйте отдельные профили.
 
-### 2. Скачивание
+## Простой вариант: Setup
 
-С [Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) скачайте Setup (рекомендуемый вариант) **или** ручной authored-only ZIP. Автоматический Source code (zip) не подходит. Никаких ручных проверок SHA для обычной установки через Setup не требуется: установщик сам проверяет содержимое пакета и совместимость файлов. Setup без цифровой подписи; скачивайте его только из официального репозитория проекта.
+1. Скачайте Battle-Brothers-Coop-v10.0.1-DEV-Radmin-Setup.exe из релиза. Закройте игру.
+2. Запустите Setup → Install DEV. Выберите отдельную родительскую папку, например D:\BBCoop\v10.0.1, путь к установленной игре, ZIP Modern Hooks, Node.js и PowerShell.
+3. Setup сам проверит файлы и соберёт отдельную копию. Ручная проверка SHA не требуется.
+4. Launch DEV (Radmin) → в игре Co-op (DEV) → Host Game либо Join Game. Одинаковый пакет для обоих; отдельные сборки Host/Guest не нужны. Подтвердите совпадающую комнату и передачу сохранения.
 
-При желании можно дополнительно сверить контрольную сумму скачанного файла с `SHA256SUMS.txt`. Это необязательная проверка; при несовпадении файл не запускайте.
+## Ручная установка
 
-Обе изолированные установки V29 прошли проверку 124 файлов, восстановление одного проверяемого файла и удаление с сохранением профилей. Для Setup проверялся код установки и встроенный архив без графических диалогов; запуск через GUI не подтверждён.
-
-### 3. Вариант A: Setup
-
-1. Запустите проверенный Setup вручную. Укажите путь к существующей оригинальной игре, ZIP Modern Hooks, официальный Node и пустой родительский каталог для отдельной установки (например, `D:\Games\BBCoop-v10`).
-2. Выберите **Install DEV** и затем **Verify files**. При отказе сохраните точное сообщение; не исправляйте исходные файлы или служебные маркеры вручную.
-3. После аудита закройте другие окна Battle Brothers и нажмите **Launch DEV (Radmin)**.
-
-### 4. Вариант B: ручная установка без Setup.exe
-
-1. Распакуйте authored-only ZIP в свежую папку, например `D:\Downloads\BBCoop-v10-manual`. В ней находятся `manifest.json`, `Install.ps1`, `README.md`, `payload\`.
-2. Создайте отдельный пустой родительский каталог (например, `D:\Games\BBCoop-v10`). Он должен быть независим от исходной игры, Documents и распакованного архива.
-3. В официальном PowerShell 7 от своего имени скопируйте готовые команды ниже и измените только **пути**. Значение `$pin` уже заполнено для этого выпуска; установщик использует его для автоматической проверки манифеста. Не заменяйте его произвольным значением.
+1. Скачайте Battle-Brothers-Coop-v10.0.1-DEV-Radmin-authored-only.zip и распакуйте в отдельную папку, не в оригинальную игру.
+2. В архиве: manifest.json, Install.ps1, README.md, payload/game/data/mod_bbcoop_v10.zip и payload/bin/. Не переносите только игровой ZIP: сетевой runtime обязателен.
+3. Откройте PowerShell 7 в распакованной папке. В следующем блоке точный внутренний pin уже подставлен для выпуска; его не надо вычислять или скачивать отдельно. Замените только реальные пути к своим файлам.
 
 ```powershell
-$pwsh = 'C:\Program Files\PowerShell\7\pwsh.exe'
-$pkg = 'D:\Downloads\BBCoop-v10-manual'
-$parent = 'D:\Games\BBCoop-v10'
-$game = 'D:\Games\Battle Brothers'
-$hooks = 'D:\Downloads\mod_modern_hooks-0.7.0.zip'
-$node = 'C:\Program Files\nodejs\node.exe'
-$pin = 'B965BF0DD13934969C8512D108EF75B8DCF79759C6A90EECB496EA37B4E79015'
-& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Install -Parent $parent -ManifestSHA256 $pin -Game $game -Hooks $hooks -NodePath $node
-& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Audit -Parent $parent -ManifestSHA256 $pin
-& $pwsh -NoLogo -NoProfile -File "$pkg\Install.ps1" -Action Launch -Parent $parent -ManifestSHA256 $pin
+$parent = 'D:\BBCoop\v10.0.1'
+$pin = 'C3C59C210F2A1864A1730A9FAA961FB8A310496EC7FAB1CA7A778F18D8EB8147'
+New-Item -ItemType Directory -Force -Path $parent
+.\Install.ps1 -Action Install -Parent $parent -ManifestSHA256 $pin -Game 'C:\Games\Battle Brothers' -Hooks 'C:\Downloads\mod_modern_hooks-0.7.0.zip' -NodePath 'C:\Program Files\nodejs\node.exe'
+.\Install.ps1 -Action Audit -Parent $parent -ManifestSHA256 $pin
+.\Install.ps1 -Action Launch -Parent $parent -ManifestSHA256 $pin
 ```
 
-Запускайте последовательно: Install, успешный Audit, затем Launch. **Не переносите только внутренний ZIP в оригинальную игру**: необходим сетевой компонент со всем проверяемым окружением.
+Установщик выбирает уникальный ID в отдельной копии. Файлы располагаются в <parent>\BBCoop-v10-dev-radmin\bbcoop-role-neutral-startup-test-<id>\game\data\mod_bbcoop_v10.zip и соседнем bin\. Профили и парные сохранения — в отдельном bbcoop-role-neutral-profile-<id>. Не копируйте их вручную поверх оригинальной игры. Repair восстанавливает отсутствующие проверенные файлы, не заменяя неизвестные; Uninstall удаляет только изолированную копию, сохраняя профиль и сейвы. Применяйте те же -Parent и -ManifestSHA256. Ручная сверка SHA256SUMS.txt необязательна.
 
 ### 5. Куда устанавливаются файлы
 
@@ -79,14 +68,6 @@ Repair предназначен только для проверяемых фа�
 
 ## English
 
-Both PCs require a legally owned GOG Battle Brothers 1.5.0.15 installation with its 32-bit executable (64-bit Windows for the pinned x64 Node/PowerShell tools) with matching locally owned DLC, [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0), and [Radmin VPN](https://www.radmin-vpn.com/) for the explicit experimental Radmin-only route. Each PC needs exactly one verified Radmin adapter. This does not imply generic LAN support. Keep at least 30 GiB free after installation. No game files/dependencies are bundled, no automatic downloads, no VPN or firewall modifications.
+**Experimental DEV pre-release, not stable; physical two-PC Radmin remains unverified.** Requires installed Battle Brothers GOG 1.5.0.15 (32-bit game EXE), Windows x64, Modern Hooks 0.7.0, Node.js 24.21.0, PowerShell 7.7.0 and Radmin VPN (official links above). No original game or DLC is bundled or overwritten. Leave a 30 GiB free-space reserve.
 
-1. Choose Setup (recommended) OR the authored-only ZIP from the same [release](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). No manual SHA check is required for normal Setup installation; it verifies package contents and file compatibility automatically. Download the unsigned Setup only from the official project repository. Optional download checksums are provided in SHA256SUMS.txt; do not run a file with a mismatching checksum. GitHub's automatic source archive is not the package.
-Both V29 isolated installs passed exact 124-file audit, targeted repair and removal while preserving profiles. The Setup installation code and embedded package were exercised without GUI; GUI launch remains unverified.
-2. **Setup:** run the verified unsigned Setup manually, select your original game, Modern Hooks ZIP, official Node executable, and a separate empty parent directory. Install DEV, Verify files, and then Launch DEV (Radmin).
-3. **Manual:** extract the authored ZIP into a fresh package directory and create another separate empty parent directory. Copy the PowerShell commands above and change only your local paths. The manifest pin is already filled in for this release; the installer uses it automatically. Install, Audit, then Launch. Do not bypass verification and do not copy the inner mod ZIP alone into the original game.
-4. File layout is in the destination table above. The installer copies the owned base game locally into an isolated copy, places the authored mod and network bridge there, and uses a separate Documents profile.
-5. One player creates and saves an ordinary campaign in that separate profile, returns to the main menu, selects Co-op (DEV) → Host Game. The other chooses Join Game. Confirm the known peer and select Send save. Either client can host. Physical two-PC Radmin is unverified; generic LAN is not guaranteed.
-6. Audit/Repair/Uninstall use the exact commands above. Unknown or modified files are refused; uninstall preserves the separate profile and saves. Do not disable Windows security. Report the exact refusal if it occurs.
-
-[Home](README.md) · [Roadmap](ROADMAP.md)
+Setup is recommended: choose a separate parent folder, local installed game and required dependency paths, then Install DEV and Launch DEV (Radmin). Alternatively extract the authored-only ZIP into its own folder and use the exact bundled command above in PowerShell 7, changing paths only. The internal pin is prefilled; manual checksum checking is optional. Installed mod ZIP: <parent>\BBCoop-v10-dev-radmin\bbcoop-role-neutral-startup-test-<id>\game\data\mod_bbcoop_v10.zip; the matching runtime is in bin\ and the profile is a separate sibling directory. The mod ZIP alone is insufficient for co-op. Host and Join are selected in-game from the same package, not role-specific installers. Audit, Repair and Uninstall use the same parent and pin; the isolated profile is preserved.

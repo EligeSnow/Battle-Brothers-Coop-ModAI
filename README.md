@@ -126,6 +126,8 @@ V29 — предыдущий выпуск; V9b, V10 и V12k — отдельны
 
 ### Скачать и установить
 
+**Первый совместный запуск:** на обоих ПК установите одинаковый выпуск и подключитесь к одной приватной сети Radmin. В Setup нажмите **Launch DEV (Radmin)**. Хост создаёт обычную кампанию **«Новый отряд» (A New Company)**: обе сложности — начальные (Beginner), кризис — случайный (Random), Ironman выключен. Сохраните кампанию первого дня, вернитесь в главное меню, выберите **Co-op (DEV) → Host Game**. Гость выбирает **Co-op (DEV) → Join Game**, хост подтверждает гостя и нажимает **Send save**. Это настройки проверенного сохранения первого дня; сам кризис и все другие сценарии не проверены. [Подробные шаги](SETUP.md).
+
 Используйте [раздел Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). Для одного выпуска предусмотрены два варианта с одинаковым модом:
 
 - `Battle-Brothers-Coop-v10.0.1-DEV-Radmin-Setup.exe` — установщик (без цифровой подписи).
@@ -260,6 +262,8 @@ V29 is the previous release; V9b, V10 and V12k are distinct historical builds, n
 | Expansion to 4–6 players | ⬜ Planned / unverified | Long-term goal after two-player stability. |
 
 ### Download and install
+
+**First co-op session:** install the same release on both PCs and join the same private Radmin network. In Setup choose **Launch DEV (Radmin)**. The host starts an ordinary **A New Company** campaign: both difficulties Beginner, Random crisis, Ironman off. Save on day one, return to the main menu, choose **Co-op (DEV) → Host Game**; the guest chooses **Co-op (DEV) → Join Game**. The host confirms the guest and selects **Send save**. These were the settings of the tested day-one save; the actual late-game crisis and other origins have not been verified. [Detailed steps](SETUP.md).
 
 Use the [Releases page](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) and choose either v10.0.1 Setup or authored-only ZIP. Setup embedded package and manual ZIP match byte-for-byte; both isolated installed trees (45 authored and 80 locally sourced files, 125 each) passed installation audit, targeted repair and removal with profiles preserved. Installation code was exercised without GUI; manual GUI launch and physical Radmin are not established. The automatically generated Source code (zip) is not an installer. Do not copy the inner mod ZIP into your original installation in isolation. Follow the [installation guide](SETUP.md) for both methods and exact destinations.
 

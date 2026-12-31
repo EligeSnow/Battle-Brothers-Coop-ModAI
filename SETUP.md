@@ -52,6 +52,16 @@ New-Item -ItemType Directory -Force -Path $parent
 
 ### 6. Совместная игра
 
+#### Рекомендуемые настройки первого запуска
+
+- Происхождение (Origin): **«Новый отряд» / A New Company**, не обучающий сценарий Rebuilding a Company.
+- Сложность боя (Combat): **Beginner / начальная**; экономика (Economic): **Beginner / начальная**.
+- Поздний кризис: **Random / случайный**; Ironman: **выключен**.
+- Хост создаёт и сохраняет кампанию первого дня. Гостю не нужно создавать отдельную кампанию или вручную вводить тот же seed: сохранение передаёт хост через меню кооператива.
+- Проверка выполнялась на существующем сохранении с этими настройками первого дня; само наступление кризиса, выбор «Без кризиса»/Free Play и другие происхождения отдельно не подтверждены.
+
+После установки обеих копий: Radmin → одна приватная сеть у обоих → **Launch DEV (Radmin)** → у хоста новая кампания и сохранение → главное меню → **Co-op (DEV) → Host Game**; у гостя **Co-op (DEV) → Join Game**; хост подтверждает гостя и выбирает **Send save**. Ручной ввод IP не нужен. Если подключение не проходит, не отключайте защиту Windows; сохраните сообщение и журналы обоих клиентов. Физические два ПК ещё не подтверждены.
+
 На обоих ПК используйте одинаковый выпуск и зависимости. Запустите изолированную копию. Подключитесь к одной доверенной приватной сети Radmin, если проверяете физический DEV Radmin маршрут; на каждом ПК допускается ровно один проверенный адаптер Radmin. Это не универсальный LAN-режим.
 
 Один игрок создаёт обычную кампанию и сохраняется в отдельном профиле, возвращается в главное меню и выбирает **Co-op (DEV) → Host Game**. Второй выбирает **Co-op (DEV) → Join Game**. Хост подтверждает известного игрока и выбирает **Send save**. Не передавайте вручную чужие пароли, токены или файлы маркеров. Роли не зашиты в установщик. Если обнаружение сети не работает, не отключайте защиту Windows и не отказывайтесь от проверки подлинности.
@@ -67,6 +77,8 @@ New-Item -ItemType Directory -Force -Path $parent
 Repair предназначен только для проверяемых файлов мода. Audit и Uninstall отказывают при неизвестных или изменённых файлах. Обычное удаление сохраняет отдельный профиль и сохранения. Перед удалением сделайте резервную копию нужных сейвов. Не удаляйте оригинальный каталог игры.
 
 ## English
+
+**Recommended first-session settings:** choose the **A New Company** origin (not the tutorial), Combat and Economic difficulty **Beginner**, late-game crisis **Random**, and **Ironman off**. The host saves on day one and sends that save; the guest does not need to create a separate campaign or enter the same seed. These are the settings of the existing day-one save verified in local two-client tests; the late-game crisis itself, No Crisis/Free Play and other origins have not been verified. On both PCs use the same release and private Radmin network, choose Launch DEV (Radmin), then Host Game / Join Game, approve the known guest and Send save. No manual IP is required. Physical two-PC Radmin remains unverified.
 
 **Experimental DEV pre-release, not stable; physical two-PC Radmin remains unverified.** Requires installed Battle Brothers GOG 1.5.0.15 (32-bit game EXE), Windows x64, Modern Hooks 0.7.0, Node.js 24.21.0, PowerShell 7.7.0 and Radmin VPN (official links above). No original game or DLC is bundled or overwritten. Leave a 30 GiB free-space reserve.
 

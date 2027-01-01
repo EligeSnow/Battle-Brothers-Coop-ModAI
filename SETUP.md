@@ -72,6 +72,8 @@ New-Item -ItemType Directory -Force -Path $parent
 
 Один игрок создаёт обычную кампанию и сохраняется в отдельном профиле, возвращается в главное меню и выбирает **Co-op (DEV) → Host Game**. Второй выбирает **Co-op (DEV) → Join Game**. Хост подтверждает известного игрока и выбирает **Send save**. Не передавайте вручную чужие пароли, токены или файлы маркеров. Роли не зашиты в установщик. Если обнаружение сети не работает, не отключайте защиту Windows и не отказывайтесь от проверки подлинности.
 
+**Новые перки:** Отравитель (Poisoner, ряд 2) и Ошеломитель (Poisoned Prey, ряд 3) входят в v10.0.1. Они регистрируются в обычном древе после подключения обоих клиентов и готовности кооперативной сессии (READY). В первоначальной одиночной кампании до подключения они скрыты. После подключения откройте древо заново у обычного бойца (не друида).
+
 ### 7. Ремонт, удаление, сохранения
 
 ```powershell
@@ -85,6 +87,8 @@ Repair предназначен только для проверяемых фа�
 ## English
 
 **Recommended first-session settings:** choose the **A New Company** origin (not the tutorial), Combat and Economic difficulty **Beginner**, late-game crisis **Random**, and **Ironman off**. The host saves on day one and sends that save; the guest does not need to create a separate campaign or enter the same seed. These are the settings of the existing day-one save verified in local two-client tests; the late-game crisis itself, No Crisis/Free Play and other origins have not been verified. On both PCs use the same release and private Radmin network, choose Launch DEV (Radmin), then Host Game / Join Game, approve the known guest and Send save. No manual IP is required. Physical two-PC Radmin remains unverified.
+
+**New perks:** Poisoner (tier 2) and Poisoned Prey (tier 3) are included in v10.0.1. They appear in the ordinary perk tree once the co-op session reaches READY, not in the initial solo campaign. Reopen the perk tree of a normal non-Druid mercenary after connecting.
 
 **Experimental DEV pre-release, not stable; physical two-PC Radmin remains unverified.** Requires installed Battle Brothers GOG 1.5.0.15 (32-bit game EXE), Windows x64, Modern Hooks 0.7.0, Node.js 24.21.0, PowerShell 7.7.0 and Radmin VPN (official links above). No original game or DLC is bundled or overwritten. Leave a 30 GiB free-space reserve.
 

@@ -1,3 +1,5 @@
+> **ВАЖНО / SECURITY NOTICE (01.01.2027):** загрузки v10.0.1 отозваны до расследования предупреждения Microsoft Defender о `bb-coop-bridge.dll`. Не запускайте ранее скачанные пакеты и не добавляйте их в исключения антивируса. / v10.0.1 downloads have been withdrawn pending a review of a Microsoft Defender detection involving `bb-coop-bridge.dll`. Do not run downloaded packages or create antivirus exceptions.
+
 # Battle Brothers Co-op ModAI v10.0.1 — DEV pre-release (Radmin)
 
 [Русский](#русский) · [English](#english) · [Установка / Installation](SETUP.md) · [Карта готовности](#карта-готовности-по-функциям) · [Feature map](#feature-readiness-map) · [Дорожная карта / Roadmap](ROADMAP.md)

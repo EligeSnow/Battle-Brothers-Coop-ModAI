@@ -130,14 +130,14 @@ V29 — предыдущий выпуск; V9b, V10 и V12k — отдельны
 
 Используйте [раздел Releases](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases). Для одного выпуска предусмотрены два варианта с одинаковым модом:
 
-- `Battle-Brothers-Coop-v10.0.1-DEV-Radmin-Setup.exe` — установщик (без цифровой подписи).
+- [Battle-Brothers-Coop-v10.0.1-Setup.exe](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/download/v10.0.1-pre-release/Battle-Brothers-Coop-v10.0.1-Setup.exe) — рекомендуемый простой установщик: один выбор папки игры, зависимости автоматически, интерфейс RU/EN.
 - `Battle-Brothers-Coop-v10.0.1-DEV-Radmin-authored-only.zip` — ZIP для ручной установки через прилагаемый сценарий.
 
 Встроенный пакет Setup и ручной ZIP v10.0.1 идентичны; обе изолированные установки прошли проверку 125 файлов (45 авторских, 80 из локальной игры), восстановление проверяемого файла и удаление с сохранением профилей. Код установки Setup проверен без графического интерфейса; запуск через графический Setup и физический Radmin ещё не подтверждены.
 
 Автоматический архив GitHub «Source code (zip)» не является установщиком. НЕ копируйте один внутренний ZIP поверх своей оригинальной игры. Пошаговая [инструкция установки](SETUP.md) описывает обе процедуры и расположение файлов.
 
-Отдельно потребуются официальные [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0) и для явной сетевой проверки [Radmin VPN](https://www.radmin-vpn.com/). Пакет не устанавливает их сам и не меняет сетевые настройки Windows.
+Простой Setup автоматически проверяет или загружает [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/) и [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0). Для ручной установки эти зависимости доступны отдельно; для сетевой проверки нужен [Radmin VPN](https://www.radmin-vpn.com/) и общая приватная сеть. Setup не меняет сетевые настройки Windows. Новая ревизия установщика не меняет игровую сборку: проверены автоматические зависимости, отдельная установка 125 файлов, проверка, восстановление отсутствующего файла и удаление с сохранением профиля.
 
 ### Отчёт об ошибке
 
@@ -267,7 +267,7 @@ V29 is the previous release; V9b, V10 and V12k are distinct historical builds, n
 
 Use the [Releases page](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases) and choose either v10.0.1 Setup or authored-only ZIP. Setup embedded package and manual ZIP match byte-for-byte; both isolated installed trees (45 authored and 80 locally sourced files, 125 each) passed installation audit, targeted repair and removal with profiles preserved. Installation code was exercised without GUI; manual GUI launch and physical Radmin are not established. The automatically generated Source code (zip) is not an installer. Do not copy the inner mod ZIP into your original installation in isolation. Follow the [installation guide](SETUP.md) for both methods and exact destinations.
 
-Dependencies from their official sources: [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/), [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0), and [Radmin VPN](https://www.radmin-vpn.com/) for the explicit experimental Radmin-only preview. The package does not download prerequisites or change Windows network settings.
+The one-folder Setup automatically verifies or downloads official [Modern Hooks 0.7.0](https://github.com/MSUTeam/Modern-Hooks/releases/tag/0.7.0), [Node.js 24.21.0 x64](https://nodejs.org/download/release/v24.21.0/) and [PowerShell 7.7.0 x64](https://github.com/PowerShell/PowerShell/releases/tag/v7.7.0); manual-install users can download them separately. [Radmin VPN](https://www.radmin-vpn.com/) and a shared private network are separate requirements for the experimental Radmin preview. The installer does not change Windows network settings. [Download the recommended RU/EN one-folder Setup](https://github.com/EligeSnow/Battle-Brothers-Coop-ModAI/releases/download/v10.0.1-pre-release/Battle-Brothers-Coop-v10.0.1-Setup.exe). This installer-only revision leaves gameplay unchanged: actual isolated install of 125 files, audit, missing-file repair and removal with profile retention were verified.
 
 When reporting bugs, include the exact versions, host/guest role, action, result and relevant logs from both clients. Do not post passwords, private network tokens, private files or personal data.
 
